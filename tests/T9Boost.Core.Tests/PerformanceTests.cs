@@ -261,7 +261,7 @@ public sealed class SessionTests
     [InlineData("/programas/VLC.exe", true, 80.0, false)]
     [InlineData("/windows/System32/algo.exe", true, 80.0, false)]
     public void Programa_em_tela_inteira_que_desenha_em_3d_e_tratado_como_jogo(string path, bool covers, double? gpu, bool expected) =>
-        Assert.Equal(expected, GameHeuristics.IsLikelyGame(new(path, covers, gpu), "/windows"));
+        Assert.Equal(expected, GameHeuristics.IsLikelyGame(new(Path.GetFullPath(path), covers, gpu), Path.GetFullPath("/windows")));
 
     [Fact]
     public void Jogos_conhecidos_sao_reconhecidos_pelo_executavel()

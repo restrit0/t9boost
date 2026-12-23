@@ -142,6 +142,7 @@ internal sealed partial class SelfTest
         PanelModel.Show(services.Performance.Latest! with { Access = FpsAccess.NeedsPermission });
         Expect(PanelModel is { NeedsPermission: true, Fps: "—" }, "Sem permissão, o painel não ofereceu a autorização.");
         CapturePanel("painel-9-autorizar");
+        await AuthorizeAsync();
         PanelModel.ToggleExpandedCommand.Execute(null);
         PanelModel.ToggleMinimizedCommand.Execute(null);
         await Task.Delay(300);
@@ -158,6 +159,32 @@ internal sealed partial class SelfTest
             await Task.Delay(300);
             Capture(name);
         }
+    }
+
+    /// <summary>Clique de verdade em "autorizar": abre o processo administrativo, que responde pronto para medir.</summary>
+    private async Task AuthorizeAsync()
+    {
+        var focused = GetForegroundWindow();
+        for (var i = 0; i < 5 && services.FrameSession.State == FrameSessionState.Off; i++)
+        {
+            PanelModel.Show(services.Performance.Latest! with { Access = FpsAccess.NeedsPermission });
+            Panel.UpdateLayout();
+            var button = (FrameworkElement)Panel.FindName("Authorize");
+            var center = button.PointToScreen(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
+            SetCursorPos((int)center.X, (int)center.Y);
+            await Task.Delay(60);
+            mouse_event(0x0002, 0, 0, 0, 0);
+            mouse_event(0x0004, 0, 0, 0, 0);
+            await Task.Delay(300);
+        }
+
+        for (var i = 0; i < 150 && services.FrameSession.State != FrameSessionState.Running; i++) await Task.Delay(100);
+        Expect(services.FrameSession.State == FrameSessionState.Running, $"O clique em autorizar não abriu a medição: {services.FrameSession.State}.");
+        Expect(GetForegroundWindow() == focused, "Autorizar tirou o foco da janela ativa.");
+        services.FrameSession.Stop();
+        for (var i = 0; i < 100 && services.FrameSession.State != FrameSessionState.Off; i++) await Task.Delay(100);
+        Expect(services.FrameSession.State == FrameSessionState.Off, "A medição administrativa não terminou.");
+        await services.Elevated.RunAsync(ElevatedOperation.RevokeFrameCapture, [], simulate: false, null, default);
     }
 
     private async Task LifecycleAsync()

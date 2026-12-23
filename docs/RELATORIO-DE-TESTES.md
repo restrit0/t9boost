@@ -1,5 +1,17 @@
 # Relatório de testes
 
+## 0.1.0-beta.5
+
+GitHub Actions (Windows Server 2025, sem placa de vídeo real), em 24/12/2026.
+
+- Testes automatizados aprovados: 169 do núcleo e 53 do Windows, nenhum reprovado ou ignorado.
+- Autorizar com o jogo já aberto: um programa Direct3D 11 passou a ser medido sem reiniciar, com diferença menor que 15% do ritmo real. Uma segunda partida usou a mesma autorização, e nenhum processo ficou aberto ao final.
+- Aplicativo publicado: um clique real em **autorizar** abriu a medição sem tirar o foco da janela ativa.
+- Sem quadros, a medição alternou para o modo completo e para outro processo do jogo (fonte de quadros simulada).
+- Reconhecimento pela escolha do usuário, pela lista de jogos do Windows e distinção entre tela inteira e janela.
+
+**Não verificado**: o aviso de administrador do Windows (a máquina de testes já é administradora), jogos reais em Vulkan ou OpenGL e o reconhecimento pelo uso da placa de vídeo, que a máquina não tem.
+
 ## 0.1.0-beta.4
 
 GitHub Actions (Windows Server 2025, sem placa de vídeo real), em 23/12/2026.

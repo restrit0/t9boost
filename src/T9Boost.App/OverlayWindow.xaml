@@ -60,7 +60,7 @@
                 <UniformGrid Columns="4" Width="328" Margin="0,5,4,0">
                     <StackPanel Background="Transparent" ToolTip="{Binding FpsTip}">
                         <TextBlock Style="{StaticResource Label}" Text="FPS" /><TextBlock Style="{StaticResource Value}" Foreground="{DynamicResource Accent}" Text="{Binding Fps}" /><TextBlock Style="{StaticResource Detail}" HorizontalAlignment="Center" Text="{Binding FpsDetail}" Visibility="{Binding NeedsPermission, Converter={StaticResource Show}, ConverterParameter=not}" />
-                        <Button Command="{Binding AuthorizeCommand}" Focusable="False" Cursor="Hand" HorizontalAlignment="Center" AutomationProperties.Name="Autorizar a medição de FPS" Visibility="{Binding NeedsPermission, Converter={StaticResource Show}}">
+                        <Button x:Name="Authorize" Command="{Binding AuthorizeCommand}" Focusable="False" Cursor="Hand" HorizontalAlignment="Center" AutomationProperties.Name="Autorizar a medição de FPS" Visibility="{Binding NeedsPermission, Converter={StaticResource Show}}">
                             <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="6,0"><TextBlock Style="{StaticResource Detail}" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" TextDecorations="Underline" Text="autorizar" /></Border></ControlTemplate></Button.Template>
                         </Button>
                     </StackPanel>
