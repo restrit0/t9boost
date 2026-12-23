@@ -224,7 +224,7 @@
         </Setter>
     </Style>
     <Style x:Key="SegmentBar" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource Card}" />
+        <Setter Property="Background" Value="{DynamicResource Panel}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="12" />

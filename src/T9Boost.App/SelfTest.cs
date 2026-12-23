@@ -33,9 +33,11 @@ internal sealed class SelfTest(App app, AppServices services, string output)
             _measures["abertura_ms"] = await OpenAsync();
             Capture("00-boas-vindas");
             await PrepareAsync();
+            Resize(1440, 900);
             await PagesAsync("escuro");
             await CycleAsync();
             services.Settings.Update(s => s with { LightTheme = true });
+            Resize(app.Window!.MinWidth, app.Window.MinHeight);
             await PagesAsync("claro");
             services.Settings.Update(s => s with { LightTheme = false });
             await MeasureAsync();
@@ -83,6 +85,14 @@ internal sealed class SelfTest(App app, AppServices services, string output)
         onboarding.FinishCommand.Execute(null);
         if (app.Model.Onboarding is not null) throw new InvalidOperationException("A primeira utilização não foi concluída.");
         services.Settings.Update(s => s with { AuthorizedFolders = [personal], UpdateMode = Core.Persistence.UpdateMode.Manual });
+    }
+
+    /// <summary>As páginas são vistas em tamanho comum e no menor tamanho permitido.</summary>
+    private void Resize(double width, double height)
+    {
+        app.Window!.Left = app.Window.Top = 0;
+        app.Window.Width = width;
+        app.Window.Height = height;
     }
 
     private async Task PagesAsync(string theme)

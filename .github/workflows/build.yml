@@ -79,6 +79,7 @@ jobs:
       - name: Autoteste da interface publicada
         if: ${{ !cancelled() }} # Mostra todas as falhas de uma vez; a execução continua reprovada.
         run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Resolução original mantida: $_" }
           $saida = 'C:\t9-autoteste'
           $env:T9BOOST_DATA = 'C:\t9-autoteste-dados'
           $processo = Start-Process publish/T9Boost.exe -ArgumentList '--autoteste', $saida -PassThru

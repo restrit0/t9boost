@@ -2,7 +2,7 @@
     <SolidColorBrush x:Key="Bg" Color="#F2F4F8" />
     <SolidColorBrush x:Key="Sidebar" Color="#FAFBFD" />
     <SolidColorBrush x:Key="CardTop" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="Card" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Panel" Color="#FFFFFF" />
     <SolidColorBrush x:Key="CardHover" Color="#F4F7FB" />
     <SolidColorBrush x:Key="Raised" Color="#EDF1F6" />
     <SolidColorBrush x:Key="Border" Color="#E1E6ED" />

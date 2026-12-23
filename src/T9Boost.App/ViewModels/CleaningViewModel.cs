@@ -44,7 +44,7 @@ public sealed partial class CleaningViewModel : PageViewModel
         _rows = [.. CleaningCatalog.All.Select(r => new RuleRow(r, saved?.Contains(r.Id) ?? r.EnabledByDefault, OnSelectionChanged))];
         Groups =
         [
-            Group("Windows", "\uE782", CleaningGroup.Windows),
+            Group("Windows", "\uE770", CleaningGroup.Windows),
             Group("Aplicativos", "\uE71D", CleaningGroup.Applications),
             Group("Desenvolvimento", "\uE943", CleaningGroup.Development),
             Group("Lixeira", "\uE74D", CleaningGroup.RecycleBin),

@@ -54,7 +54,7 @@ Source: "..\AVISOS-DE-TERCEIROS.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\T9Boost"; Filename: "{app}\T9Boost.exe"; Comment: "Otimize seu PC. Eleve seu desempenho."
-Name: "{autodesktop}\T9Boost"; Filename: "{app}\T9Boost.exe"; Comment: "Otimize seu PC. Eleve seu desempenho."; Tasks: area
+Name: "{autodesktop}\T9Boost"; Filename: "{app}\T9Boost.exe"; Comment: "Otimize seu PC. Eleve seu desempenho."; Tasks: area; Check: CriarAtalho
 
 [Run]
 Filename: "{app}\T9Boost.exe"; Parameters: "--ativar-inicializacao"; Flags: runasoriginaluser runhidden; Tasks: inicializacao
@@ -70,6 +70,21 @@ Filename: "{app}\T9Boost.exe"; Parameters: "--desativar-inicializacao"; Flags: r
 Type: filesandordirs; Name: "{localappdata}\T9Boost\updates"
 
 [Code]
+var
+  JaInstalado: Boolean;
+
+function InitializeSetup: Boolean;
+begin
+  JaInstalado := RegKeyExists(HKLM64, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6C2E3F0B-7D0A-4B7E-9C55-2F4C1B7E9A19}_is1');
+  Result := True;
+end;
+
+{ Em uma atualização silenciosa, não recria o atalho que o usuário apagou. }
+function CriarAtalho: Boolean;
+begin
+  Result := not (JaInstalado and WizardSilent) or FileExists(ExpandConstant('{autodesktop}\T9Boost.lnk'));
+end;
+
 function IniciadoPeloT9Boost: Boolean;
 begin
   Result := ExpandConstant('{param:T9UPDATE|0}') = '1';

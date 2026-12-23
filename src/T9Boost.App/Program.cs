@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using T9Boost.App.Services;
 using T9Boost.Core.Common;
@@ -19,6 +20,8 @@ public static partial class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // A interface é sempre em português: números e datas seguem o mesmo idioma, qualquer que seja a região do Windows.
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = Format.Culture;
         if (args is ["--ativar-inicializacao"])
         {
             Shell.StartsWithWindows = true;

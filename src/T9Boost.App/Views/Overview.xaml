@@ -7,7 +7,7 @@
                     <TextBlock Style="{StaticResource Glyph}" Text="{Binding Glyph}" Foreground="{DynamicResource Accent}" Margin="0,0,9,0" />
                     <TextBlock Style="{StaticResource Caption}" Text="{Binding Title}" VerticalAlignment="Center" />
                 </DockPanel>
-                <TextBlock Style="{StaticResource Figure}" Text="{Binding Value}" Margin="0,8,0,2" />
+                <Viewbox Height="32" Margin="0,8,0,2" HorizontalAlignment="Left" StretchDirection="DownOnly"><TextBlock Style="{StaticResource Figure}" Text="{Binding Value}" /></Viewbox>
                 <TextBlock Style="{StaticResource PathText}" Text="{Binding Detail}" ToolTip="{Binding Detail}" />
                 <Grid Height="38" Margin="0,12,0,0">
                     <c:Sparkline Points="{Binding History}" Stroke="{DynamicResource Accent}" Visibility="{Binding History, Converter={StaticResource Show}}" />
@@ -31,51 +31,41 @@
                 </DockPanel>
 
                 <!-- Três cartões principais -->
-                <UniformGrid Columns="3" Margin="0,22,-14,0">
+                <UniformGrid Columns="3" Margin="0,22,-12,0">
                     <Border Style="{StaticResource Card}" Margin="0,0,14,0" Padding="22">
-                        <Grid>
-                            <Image Source="/Assets/art-boost.png" Width="104" Height="104" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-8,0" Opacity="0.55" RenderOptions.BitmapScalingMode="HighQuality" />
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource CardTitle}" FontSize="18" Text="Otimize com 1 clique" />
-                                <TextBlock Style="{StaticResource Caption}" MaxWidth="230" HorizontalAlignment="Left" Margin="0,8,0,0" MinHeight="68" Text="Ajustes reversíveis do Windows conforme o seu hardware. Este módulo ainda está em desenvolvimento." />
-                                <Border Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,16,0,0" Padding="14,9"><TextBlock Style="{StaticResource Caption}" FontWeight="SemiBold" Text="Disponível na versão 1.0" /></Border>
-                            </StackPanel>
-                        </Grid>
+                        <DockPanel LastChildFill="False">
+                            <Image DockPanel.Dock="Top" Source="/Assets/art-boost.png" Width="112" Height="112" HorizontalAlignment="Left" Margin="-12,-8,0,-6" Opacity="0.55" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource CardTitle}" FontSize="18" Text="Otimize com 1 clique" Margin="0,14,0,0" />
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" Margin="0,6,0,16" Text="Ajustes reversíveis do Windows conforme o seu hardware. Este módulo ainda está em desenvolvimento." />
+                            <Border DockPanel.Dock="Bottom" Style="{StaticResource Pill}" HorizontalAlignment="Left" Padding="14,9"><TextBlock Style="{StaticResource Caption}" FontWeight="SemiBold" Text="Disponível na versão 1.0" /></Border>
+                        </DockPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="0,0,14,0" Padding="22">
-                        <Grid>
-                            <Image Source="/Assets/art-clean.png" Width="104" Height="104" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-8,0" RenderOptions.BitmapScalingMode="HighQuality" />
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource CardTitle}" FontSize="18" Text="Limpeza com 1 clique" />
-                                <TextBlock Style="{StaticResource Caption}" MaxWidth="230" HorizontalAlignment="Left" Margin="0,8,0,0" MinHeight="68" Text="Remove temporários e caches descartáveis. Senhas, sessões e projetos ficam intactos." />
-                                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                                    <Button Style="{StaticResource Primary}" Content="Analisar e limpar" Command="{Binding CleanCommand}" />
-                                    <Button Style="{StaticResource Link}" Content="Arquivos antigos" Command="{Binding OldFilesCommand}" Margin="10,0,0,0" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Grid>
+                        <DockPanel LastChildFill="False">
+                            <Image DockPanel.Dock="Top" Source="/Assets/art-clean.png" Width="112" Height="112" HorizontalAlignment="Left" Margin="-12,-8,0,-6" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource CardTitle}" FontSize="18" Text="Limpeza com 1 clique" Margin="0,14,0,0" />
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" Margin="0,6,0,16" Text="Remove temporários e caches descartáveis. Senhas, sessões e projetos ficam intactos." />
+                            <Button DockPanel.Dock="Bottom" HorizontalAlignment="Left" Style="{StaticResource Primary}" Content="Analisar e limpar" Command="{Binding CleanCommand}" />
+                        </DockPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="0,0,14,0" Padding="22">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource CardTitle}" FontSize="18" Text="Saúde do PC" />
-                                <TextBlock Style="{StaticResource Caption}" Margin="0,8,10,0" MinHeight="68" Text="Nota de 0 a 100. Só problemas com evidência reduzem a nota, e cada desconto é explicado." />
-                                <Button Style="{StaticResource Secondary}" HorizontalAlignment="Left" Content="Ver diagnóstico" Command="{Binding DiagnoseCommand}" Margin="0,16,0,0" />
-                            </StackPanel>
-                            <Grid Grid.Column="1" Width="124" Height="124">
-                                <c:RingGauge Value="{Binding Diagnostics.Score}" c:Tint.Stroke="{Binding Diagnostics.ScoreStatus}" Track="{DynamicResource Track}" Thickness="11" />
+                        <DockPanel LastChildFill="False">
+                            <Grid DockPanel.Dock="Top" Width="98" Height="98" HorizontalAlignment="Left">
+                                <c:RingGauge Value="{Binding Diagnostics.Score}" c:Tint.Stroke="{Binding Diagnostics.ScoreStatus}" Track="{DynamicResource Track}" Thickness="9" />
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Style="{StaticResource Figure}" FontSize="32" Text="{Binding Diagnostics.ScoreText}" HorizontalAlignment="Center" />
-                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Diagnostics.ScoreLabel}" HorizontalAlignment="Center" />
+                                    <TextBlock Style="{StaticResource Figure}" FontSize="28" Text="{Binding Diagnostics.ScoreText}" HorizontalAlignment="Center" />
+                                    <TextBlock Style="{StaticResource Caption}" FontSize="11" Text="{Binding Diagnostics.ScoreLabel}" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Grid>
-                        </Grid>
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource CardTitle}" FontSize="18" Text="Saúde do PC" Margin="0,14,0,0" />
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" Margin="0,6,0,16" Text="Nota de 0 a 100. Só problemas com evidência reduzem a nota, e cada desconto é explicado." />
+                            <Button DockPanel.Dock="Bottom" HorizontalAlignment="Left" Style="{StaticResource Secondary}" Content="Ver diagnóstico" Command="{Binding DiagnoseCommand}" />
+                        </DockPanel>
                     </Border>
                 </UniformGrid>
 
                 <!-- Leituras em tempo real -->
-                <UniformGrid Columns="4" Margin="0,14,-14,0">
+                <UniformGrid Columns="4" Margin="0,14,-12,0">
                     <ContentPresenter Content="{Binding Cpu}" ContentTemplate="{StaticResource LiveTile}" />
                     <ContentPresenter Content="{Binding Gpu}" ContentTemplate="{StaticResource LiveTile}" />
                     <ContentPresenter Content="{Binding Memory}" ContentTemplate="{StaticResource LiveTile}" />
@@ -199,9 +189,9 @@
                                             <Border Style="{StaticResource Pill}" Margin="0,0,6,4"><TextBlock Style="{StaticResource Caption}" Text="{Binding Finding.Area}" /></Border>
                                             <Border Style="{StaticResource Pill}" Margin="0,0,6,4"><TextBlock Style="{StaticResource Caption}" Text="{Binding PenaltyLabel}" /></Border>
                                         </WrapPanel>
-                                        <TextBlock Style="{StaticResource Body}" Margin="0,3"><Run Foreground="{DynamicResource Muted}" Text="Evidência:" /><Run Text="{Binding Finding.Evidence, Mode=OneWay}" /></TextBlock>
-                                        <TextBlock Style="{StaticResource Body}" Margin="0,3"><Run Foreground="{DynamicResource Muted}" Text="Impacto:" /><Run Text="{Binding Finding.Impact, Mode=OneWay}" /></TextBlock>
-                                        <TextBlock Style="{StaticResource Body}" Margin="0,3"><Run Foreground="{DynamicResource Muted}" Text="Recomendação:" /><Run Text="{Binding Finding.Recommendation, Mode=OneWay}" /></TextBlock>
+                                        <TextBlock Style="{StaticResource Body}" Margin="0,3"><Run Foreground="{DynamicResource Muted}" Text="Evidência: " /><Run Text="{Binding Finding.Evidence, Mode=OneWay}" /></TextBlock>
+                                        <TextBlock Style="{StaticResource Body}" Margin="0,3"><Run Foreground="{DynamicResource Muted}" Text="Impacto: " /><Run Text="{Binding Finding.Impact, Mode=OneWay}" /></TextBlock>
+                                        <TextBlock Style="{StaticResource Body}" Margin="0,3"><Run Foreground="{DynamicResource Muted}" Text="Recomendação: " /><Run Text="{Binding Finding.Recommendation, Mode=OneWay}" /></TextBlock>
                                     </StackPanel>
                                     <Button Grid.Column="2" Style="{StaticResource Secondary}" VerticalAlignment="Center" Margin="18,0,0,0" Content="{Binding Finding.ActionLabel}" Command="{Binding DataContext.ActCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" CommandParameter="{Binding Finding}" Visibility="{Binding Finding.Action, Converter={StaticResource Show}}" />
                                 </Grid>

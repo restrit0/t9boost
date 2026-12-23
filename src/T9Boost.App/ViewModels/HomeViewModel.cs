@@ -72,8 +72,6 @@ public sealed partial class HomeViewModel(AppServices services, IUserInterface u
     }
 
     [RelayCommand] private void Clean() => Ui.Navigate("Cleaning");
-    [RelayCommand] private void OldFiles() => Ui.Navigate("OldFiles");
-    [RelayCommand] private void Setup() => Ui.Navigate("OldFiles");
     [RelayCommand] private void Diagnose() => Ui.Navigate("Diagnostics");
     [RelayCommand] private void OpenHistory() => Ui.Navigate("History");
 
