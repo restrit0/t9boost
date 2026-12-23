@@ -1,0 +1,235 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using T9Boost.App.Services;
+using T9Boost.App.ViewModels;
+using T9Boost.Core.Common;
+using T9Boost.Core.Updates;
+
+namespace T9Boost.App;
+
+public partial class App : Application
+{
+    private readonly AppServices _services;
+    private readonly bool _startHidden;
+    private readonly string? _selfTest;
+    private readonly CancellationTokenSource _stop = new();
+    private readonly RegisteredWaitHandle _showRequests;
+    private readonly RegisteredWaitHandle _quitRequests;
+    private TrayIcon? _tray;
+    private MainViewModel? _main;
+    private MainWindow? _window;
+    private bool _light;
+
+    public App(AppServices services, EventWaitHandle show, EventWaitHandle quit, bool startHidden, string? selfTest)
+    {
+        (_services, _startHidden, _selfTest) = (services, startHidden, selfTest);
+        _showRequests = ThreadPool.RegisterWaitForSingleObject(show, (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, Timeout.Infinite, executeOnlyOnce: false);
+        _quitRequests = ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => Dispatcher.BeginInvoke(() => _ = QuitAsync()), null, Timeout.Infinite, executeOnlyOnce: false);
+        DispatcherUnhandledException += OnUnhandled;
+        TaskScheduler.UnobservedTaskException += (_, e) => LocalLog.Error("Tarefa em segundo plano.", e.Exception);
+    }
+
+    public MainViewModel Model => _main ??= CreateMain();
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        ApplyTheme(_services.Settings.Current.LightTheme);
+        _services.Settings.Changed += s => ApplyTheme(s.LightTheme);
+        if (_selfTest is not null)
+        {
+            _ = new SelfTest(this, _services, _selfTest).RunAsync();
+            return;
+        }
+
+        _tray = new TrayIcon(BuildMenu(), ShowWindow);
+        _tray.NotificationClicked += ShowWindow;
+        if (_startHidden)
+        {
+            _services.Feed.Visible = false;
+            if (_services.UpdateMarker.ConfirmHealthy(AppServices.Version) is { } updated) _tray.Notify("T9Boost atualizado", $"Versão {updated.To} instalada.");
+        }
+        else
+        {
+            ShowWindow();
+        }
+
+        _ = MaintainAsync();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _stop.Cancel();
+        _showRequests.Unregister(null);
+        _quitRequests.Unregister(null);
+        _tray?.Dispose();
+        LocalLog.Info("T9Boost encerrado.");
+        base.OnExit(e);
+    }
+
+    /// <summary>Abre a janela, recriando-a quando ela foi descartada para a bandeja.</summary>
+    public void ShowWindow()
+    {
+        if (_window is null)
+        {
+            _window = new MainWindow(Model);
+            _window.Closing += (_, args) =>
+            {
+                if (_services.Settings.Current.MinimizeToTray || _stop.IsCancellationRequested) return;
+                args.Cancel = true;
+                _ = QuitAsync();
+            };
+            _window.Closed += (_, _) => OnWindowClosed();
+            _window.StateChanged += (_, _) => _services.Feed.Visible = _window is { WindowState: not WindowState.Minimized };
+            _window.ContentRendered += (_, _) =>
+            {
+                // A interface apareceu: a atualização é considerada saudável.
+                if (_services.UpdateMarker.ConfirmHealthy(AppServices.Version) is { } updated) Model.Notify($"T9Boost atualizado para a versão {updated.To}.", NoticeKind.Success);
+            };
+            _services.Feed.Visible = true;
+            _window.Show();
+            Model.Start();
+        }
+
+        if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
+        _window.Activate();
+    }
+
+    public MainWindow? Window => _window;
+
+    /// <summary>Encerra por completo, sem deixar nada na bandeja.</summary>
+    public void Quit()
+    {
+        _stop.Cancel();
+        Shutdown();
+    }
+
+    private async Task QuitAsync()
+    {
+        if (_main is { IsAnyBusy: true })
+        {
+            ShowWindow();
+            if (!await _main.ConfirmAsync(new("Encerrar o T9Boost?", "Há uma operação em andamento. Se você encerrar agora, o arquivo atual ficará no local original ou será recuperado na próxima abertura.", [], "Encerrar", Danger: true))) return;
+        }
+
+        Quit();
+    }
+
+    private MainViewModel CreateMain() => new(_services)
+    {
+        NotifyOutside = message =>
+        {
+            if (_window is not null && _window.WindowState != WindowState.Minimized) return false;
+            _tray?.Notify("T9Boost", message);
+            return _tray is not null;
+        },
+    };
+
+    private void OnWindowClosed()
+    {
+        _services.Feed.Visible = false;
+        _main?.Stop();
+        _window = null;
+        if (_stop.IsCancellationRequested) return;
+        // A janela inteira foi descartada; devolve ao Windows a memória que ela ocupava.
+        Dispatcher.BeginInvoke(() => GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true), DispatcherPriority.ApplicationIdle);
+    }
+
+    private ContextMenu BuildMenu()
+    {
+        var menu = new ContextMenu();
+        Add("Abrir T9Boost", ShowWindow);
+        Add("Limpeza", () => Open("Cleaning"));
+        Add("Arquivos antigos", () => Open("OldFiles"));
+        Add("Encerrar", () => _ = QuitAsync());
+        return menu;
+
+        void Add(string header, Action action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+
+        void Open(string page)
+        {
+            ShowWindow();
+            Model.Navigate(page);
+        }
+    }
+
+    /// <summary>Tarefas de abertura: resolve operações interrompidas, verifica a quarentena e procura atualizações.</summary>
+    private async Task MaintainAsync()
+    {
+        try
+        {
+            if (_services.Journal.PendingItems().Count > 0)
+            {
+                Model.Recovering = "Uma operação foi interrompida na última sessão. O T9Boost está conferindo cada arquivo.";
+                var recovered = await Task.Run(_services.Files.RecoverInterrupted);
+                Model.Recovering = null;
+                Model.Notify($"Operação interrompida resolvida: {Format.Plural(recovered, "arquivo conferido", "arquivos conferidos")}. Veja T9Recovery.", NoticeKind.Success);
+            }
+            else
+            {
+                _services.Journal.InterruptRunningSessions();
+            }
+
+            await CheckQuarantineAsync();
+            await _services.DetectGamesAsync();
+            await Task.Delay(TimeSpan.FromSeconds(20), _stop.Token);
+            while (true)
+            {
+                await Model.Updates.CheckQuietlyAsync(_stop.Token);
+                await Task.Delay(TimeSpan.FromHours(12), _stop.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Encerramento.
+        }
+        catch (Exception e)
+        {
+            LocalLog.Error("Tarefas de abertura.", e);
+            if (_main is not null) _main.Recovering = null;
+        }
+    }
+
+    private async Task CheckQuarantineAsync()
+    {
+        var settings = _services.Settings.Current;
+        var expired = _services.Files.ExpiredQuarantine(DateTime.UtcNow);
+        if (expired.Count > 0 && settings is { PurgeExpiredAutomatically: true, SimulationMode: false })
+        {
+            var report = await _services.Files.PurgeAsync(expired, simulate: false, null, _stop.Token);
+            Model.Notify($"Quarentena: {Format.Plural(report.Completed, "item vencido excluído", "itens vencidos excluídos")}, {Format.Bytes(report.Bytes)}.");
+            return;
+        }
+
+        if (expired.Count > 0)
+        {
+            Model.Notify($"Quarentena: {Format.Plural(expired.Count, "item passou", "itens passaram")} do prazo e aguarda(m) a sua decisão.", NoticeKind.Warning);
+            return;
+        }
+
+        var soon = _services.Files.ExpiredQuarantine(DateTime.UtcNow.AddDays(5)).Count;
+        if (soon > 0 && settings.PurgeExpiredAutomatically) Model.Notify($"Quarentena: {Format.Plural(soon, "item será excluído", "itens serão excluídos")} definitivamente em até cinco dias.", NoticeKind.Warning);
+    }
+
+    private void ApplyTheme(bool light)
+    {
+        if (_light == light) return;
+        _light = light;
+        Resources.MergedDictionaries[0] = new ResourceDictionary { Source = new Uri($"pack://application:,,,/Themes/{(light ? "Light" : "Dark")}.xaml") };
+    }
+
+    private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        LocalLog.Error("Erro não tratado na interface.", e.Exception);
+        if (_selfTest is not null || _window is not { IsLoaded: true }) return; // Sem janela não há como continuar: o processo termina com erro.
+        e.Handled = true;
+        Model.Notify("Ocorreu um erro inesperado. Os detalhes estão no registro local.", NoticeKind.Error);
+    }
+}

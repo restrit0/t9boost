@@ -1,0 +1,223 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using T9Boost.App.Services;
+using T9Boost.App.ViewModels;
+using T9Boost.Core.Common;
+
+namespace T9Boost.App;
+
+/// <summary>
+/// Verificação automática da interface real, usada pela integração contínua: percorre todas as páginas nos dois temas,
+/// registra falhas de vinculação, executa um ciclo completo com arquivos descartáveis e mede o consumo do processo.
+/// Só opera dentro da pasta informada e exige um diretório de dados isolado.
+/// </summary>
+internal sealed class SelfTest(App app, AppServices services, string output)
+{
+    private readonly List<string> _problems = [];
+    private readonly Dictionary<string, object> _measures = [];
+
+    public async Task RunAsync()
+    {
+        try
+        {
+            if (Environment.GetEnvironmentVariable("T9BOOST_DATA") is not { Length: > 0 }) throw new InvalidOperationException("O autoteste exige T9BOOST_DATA apontando para uma pasta descartável.");
+            Directory.CreateDirectory(output);
+            PresentationTraceSources.Refresh();
+            PresentationTraceSources.DataBindingSource.Listeners.Add(new Collector(_problems));
+            PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Warning;
+            _measures["abertura_ms"] = await OpenAsync();
+            Capture("00-boas-vindas");
+            await PrepareAsync();
+            await PagesAsync("escuro");
+            await CycleAsync();
+            services.Settings.Update(s => s with { LightTheme = true });
+            await PagesAsync("claro");
+            services.Settings.Update(s => s with { LightTheme = false });
+            await MeasureAsync();
+        }
+        catch (Exception e)
+        {
+            _problems.Add(e.ToString());
+        }
+
+        var result = JsonSerializer.Serialize(new { aprovado = _problems.Count == 0, problemas = _problems, medidas = _measures }, Indented);
+        await File.WriteAllTextAsync(Path.Combine(output, "resultado.json"), result);
+        app.Shutdown(_problems.Count == 0 ? 0 : 2);
+    }
+
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    private async Task<long> OpenAsync()
+    {
+        var rendered = new TaskCompletionSource();
+        app.ShowWindow();
+        app.Window!.ContentRendered += (_, _) => rendered.TrySetResult();
+        await rendered.Task.WaitAsync(TimeSpan.FromSeconds(60));
+        return (long)(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds;
+    }
+
+    /// <summary>Conclui a primeira utilização apontando tudo para a pasta do teste.</summary>
+    private async Task PrepareAsync()
+    {
+        var personal = Path.Combine(output, "arquivos");
+        Directory.CreateDirectory(personal);
+        foreach (var (name, size) in new[] { ("instalador-antigo-setup.exe", 3_000_000), ("video antigo.mp4", 5_000_000), ("pacote.zip", 2_000_000), ("copia de pacote.zip", 2_000_000) })
+        {
+            var file = Path.Combine(personal, name);
+            var content = new byte[size];
+            new Random(size).NextBytes(content);
+            await File.WriteAllBytesAsync(file, content);
+            var old = DateTime.UtcNow.AddMonths(-14);
+            File.SetCreationTimeUtc(file, old);
+            File.SetLastWriteTimeUtc(file, old);
+            File.SetLastAccessTimeUtc(file, old);
+        }
+
+        var onboarding = app.Model.Onboarding ?? throw new InvalidOperationException("A primeira utilização não foi oferecida.");
+        onboarding.Quarantine = Path.Combine(output, "quarentena");
+        onboarding.FinishCommand.Execute(null);
+        if (app.Model.Onboarding is not null) throw new InvalidOperationException("A primeira utilização não foi concluída.");
+        services.Settings.Update(s => s with { AuthorizedFolders = [personal], UpdateMode = Core.Persistence.UpdateMode.Manual });
+    }
+
+    private async Task PagesAsync(string theme)
+    {
+        var index = 1;
+        foreach (var item in app.Model.Items)
+        {
+            app.Model.Navigate(item.Key);
+            await IdleAsync(item.Page);
+            await Task.Delay(1300);
+            Capture($"{theme}-{index++:00}-{item.Key}");
+        }
+    }
+
+    /// <summary>Análise, quarentena, desfazer e duplicatas pelos mesmos comandos que os botões usam.</summary>
+    private async Task CycleAsync()
+    {
+        var personal = services.Settings.Current.AuthorizedFolders[0];
+        var before = Directory.GetFiles(personal).ToDictionary(f => f, f => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f))));
+
+        app.Model.Navigate("OldFiles");
+        var old = (OldFilesViewModel)app.Model.Page;
+        await old.ScanCommand.ExecuteAsync(null);
+        Expect(old.Rows.Count == before.Count, $"Análise encontrou {old.Rows.Count} de {before.Count} arquivos.");
+        old.AllVisibleSelected = true;
+        old.Focused = old.Rows.FirstOrDefault();
+        await Task.Delay(800);
+        Capture("ciclo-1-arquivos-antigos");
+        var move = old.QuarantineCommand.ExecuteAsync(null);
+        await Task.Delay(600);
+        Capture("ciclo-2-confirmacao");
+        app.Model.AnswerCommand.Execute("true");
+        await move;
+        Expect(Directory.GetFiles(personal).Length == 0, "Os arquivos não foram para a quarentena.");
+
+        app.Model.Navigate("Quarantine");
+        await Task.Delay(500);
+        Capture("ciclo-3-quarentena");
+        app.Model.Navigate("Recovery");
+        var recovery = (RecoveryViewModel)app.Model.Page;
+        await Task.Delay(500);
+        Capture("ciclo-4-recovery");
+        var restore = recovery.RestoreSessionCommand.ExecuteAsync(null);
+        await Task.Delay(300);
+        app.Model.AnswerCommand.Execute("true");
+        await restore;
+        Expect(before.All(f => File.Exists(f.Key) && Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f.Key))) == f.Value), "A restauração não devolveu os arquivos intactos.");
+
+        app.Model.Navigate("Storage");
+        var storage = (StorageViewModel)app.Model.Page;
+        storage.SelectedVolume = storage.Volumes.FirstOrDefault(v => !v.Volume.IsSystem) ?? storage.SelectedVolume;
+        await storage.ScanCommand.ExecuteAsync(null);
+        await Task.Delay(500);
+        Capture("ciclo-5-mapa");
+        storage.Tab = "Large";
+        await Task.Delay(400);
+        Capture("ciclo-6-maiores");
+        storage.Tab = "Duplicates";
+        await storage.FindDuplicatesCommand.ExecuteAsync(null);
+        storage.SelectCopiesCommand.Execute(null);
+        await Task.Delay(400);
+        Capture("ciclo-7-duplicatas");
+        storage.Tab = "Map";
+        Expect(storage.Duplicates.Count == 0 || storage.Duplicates.All(d => d.Files.Any(f => !f.IsSelected)), "Todas as cópias de um grupo ficaram selecionadas.");
+    }
+
+    private async Task MeasureAsync()
+    {
+        app.Model.Navigate("Home");
+        await IdleAsync(app.Model.Page);
+        _measures["memoria_aberta_mb"] = PrivateMegabytes();
+        _measures["cpu_aberta_percentual"] = await CpuAsync(TimeSpan.FromSeconds(8));
+        app.Window!.Close();
+        await Task.Delay(3000);
+        _measures["memoria_bandeja_mb"] = PrivateMegabytes();
+        _measures["cpu_bandeja_percentual"] = await CpuAsync(TimeSpan.FromSeconds(12));
+        app.ShowWindow();
+        await Task.Delay(1000);
+        Expect(app.Window is { IsVisible: true }, "A janela não reabriu a partir da bandeja.");
+    }
+
+    private void Expect(bool condition, string problem)
+    {
+        if (!condition) _problems.Add(problem);
+    }
+
+    private static async Task IdleAsync(PageViewModel page)
+    {
+        var limit = Stopwatch.StartNew();
+        do await Task.Delay(100);
+        while (page.IsBusy && limit.Elapsed < TimeSpan.FromSeconds(90));
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+    }
+
+    private static double PrivateMegabytes()
+    {
+        using var process = Process.GetCurrentProcess();
+        return Math.Round(process.PrivateMemorySize64 / 1048576.0, 1);
+    }
+
+    private static async Task<double> CpuAsync(TimeSpan window)
+    {
+        using var process = Process.GetCurrentProcess();
+        var before = process.TotalProcessorTime;
+        await Task.Delay(window);
+        process.Refresh();
+        return Math.Round(100 * (process.TotalProcessorTime - before).TotalMilliseconds / window.TotalMilliseconds / Environment.ProcessorCount, 2);
+    }
+
+    private void Capture(string name)
+    {
+        if (app.Window is not { } window) return;
+        window.UpdateLayout();
+        var content = (FrameworkElement)window.Content;
+        var bitmap = new RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        var background = new DrawingVisual();
+        using (var dc = background.RenderOpen()) dc.DrawRectangle(window.Background, null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+        bitmap.Render(background);
+        bitmap.Render(content);
+        var encoder = new JpegBitmapEncoder { QualityLevel = 82 };
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var file = File.Create(Path.Combine(output, name + ".jpg"));
+        encoder.Save(file);
+        LocalLog.Info($"Autoteste: {name}");
+    }
+
+    private sealed class Collector(List<string> problems) : TraceListener
+    {
+        public override void Write(string? message)
+        {
+        }
+
+        public override void WriteLine(string? message)
+        {
+            if (message is not null && problems.Count < 50) problems.Add("Vinculação: " + message);
+        }
+    }
+}

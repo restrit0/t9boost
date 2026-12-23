@@ -1,0 +1,101 @@
+using System.Runtime.InteropServices;
+using T9Boost.App.Services;
+using T9Boost.Core.Common;
+using T9Boost.Core.Updates;
+using T9Boost.Windows;
+
+namespace T9Boost.App;
+
+/// <summary>
+/// Entrada do aplicativo. Decide antes de carregar a interface: instância única, inicialização com o Windows
+/// e retorno à versão anterior quando uma atualização não consegue abrir.
+/// </summary>
+public static partial class Program
+{
+    private const string MutexName = "T9Boost";
+    private const string ShowEventName = "T9Boost.Abrir";
+    private const string QuitEventName = "T9Boost.Encerrar";
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        if (args is ["--ativar-inicializacao"])
+        {
+            Shell.StartsWithWindows = true;
+            return 0;
+        }
+
+        if (args is ["--desativar-inicializacao"])
+        {
+            Shell.StartsWithWindows = false;
+            return 0;
+        }
+
+        if (args is ["--encerrar"])
+        {
+            // Usado pelo instalador: pede à instância aberta que feche da forma normal.
+            if (EventWaitHandle.TryOpenExisting(QuitEventName, out var running))
+                using (running) running.Set();
+            return 0;
+        }
+
+        using var mutex = new Mutex(initiallyOwned: true, MutexName, out var first);
+        using var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+        if (!first)
+        {
+            show.Set();
+            return 0;
+        }
+
+        using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName);
+        var paths = AppPaths.Default;
+        LocalLog.Initialize(paths.LogDirectory);
+        LocalLog.Info($"T9Boost {AppServices.Version} iniciado.");
+        try
+        {
+            if (new UpdateMarker(paths.UpdatesDirectory).RegisterStart(AppServices.Version) is { } broken && OfferRollback(paths, broken)) return 0;
+            using var services = new AppServices(paths);
+            var app = new App(services, show, quit, startHidden: args is ["--bandeja"], selfTest: args is ["--autoteste", var output] ? output : null);
+            app.InitializeComponent();
+            return app.Run();
+        }
+        catch (Exception e)
+        {
+            LocalLog.Error("Falha ao abrir.", e);
+            if (args is not ["--autoteste", _]) MessageBox(0, $"O T9Boost não conseguiu abrir.\n\n{e.Message}\n\nO registro está em {paths.LogDirectory}.", "T9Boost", 0x10);
+            return 1;
+        }
+        finally
+        {
+            mutex.ReleaseMutex();
+        }
+    }
+
+    private static bool OfferRollback(AppPaths paths, PendingUpdate broken)
+    {
+        LocalLog.Error($"A versão {broken.To} não abriu nas últimas tentativas.");
+        const int yes = 6;
+        if (MessageBox(0, $"A versão {broken.To} não conseguiu abrir nas últimas tentativas.\n\nDeseja voltar para a versão {broken.From}? Suas configurações e a quarentena serão mantidas.", "T9Boost", 0x34) != yes)
+        {
+            new UpdateMarker(paths.UpdatesDirectory).Clear();
+            return false;
+        }
+
+        using var http = UpdateService.CreateHttpClient(AppServices.Version);
+        var updates = new UpdateService(http, new AttestationVerifier(TrustedRoot.LoadEmbedded()), paths.UpdatesDirectory, AppServices.Version);
+        using var previous = SemVersion.TryParse(broken.From, out var version) ? updates.OpenCached(version) : null;
+        new UpdateMarker(paths.UpdatesDirectory).Clear();
+        if (previous is null)
+        {
+            MessageBox(0, "O instalador da versão anterior não está guardado neste computador. A página de versões do T9Boost será aberta para você baixá-lo.", "T9Boost", 0x40);
+            Shell.OpenTool("https://github.com/restrit0/t9boost/releases");
+            return true;
+        }
+
+        ViewModels.UpdatesViewModel.Launch(previous);
+        return true;
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int MessageBox(nint owner, string text, string caption, uint type);
+}

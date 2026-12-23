@@ -1,0 +1,99 @@
+using System.IO;
+using System.Net.Http;
+using System.Reflection;
+using T9Boost.Core.Cleaning;
+using T9Boost.Core.Common;
+using T9Boost.Core.Files;
+using T9Boost.Core.Games;
+using T9Boost.Core.Persistence;
+using T9Boost.Core.Recovery;
+using T9Boost.Core.Updates;
+using T9Boost.Windows;
+
+namespace T9Boost.App.Services;
+
+/// <summary>Raiz de composição: cria e conecta os módulos. Itens pesados só são criados quando usados.</summary>
+public sealed class AppServices : IDisposable
+{
+    private readonly Lazy<UpdateService> _updates;
+    private readonly HttpClient _http;
+    private readonly Lazy<Task<IReadOnlyList<InstalledGame>>> _games;
+
+    public AppServices(AppPaths paths)
+    {
+        Paths = paths;
+        Database = new Database(paths.DatabaseFile);
+        Settings = new SettingsStore(Database);
+        Exclusions = new ExclusionStore(Database);
+        History = new HistoryStore(Database);
+        Journal = new Journal(Database);
+        Platform = new WindowsFilePlatform();
+        Locations = WindowsLocations.Discover(Platform);
+        Files = new FileOperationService(Journal, new SafeFileMover(Platform), Platform);
+        Elevated = new ElevatedRunner(AppContext.BaseDirectory);
+        Cleaning = new CleaningCoordinator(new CleaningEngine(WindowsLocations.CleaningEnvironment(Locations), Platform, Shell.IsProcessRunning), Elevated, Journal);
+        Hardware = new HardwareProbe();
+        Monitor = new LiveMonitor();
+        Processes = new ProcessProbe();
+        Guard = new ActivityGuard(Processes);
+        Feed = new LiveFeed(Monitor, Guard);
+        _http = UpdateService.CreateHttpClient(Version);
+        _updates = new(() => new UpdateService(_http, new AttestationVerifier(TrustedRoot.LoadEmbedded()), paths.UpdatesDirectory, Version));
+        UpdateMarker = new UpdateMarker(paths.UpdatesDirectory);
+        _games = new(() => Task.Run(() =>
+        {
+            var games = GameDetector.Installed();
+            Guard.Start(games, TimeSpan.FromSeconds(10));
+            return games;
+        }));
+    }
+
+    public static SemVersion Version { get; } = SemVersion.Parse(typeof(AppServices).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion);
+
+    public AppPaths Paths { get; }
+    public Database Database { get; }
+    public SettingsStore Settings { get; }
+    public ExclusionStore Exclusions { get; }
+    public HistoryStore History { get; }
+    public Journal Journal { get; }
+    public IFilePlatform Platform { get; }
+    public SystemLocations Locations { get; }
+    public FileOperationService Files { get; }
+    public CleaningCoordinator Cleaning { get; }
+    public ElevatedRunner Elevated { get; }
+    public HardwareProbe Hardware { get; }
+    public LiveMonitor Monitor { get; }
+    public ProcessProbe Processes { get; }
+    public ActivityGuard Guard { get; }
+    public LiveFeed Feed { get; }
+    public UpdateService Updates => _updates.Value;
+    public UpdateMarker UpdateMarker { get; }
+
+    /// <summary>Localiza os jogos uma única vez e passa a perceber quando um deles é aberto.</summary>
+    public Task<IReadOnlyList<InstalledGame>> DetectGamesAsync() => _games.Value;
+
+    /// <summary>Política com as exceções atuais do usuário. Criada a cada operação para refletir a última configuração.</summary>
+    public ProtectionPolicy CreatePolicy() => new(Locations, Exclusions.All());
+
+    public IReadOnlyList<string> AuthorizedFolders => [.. Settings.Current.AuthorizedFolders.Where(Directory.Exists)];
+
+    /// <summary>
+    /// Sugere a unidade fixa com mais espaço livre fora do disco do Windows. Sem outro disco, usa a pasta de dados do T9Boost,
+    /// deixando claro na interface que isso não libera espaço.
+    /// </summary>
+    public string SuggestedQuarantine()
+    {
+        var other = HardwareProbe.Volumes().Where(v => !v.IsSystem && (v.FileSystem is "NTFS" or "ReFS") && v.Free > 20L * 1024 * 1024 * 1024).MaxBy(v => v.Free);
+        return other is null ? Paths.LocalQuarantine : Path.Combine(other.Root, "T9Boost Quarentena");
+    }
+
+    public string QuarantineRoot => Settings.Current.QuarantineRoot is { Length: > 0 } configured ? configured : Paths.LocalQuarantine;
+
+    public void Dispose()
+    {
+        Feed.Dispose();
+        Guard.Dispose();
+        Monitor.Dispose();
+        _http.Dispose();
+    }
+}
