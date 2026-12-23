@@ -2,7 +2,7 @@
 
 ## 0.1.0-beta.5
 
-GitHub Actions (Windows Server 2025, sem placa de vídeo real), em 24/12/2026.
+GitHub Actions (Windows Server 2025, sem placa de vídeo real), em 23/12/2026. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
 
 - Testes automatizados aprovados: 169 do núcleo e 53 do Windows, nenhum reprovado ou ignorado.
 - Autorizar com o jogo já aberto: um programa Direct3D 11 passou a ser medido sem reiniciar, com diferença menor que 15% do ritmo real. Uma segunda partida usou a mesma autorização, e nenhum processo ficou aberto ao final.
