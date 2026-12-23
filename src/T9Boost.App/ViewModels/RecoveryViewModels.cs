@@ -172,6 +172,8 @@ public sealed partial class RecoveryViewModel(AppServices services, IUserInterfa
     protected override void Reload()
     {
         var previous = Selected?.Session.Id;
+        // As linhas são comparadas por valor: sem limpar, reselecionar a mesma operação não atualizaria a situação dos itens.
+        Selected = null;
         Sessions = [.. Services.Journal.Sessions().Where(s => !s.Simulated).Select(s => new HistoryRow(s))];
         IsEmpty = Sessions.Count == 0;
         Selected = Sessions.FirstOrDefault(s => s.Session.Id == previous) ?? Sessions.FirstOrDefault();

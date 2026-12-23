@@ -140,6 +140,7 @@ internal sealed class SelfTest(App app, AppServices services, string output)
         app.Model.AnswerCommand.Execute("true");
         await restore;
         Expect(before.All(f => File.Exists(f.Key) && Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f.Key))) == f.Value), "A restauração não devolveu os arquivos intactos.");
+        Expect(recovery.Items.Count > 0 && recovery.Items.All(i => !i.CanRestore), "O T9Recovery ainda oferece itens que já foram restaurados.");
 
         app.Model.Navigate("Storage");
         var storage = (StorageViewModel)app.Model.Page;

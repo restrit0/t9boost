@@ -6,6 +6,7 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 - Arquivos antigos agora tem **Excluir definitivamente**, que apaga do computador sem passar pela quarentena. Pede confirmação, mostra o que será apagado e avisa se houver itens selecionados escondidos por um filtro.
 - Arquivos protegidos, em uso ou alterados depois da análise continuam fora do alcance da exclusão.
+- Corrigido: depois de restaurar, o T9Recovery ainda mostrava os itens como se estivessem em quarentena.
 
 O que é excluído assim não pode ser recuperado pelo T9Recovery.
 
