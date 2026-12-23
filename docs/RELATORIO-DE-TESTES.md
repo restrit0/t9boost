@@ -6,6 +6,7 @@ GitHub Actions (Windows Server 2025, sem placa de vídeo real), em 23/12/2026.
 
 - Testes automatizados aprovados: 162 do núcleo e 44 do Windows, nenhum reprovado ou ignorado.
 - FPS: um programa Direct3D 11 com ritmo conhecido foi medido pelo PresentMon com diferença menor que 15%, a partida foi gravada e nenhum medidor ficou aberto depois.
+- Release conferido pelo link público: SHA-256 e atestado de origem válidos.
 - Permissão: um usuário comum não consegue medir sem o grupo e consegue com ele, sem administrador. Conceder e retirar pelo processo administrativo funciona.
 - Painel, com mouse e teclado reais: abre em 352 × 98, não tira o foco ao abrir, clicar ou arrastar, encaixa nos quatro cantos, lembra a posição e responde ao atalho. Tamanho, opacidade e passagem de cliques aplicados.
 
