@@ -1,0 +1,124 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using T9Boost.Core.Files;
+
+namespace T9Boost.Core.Persistence;
+
+public enum UpdateMode
+{
+    /// <summary>Não consulta o GitHub sem ação do usuário.</summary>
+    Manual,
+
+    /// <summary>Verifica e avisa; baixa e instala somente quando o usuário pedir.</summary>
+    Notify,
+
+    /// <summary>Verifica, baixa e valida em segundo plano; pergunta antes de instalar.</summary>
+    Download,
+}
+
+/// <summary>Preferências do usuário. Os padrões são sempre os mais conservadores.</summary>
+public sealed record AppSettings
+{
+    public bool OnboardingCompleted { get; init; }
+    public bool LightTheme { get; init; }
+    public bool SidebarCollapsed { get; init; }
+    public bool MinimizeToTray { get; init; } = true;
+    public bool SimulationMode { get; init; }
+
+    /// <summary>Pastas pessoais autorizadas para análise de arquivos antigos e duplicatas.</summary>
+    public IReadOnlyList<string> AuthorizedFolders { get; init; } = [];
+
+    public int InactivityMonths { get; init; } = 5;
+
+    /// <summary>Quando maior que zero, substitui o período em meses.</summary>
+    public int InactivityDays { get; init; }
+
+    public string QuarantineRoot { get; init; } = "";
+    public int QuarantineRetentionDays { get; init; } = 30;
+    public int QuarantineLimitGb { get; init; } = 200;
+
+    /// <summary>Exclusão definitiva ao fim do prazo. Só existe se for ligada explicitamente.</summary>
+    public bool PurgeExpiredAutomatically { get; init; }
+
+    /// <summary>Regras de limpeza autorizadas para a limpeza com um clique. Nulo = padrões seguros.</summary>
+    public IReadOnlyList<string>? CleaningRules { get; init; }
+
+    public UpdateMode UpdateMode { get; init; } = UpdateMode.Notify;
+    public bool IncludePreReleases { get; init; } = true;
+    public string? SkippedVersion { get; init; }
+
+    public DateTime CutoffUtc(DateTime nowUtc) => InactivityDays > 0 ? nowUtc.AddDays(-InactivityDays) : nowUtc.AddMonths(-Math.Max(1, InactivityMonths));
+}
+
+[JsonSerializable(typeof(AppSettings))]
+[JsonSourceGenerationOptions(UseStringEnumConverter = true)]
+internal sealed partial class SettingsJson : JsonSerializerContext;
+
+public sealed class SettingsStore(Database database)
+{
+    private AppSettings? _current;
+
+    public event Action<AppSettings>? Changed;
+
+    public AppSettings Current => _current ??= Load();
+
+    public void Update(Func<AppSettings, AppSettings> change)
+    {
+        var next = change(Current);
+        database.Execute("INSERT INTO settings(key, value) VALUES('app', $v) ON CONFLICT(key) DO UPDATE SET value=$v",
+            ("$v", JsonSerializer.Serialize(next, SettingsJson.Default.AppSettings)));
+        _current = next;
+        Changed?.Invoke(next);
+    }
+
+    private AppSettings Load()
+    {
+        var json = database.Query("SELECT value FROM settings WHERE key='app'", r => r.GetString(0)).FirstOrDefault();
+        if (json is null) return new AppSettings();
+        try
+        {
+            return JsonSerializer.Deserialize(json, SettingsJson.Default.AppSettings) ?? new AppSettings();
+        }
+        catch (JsonException e)
+        {
+            Common.LocalLog.Error("Preferências ilegíveis; usando os padrões seguros.", e);
+            return new AppSettings();
+        }
+    }
+}
+
+public sealed class ExclusionStore(Database database)
+{
+    public IReadOnlyList<UserExclusion> All() =>
+        database.Query("SELECT path, kind FROM exclusions ORDER BY path", r => new UserExclusion(r.GetString(0), Enum.Parse<ExclusionKind>(r.GetString(1))));
+
+    public void Add(string path, ExclusionKind kind)
+    {
+        if (!PathGuard.TryNormalize(path, out var normalized)) throw new ArgumentException("Caminho inválido.", nameof(path));
+        database.Execute("INSERT INTO exclusions(path, kind, created_utc) VALUES($p, $k, $c) ON CONFLICT(path) DO UPDATE SET kind=$k",
+            ("$p", normalized), ("$k", kind.ToString()), ("$c", DateTime.UtcNow.Ticks));
+    }
+
+    public void Remove(string path) => database.Execute("DELETE FROM exclusions WHERE path=$p", ("$p", path));
+}
+
+public sealed record StoragePoint(DateTime Day, long Total, long Free);
+public sealed record HealthPoint(DateTime TakenUtc, int Score, int Findings);
+
+/// <summary>Históricos de medições reais: espaço em disco (um ponto por dia) e saúde.</summary>
+public sealed class HistoryStore(Database database)
+{
+    public void RecordStorage(string volume, long total, long free) =>
+        database.Execute("INSERT INTO storage_history VALUES($v, $d, $t, $f) ON CONFLICT(volume, day) DO UPDATE SET total=$t, free=$f",
+            ("$v", volume), ("$d", DateTime.UtcNow.Date.Ticks), ("$t", total), ("$f", free));
+
+    public IReadOnlyList<StoragePoint> Storage(string volume) =>
+        database.Query("SELECT day, total, free FROM storage_history WHERE volume=$v ORDER BY day", r => new StoragePoint(Database.FromTicks(r.GetInt64(0)), r.GetInt64(1), r.GetInt64(2)), ("$v", volume));
+
+    public void RecordHealth(int score, int findings) =>
+        database.Execute("INSERT OR REPLACE INTO health_history VALUES($t, $s, $f)", ("$t", DateTime.UtcNow.Ticks), ("$s", score), ("$f", findings));
+
+    public IReadOnlyList<HealthPoint> Health(int limit) =>
+        database.Query("SELECT taken_utc, score, findings FROM health_history ORDER BY taken_utc DESC LIMIT $n",
+            r => new HealthPoint(Database.FromTicks(r.GetInt64(0)), r.GetInt32(1), r.GetInt32(2)), ("$n", limit));
+}

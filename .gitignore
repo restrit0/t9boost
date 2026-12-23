@@ -1,0 +1,15 @@
+bin/
+obj/
+artifacts/
+TestResults/
+*.user
+*.suo
+.vs/
+.idea/
+*.binlog
+*.db
+*.db-wal
+*.db-shm
+.env*
+*.pfx
+*.pem.key
