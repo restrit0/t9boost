@@ -1,0 +1,60 @@
+# Testes
+
+## No GitHub Actions, a cada alteração e antes de publicar
+
+Rodam em Windows Server 2025 x64, uma máquina virtual descartável. Um teste reprovado ou ignorado impede a publicação.
+
+| Área | O que é verificado | Onde |
+| --- | --- | --- |
+| Compilação | Avisos são erros; dependências com vulnerabilidade conhecida reprovam | `build.yml` |
+| Proteção | Pastas críticas, projetos, credenciais, nuvem, caminhos ambíguos e fora do escopo | `T9Boost.Core.Tests` |
+| Links e hard links | Junctions e links simbólicos reais não são atravessados; hard links não contam duas vezes | `T9Boost.Windows.Tests` |
+| Caminhos longos, arquivos bloqueados e permissões | Mais de 260 caracteres, arquivo aberto e acesso negado, em NTFS | `T9Boost.Windows.Tests` |
+| Falta de espaço e transferência | Volume real de 64 MB cheio e cópia verificada entre C: e D: | `T9Boost.Windows.Tests` |
+| Quarentena, integridade e recuperação | Cópia corrompida, conteúdo adulterado, conflito de nomes, queda no meio da operação e banco perdido | `T9Boost.Core.Tests` |
+| Duplicatas | Tamanho, hash parcial e hash completo | `T9Boost.Core.Tests` |
+| Limpeza | Regras, dados preservados, aplicativo aberto e limpeza real no Windows descartável | ambos |
+| Rede e atualização | Assinatura de um release real aceita; falsificações, redirecionamentos e quedas recusados | `T9Boost.Core.Tests` |
+| Processo administrativo | Resultados pelo canal; argumentos desconhecidos recusados | `T9Boost.Windows.Tests` |
+| Jogos | Um processo com nome de jogo pausa as análises; ao fechar, elas voltam | `T9Boost.Windows.Tests` |
+| Interface | Todas as páginas nos dois temas e em dois tamanhos, falhas de vinculação, ciclo de quarentena e restauração | autoteste do aplicativo |
+| Consumo | Menos de 100 MB e menos de 1% de CPU na bandeja | autoteste do aplicativo |
+| Instalador | Instalação interrompida, instalação, atualização com o aplicativo aberto e desinstalação | `tests/instalador` |
+| Publicação | O verificador do aplicativo aceita os arquivos antes e depois de publicados | `release.yml` |
+
+Resultados de cada versão em [docs/RELATORIO-DE-TESTES.md](docs/RELATORIO-DE-TESTES.md).
+
+## Dependem do seu computador
+
+Não são considerados aprovados até serem conferidos.
+
+- [ ] Placa de vídeo: uso, temperatura, frequência, memória e consumo
+- [ ] SMART dos SSDs e HDs reais
+- [ ] Frequência das memórias e taxa de atualização dos monitores
+- [ ] Aviso de administrador do Windows ao limpar itens do sistema e ao ler a saúde dos discos
+- [ ] Detecção dos jogos instalados e pausa com o CS2 aberto
+- [ ] Notebook: bateria e plano de energia
+- [ ] Escalas de 125%, 150% e 200%, e mais de um monitor
+- [ ] Pastas do OneDrive e do iCloud
+- [ ] Análise com centenas de milhares de arquivos
+- [ ] Limpeza com Chrome, Discord, Spotify, Claude e Adobe realmente instalados
+- [ ] Aviso do SmartScreen na instalação
+- [ ] Atualização da versão instalada para a próxima publicada
+
+Sugestão de roteiro: abra o T9Boost, faça o diagnóstico, exporte o relatório, ative a simulação em **Configurações**, analise os arquivos antigos e, só depois, mova poucos arquivos sem importância e restaure-os.
+
+## Rodar localmente
+
+```bash
+dotnet test tests/T9Boost.Core.Tests
+```
+
+Os testes do Windows exigem Windows. Alguns só rodam como administrador, com `T9BOOST_SMALL_VOLUME` (volume NTFS de até 64 MB) e `T9BOOST_PUBLISH` (pasta do aplicativo publicado). Fora do pipeline, eles aparecem como ignorados, com o motivo.
+
+O autoteste da interface usa somente a pasta informada:
+
+```bash
+T9BOOST_DATA=<pasta-descartável> T9Boost.exe --autoteste <pasta-de-saída>
+```
+
+Para ver as telas no registro da CI, inclua `[capturas]` na mensagem do commit. `tests/instalador/Testar-Instalador.ps1` altera a máquina e só roda com `CI=true`.
