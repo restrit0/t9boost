@@ -31,7 +31,7 @@
             <DataTemplate x:Key="History">
                 <StackPanel>
                     <TextBlock Style="{StaticResource Detail}" FontSize="10.5" Text="{Binding Range}" />
-                    <c:Sparkline Height="26" Margin="0,4,0,0" Capacity="0" Points="{Binding Points}" Stroke="{DynamicResource Accent}" />
+                    <c:Sparkline Height="26" Margin="0,4,0,0" Capacity="0" Points="{Binding Points}" Stroke="{DynamicResource Accent}" Visibility="{Binding Points, Converter={StaticResource Show}}" />
                 </StackPanel>
             </DataTemplate>
         </ResourceDictionary>

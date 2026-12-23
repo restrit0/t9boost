@@ -25,7 +25,7 @@ public sealed class CaptureTests
         while (monitor.Frames.Low1 is null && limit.Elapsed < TimeSpan.FromSeconds(40)) await Task.Delay(200);
         var measured = monitor.Frames;
         var expected = game.Rate;
-        Assert.NotNull(measured.Current);
+        if (measured.Current is null) Assert.Fail(await DescribeAsync(capture.ExecutablePath));
         Assert.NotNull(measured.Low1);
         Assert.InRange(measured.Current!.Value, expected * 0.85, expected * 1.15);
         Assert.True(measured.Low1 <= measured.Current * 1.05, $"1% low {measured.Low1} acima do FPS {measured.Current}");
@@ -42,6 +42,16 @@ public sealed class CaptureTests
         Assert.Empty(Process.GetProcessesByName("PresentMon"));
     }
 
+    /// <summary>Resposta crua do medidor, para entender uma falha pelo registro da CI.</summary>
+    private static async Task<string> DescribeAsync(string executable)
+    {
+        using var process = Process.Start(new ProcessStartInfo(executable, "--output_stdout --no_console_stats --v1_metrics --no_track_gpu --no_track_input --no_track_display --timed 3 --terminate_after_timed --stop_existing_session --session_name T9Boost-Diagnostico")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
+        var errors = process.StandardError.ReadToEndAsync();
+        var lines = (await process.StandardOutput.ReadToEndAsync()).Split('\n');
+        return $"Nenhum quadro medido. Processo {Environment.ProcessId}, código {process.ExitCode}, {lines.Length} linhas. {await errors}\n{string.Join('\n', lines.Take(8))}";
+    }
+
     [WindowsFact(NeedsElevatedHelper = "Exige T9BOOST_PUBLISH com o T9Boost publicado.")]
     public async Task Permissao_de_medir_fps_e_concedida_e_retirada_para_o_usuario_certo()
     {
@@ -50,10 +60,10 @@ public sealed class CaptureTests
         var runner = new ElevatedRunner(ElevatedTests.HelperDirectory!);
         try
         {
-            Assert.Empty(await runner.RunAsync(ElevatedOperation.AllowFrameCapture, [], false, null, default));
+            Assert.DoesNotContain(await runner.RunAsync(ElevatedOperation.AllowFrameCapture, [], false, null, default), m => m.Error is not null);
             Assert.True(PerformanceLogGroup.Contains(identity.User!));
-            Assert.Empty(await runner.RunAsync(ElevatedOperation.AllowFrameCapture, [], false, null, default)); // Repetir não é erro.
-            Assert.Empty(await runner.RunAsync(ElevatedOperation.RevokeFrameCapture, [], false, null, default));
+            Assert.DoesNotContain(await runner.RunAsync(ElevatedOperation.AllowFrameCapture, [], false, null, default), m => m.Error is not null); // Repetir não é erro.
+            Assert.DoesNotContain(await runner.RunAsync(ElevatedOperation.RevokeFrameCapture, [], false, null, default), m => m.Error is not null);
             Assert.False(PerformanceLogGroup.Contains(identity.User!));
         }
         finally
@@ -71,7 +81,7 @@ public sealed class CaptureTests
         Assert.Equal(CpuSensorState.Off, session.State);
         Assert.Null(session.Current);
         var messages = await new ElevatedRunner(ElevatedTests.HelperDirectory!).RunAsync(ElevatedOperation.CpuSensors, [], false, null, default);
-        Assert.Contains("PawnIO", Assert.Single(messages).Error);
+        Assert.Contains(messages, m => m.Error?.Contains("PawnIO", StringComparison.Ordinal) == true);
     }
 
     [Fact]

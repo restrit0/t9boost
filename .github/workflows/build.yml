@@ -51,9 +51,9 @@ jobs:
       - name: Obter o PresentMon com hash fixado
         run: |
           Invoke-WebRequest https://github.com/GameTechDev/PresentMon/releases/download/v2.3.1/PresentMon-2.3.1-x64.exe -OutFile publish/PresentMon.exe
-          $hash = (Get-FileHash publish/PresentMon.exe).Hash
-          "PresentMon: $hash"
-          Get-AuthenticodeSignature publish/PresentMon.exe | Format-List Status, SignerCertificate
+          if ((Get-FileHash publish/PresentMon.exe).Hash -ne '364E5D98D4D134BD54DD25C22ED2CA2F4883F8BC3ED6502BEE0C151E3436D30C') { throw 'O PresentMon baixado não confere com o hash esperado.' }
+          $assinatura = Get-AuthenticodeSignature publish/PresentMon.exe
+          if ($assinatura.Status -ne 'Valid' -or $assinatura.SignerCertificate.Subject -notmatch 'O=Intel Corporation') { throw 'O PresentMon não está assinado pela Intel.' }
 
       - name: Preparar disco descartável de 64 MB
         run: |

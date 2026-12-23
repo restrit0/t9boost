@@ -1,6 +1,6 @@
 # Otimizações
 
-A versão atual **não altera configurações do Windows**. Ela diagnostica, recomenda e abre a página oficial correspondente. A otimização com um clique está prevista para a versão 1.0.
+A versão atual **não altera configurações do Windows**, com uma exceção pedida por você: a [permissão para medir FPS](PAINEL-FLUTUANTE.md#permissão-para-medir-fps). Ela diagnostica, recomenda e abre a página oficial correspondente. A otimização com um clique está prevista para a versão 1.0.
 
 ## O que o diagnóstico verifica hoje
 

@@ -75,7 +75,7 @@ public sealed class FrameTests
         var reader = new PresentCsvReader();
         Assert.Null(reader.Read("warning: algo antes do cabeçalho"));
         Assert.Null(reader.Read("Application,ProcessID,SwapChainAddress,Runtime,SyncInterval,PresentFlags,Dropped,TimeInSeconds,msInPresentAPI,msBetweenPresents,AllowsTearing,PresentMode"));
-        Assert.Equal(new PresentedFrame(4321, "0x1", 6.944, "Hardware: Independent Flip"), reader.Read("cs2.exe,4321,0x1,DXGI,0,512,0,1.5,0.1,6.944,1,Hardware: Independent Flip"));
+        Assert.Equal(new PresentedFrame(4321, "0x1", 6.944), reader.Read("cs2.exe,4321,0x1,DXGI,0,512,0,1.5,0.1,6.944,1,Hardware: Independent Flip"));
         Assert.Null(reader.Read("cs2.exe,43"));
         Assert.Null(reader.Read("cs2.exe,4321,0x1,DXGI,0,512,0,1.5,0.1,NA,1,x"));
     }

@@ -1,0 +1,70 @@
+# Painel flutuante e medições de desempenho
+
+Janela comum do Windows, fora do processo do jogo. Não há injeção de DLL, leitura de memória do jogo, gancho de teclado ou de vídeo, nem driver do T9Boost.
+
+## De onde vem cada número
+
+| Indicador | Origem | Exige |
+| --- | --- | --- |
+| FPS, 1% low e frametime | [PresentMon](https://github.com/GameTechDev/PresentMon) 2.3.1, da Intel, que lê eventos do próprio Windows (ETW) | Permissão única do Windows |
+| CPU, GPU e memória | Monitoramento que o T9Boost já tinha (`LiveMonitor`) | Nada |
+| Temperatura da GPU | LibreHardwareMonitor, pela biblioteca do driver de vídeo | Nada |
+| Limite e redução por temperatura da GPU | NVML, da NVIDIA | Placa NVIDIA |
+| Temperatura da CPU | LibreHardwareMonitor com o driver PawnIO 2.1.0 ou mais novo | PawnIO instalado por você e autorização de administrador |
+| Temperatura dos discos | Consulta de armazenamento do Windows | Unidade que a informe, em geral NVMe |
+
+Um valor que não pode ser lido aparece como `N/D` ou `—`, com o motivo ao passar o mouse.
+
+### Como o FPS é calculado
+
+- **FPS**: quadros apresentados no último segundo.
+- **1% low**: percentil 99 dos tempos de quadro do último minuto, convertido em FPS. Precisa de 200 quadros.
+- **0,1% low**, no histórico: o mesmo cálculo sobre a partida toda. Precisa de 2.000 quadros.
+- **Pico de frametime**: quadro de 10 ms ou mais que levou mais de 2,5 vezes o ritmo do momento.
+- Pausas acima de um segundo são carregamento ou jogo minimizado e não contam.
+
+## Permissão para medir FPS
+
+O Windows só entrega esses eventos a administradores ou ao grupo **Usuários de Log de Desempenho**. Em **Desempenho** ou **Configurações > Painel flutuante**, o botão **Autorizar** inclui o seu usuário no grupo. A mudança vale depois de reiniciar o PC, e o mesmo botão a desfaz.
+
+Desinstalar o T9Boost não retira a permissão. Retire antes pelo botão ou, como administrador:
+
+```
+net localgroup "Usuários de log de desempenho" SEU_USUARIO /delete
+```
+
+## Temperatura do processador
+
+O Windows não oferece essa leitura. Ela depende do [PawnIO](https://pawnio.eu/), driver assinado, de código aberto e de terceiros. **O T9Boost não o instala.** Com ele presente e a leitura ativada, um processo do T9Boost somente de leitura roda como administrador enquanto o aplicativo estiver aberto. O aviso do Windows aparece uma vez por abertura, nunca com um jogo aberto.
+
+O anticheat do FACEIT [já recusou versões do PawnIO](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/discussions/2195) anteriores à 2.1.0, por isso as antigas não são usadas. Se você joga em plataformas com anticheat próprio, confira antes de instalar.
+
+## Cores térmicas
+
+A cor depende da distância até o limite **do seu modelo**, nunca de uma temperatura fixa. O nível do termômetro muda junto, para a cor não ser a única indicação.
+
+| Situação | Distância até o limite |
+| --- | --- |
+| Normal, verde | Mais de 18 °C |
+| Elevada, amarelo | 18 °C ou menos |
+| Perto do limite, laranja | 8 °C ou menos |
+| Crítica, vermelho | 2 °C ou menos |
+
+Origem do limite:
+
+- **Intel**: o próprio processador informa (TjMax).
+- **NVIDIA**: o driver informa.
+- **AMD Ryzen**: temperatura máxima divulgada para o modelo, somente quando o valor foi confirmado: 5600G, 7600X, 7700X, 7900X, 7950X, 9800X3D, 9950X e 9950X3D (95 °C); 5800X e 5800X3D (90 °C); 7800X3D, 7900X3D e 7950X3D (89 °C). Os valores do [9950X](https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-9-9950x.html) e do [9950X3D](https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-9-9950x3d.html) constam das páginas da AMD. Os demais vêm de fontes secundárias concordantes, porque o site da AMD não pôde ser aberto durante o desenvolvimento.
+- **Outros**: sem cor. O 5600X, por exemplo, ficou de fora porque as fontes divergem. Você ainda pode definir uma temperatura de alerta própria.
+
+O triângulo ao lado da temperatura indica redução de desempenho por calor. Na NVIDIA o driver informa o motivo; no processador, significa que ele chegou ao próprio limite.
+
+## Limitações
+
+- **Tela cheia exclusiva**: o Windows não mostra outras janelas por cima. Use janela ou janela sem bordas. O T9Boost não tenta contornar isso; a partida continua sendo registrada.
+- Placas AMD e Intel mostram a temperatura sem cor, por não informarem um limite.
+- Com a passagem de cliques ligada, feche o painel pelo atalho, pela bandeja ou pelas Configurações.
+
+## Privacidade
+
+As partidas ficam em `t9boost.db`, neste computador. Nada é enviado.

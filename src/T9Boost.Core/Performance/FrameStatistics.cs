@@ -110,12 +110,12 @@ public sealed class FrameStatistics(TimeProvider? clock = null)
     }
 }
 
-public readonly record struct PresentedFrame(int ProcessId, string SwapChain, double Milliseconds, string? Mode);
+public readonly record struct PresentedFrame(int ProcessId, string SwapChain, double Milliseconds);
 
 /// <summary>Lê a saída CSV do PresentMon pelo nome das colunas, que muda de posição entre versões.</summary>
 public sealed class PresentCsvReader
 {
-    private int _process = -1, _chain = -1, _time = -1, _mode = -1;
+    private int _process = -1, _chain = -1, _time = -1;
 
     public bool HasHeader => _time >= 0;
 
@@ -126,13 +126,13 @@ public sealed class PresentCsvReader
         {
             int Find(string name) => Array.FindIndex(fields, f => f.Trim().Equals(name, StringComparison.OrdinalIgnoreCase));
             if (Find("ProcessID") is var process and >= 0 && Find("msBetweenPresents") is var time and >= 0)
-                (_process, _chain, _time, _mode) = (process, Find("SwapChainAddress"), time, Find("PresentMode"));
+                (_process, _chain, _time) = (process, Find("SwapChainAddress"), time);
             return null;
         }
 
         if (fields.Length <= Math.Max(_process, _time) || !int.TryParse(fields[_process], out var id)
             || !double.TryParse(fields[_time], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ms)) return null;
-        return new(id, _chain >= 0 && _chain < fields.Length ? fields[_chain] : "", ms, _mode >= 0 && _mode < fields.Length ? fields[_mode] : null);
+        return new(id, _chain >= 0 && _chain < fields.Length ? fields[_chain] : "", ms);
     }
 }
 

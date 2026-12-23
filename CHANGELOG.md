@@ -2,7 +2,23 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
-## 0.1.0-beta.3
+## 0.1.0-beta.4
+
+**Painel flutuante de desempenho**
+
+- FPS com 1% low, uso e temperatura da CPU e da GPU e memória, em uma janela pequena sobre o jogo. Abra pelo botão no Início, pela bandeja ou com `Ctrl+Shift+F10`.
+- Arraste para qualquer lugar ou encaixe nos cantos. Tamanho, opacidade, monitor, atalho, passagem de cliques e indicadores extras ficam em **Configurações > Painel flutuante**.
+- Não tira o foco do jogo e pode abrir e fechar junto com ele.
+- Cores térmicas pelo limite do seu modelo. Sem um limite confiável, a temperatura aparece sem cor.
+- Nova página **Desempenho**: histórico térmico, temperatura dos SSDs e o resultado de cada partida, com FPS médio, 1% low, 0,1% low, picos de frametime e temperaturas.
+
+**Precisa de uma ação sua**
+
+- **FPS**: clique em **Autorizar** na página Desempenho e reinicie o PC. É uma vez só.
+- **Temperatura do processador**: depende do driver PawnIO, que o T9Boost não instala. A página Desempenho explica.
+- **Tela cheia exclusiva**: o Windows não mostra o painel. Use tela cheia em janela no jogo.
+
+**Limpeza e armazenamento**
 
 - Armazenamento agora abre em **Liberar espaço**: mostra os temporários e caches, com o botão **Limpar agora**, e os arquivos sem uso por categoria, com acesso direto à lista para apagar.
 - No mapa, cada pasta tem **Procurar arquivos sem uso** e **Mostrar no Explorador**.

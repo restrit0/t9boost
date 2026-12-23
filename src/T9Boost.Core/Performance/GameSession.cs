@@ -24,7 +24,6 @@ public sealed record GameSessionReport
     /// <summary>Segundos com o componente no limite térmico. Nulo quando não havia como saber.</summary>
     public double? CpuThrottledSeconds { get; init; }
     public double? GpuThrottledSeconds { get; init; }
-    public string? PresentMode { get; init; }
 
     public TimeSpan Duration => FinishedUtc - StartedUtc;
 }
@@ -40,7 +39,6 @@ public sealed class GameSessionRecorder(string game, DateTime startedUtc)
 
     public string Game { get; } = game;
     public FrameStatistics Frames { get; } = new();
-    public string? PresentMode { get; set; }
 
     public void Add(LiveSample s)
     {
@@ -59,7 +57,7 @@ public sealed class GameSessionRecorder(string game, DateTime startedUtc)
     {
         Id = Guid.NewGuid().ToString("N"), Game = Game, StartedUtc = startedUtc, FinishedUtc = finishedUtc, Frames = Frames.Totals(),
         CpuTemperature = Summary(_cpu), GpuTemperature = Summary(_gpu), CpuAverage = _cpuLoads == 0 ? null : _cpuLoad / _cpuLoads, GpuAverage = _gpuLoads == 0 ? null : _gpuLoad / _gpuLoads,
-        MemoryPeakPercent = _memory > 0 ? _memory : null, CpuThrottledSeconds = _cpuThrottled, GpuThrottledSeconds = _gpuThrottled, PresentMode = PresentMode,
+        MemoryPeakPercent = _memory > 0 ? _memory : null, CpuThrottledSeconds = _cpuThrottled, GpuThrottledSeconds = _gpuThrottled,
     };
 
     private static SensorSummary? Summary(ThermalHistory h) => h.Count == 0 ? null : new(h.Minimum!.Value, h.Average!.Value, h.Maximum!.Value);

@@ -31,7 +31,8 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 
 ## 2.0: recursos avançados
 
-- [ ] Benchmark com PresentMon: FPS médio, 1% low, 0,1% low e frametime, com comparação entre medições equivalentes
+- [x] Captura com PresentMon: FPS médio, 1% low, 0,1% low e picos de frametime por partida, no painel flutuante e em Desempenho
+- [ ] Benchmark com medições equivalentes e comparação antes e depois
 - [ ] Perfis por jogo
 - [ ] Drivers, aplicativos, inicialização, processos e serviços
 - [ ] Limpezas programadas, perfis personalizados e relatórios
@@ -46,7 +47,9 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 ## Problemas e limitações conhecidos
 
 - Sem certificado de assinatura de código: o SmartScreen avisa na primeira execução.
-- A temperatura e o consumo do processador não são lidos. As bibliotecas disponíveis dependem de um driver de kernel (PawnIO), e o T9Boost não instala drivers.
+- A temperatura do processador depende do driver PawnIO, que o T9Boost não instala. Sem ele, aparece como não disponível.
+- Limites térmicos da AMD só para modelos confirmados; ampliar a tabela quando houver acesso às especificações.
+- O painel não aparece em tela cheia exclusiva.
 - Em muitos computadores o Windows não atualiza a data de último acesso. Nesse caso a confiança do item é menor e a interface informa.
 - A quarentena no mesmo disco do Windows não libera espaço até a exclusão definitiva.
 

@@ -87,9 +87,7 @@ public sealed class GameMonitor(FrameCapture capture, GameSessionStore store) : 
             {
                 await capture.RunAsync(id, frame =>
                 {
-                    if (!main.Accept(frame.SwapChain)) return;
-                    session.Frames.Add(frame.Milliseconds);
-                    if (frame.Mode is { Length: > 0 }) session.PresentMode = frame.Mode;
+                    if (main.Accept(frame.SwapChain)) session.Frames.Add(frame.Milliseconds);
                 }, stop.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)

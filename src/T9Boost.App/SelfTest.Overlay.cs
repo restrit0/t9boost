@@ -130,12 +130,15 @@ internal sealed partial class SelfTest
             Expect($"{PanelModel.CpuTemperature.Tint} {PanelModel.GpuTemperature.Tint}" == tints, $"Cores térmicas de {name}: {PanelModel.CpuTemperature.Tint} {PanelModel.GpuTemperature.Tint}.");
             Expect(PanelModel.CpuTemperature.IsThrottling == (cpu > 98), $"Aviso de redução por temperatura incorreto em {name}.");
             CapturePanel(name);
+            if (cpu < 98) continue;
+            Configure(o => o with { ShowFrameTime = true, ShowClocks = true, ShowVideoMemory = true, ShowPower = true });
+            PanelModel.IsExpanded = true;
+            PanelModel.Show(new(sample with { CpuMhz = 4650, GpuMhz = 2610, GpuMemoryUsedBytes = 6L << 30, GpuWatts = 187 }, new(287, 164, 3.5), new GameActivity("Jogo de teste", null, false), CaptureAccess.Allowed, Sensor(cpu, 100), Sensor(gpu, 83)));
+            CapturePanel("painel-5-expandido");
         }
 
-        Configure(o => o with { ShowFrameTime = true, ShowClocks = true, ShowVideoMemory = true, ShowPower = true });
-        PanelModel.ToggleExpandedCommand.Execute(null);
         await Task.Delay(1500);
-        CapturePanel("painel-5-expandido");
+        CapturePanel("painel-5-expandido-sem-leitura");
         PanelModel.ToggleExpandedCommand.Execute(null);
         PanelModel.ToggleMinimizedCommand.Execute(null);
         await Task.Delay(300);
@@ -223,7 +226,7 @@ internal sealed partial class SelfTest
         var scene = new DrawingVisual();
         using (var dc = scene.RenderOpen())
         {
-            var picture = new VisualBrush(content) { Stretch = Stretch.None };
+            var picture = new VisualBrush(content) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, w, h) };
             dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x20, 0x2A, 0x24)), null, new Rect(0, 0, w, h));
             dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0xD8, 0xC9, 0xA6)), null, new Rect(0, h, w, h));
             dc.DrawRectangle(picture, null, new Rect(0, 0, w, h));

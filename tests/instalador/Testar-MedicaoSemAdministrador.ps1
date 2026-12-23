@@ -11,7 +11,7 @@ New-LocalUser $nome -Password $credencial.Password -AccountNeverExpires | Out-Nu
 try {
     Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $nome
     function Medir {
-        $processo = Start-Process "$pasta\PresentMon.exe" -Credential $credencial -WorkingDirectory $pasta -PassThru -WindowStyle Hidden -ArgumentList '--output_stdout', '--no_console_stats', '--v1_metrics', '--no_track_gpu', '--no_track_input', '--timed', '3', '--terminate_after_timed', '--stop_existing_session', '--session_name', 'T9Boost-Teste'
+        $processo = Start-Process "$pasta\PresentMon.exe" -Credential $credencial -WorkingDirectory $pasta -PassThru -WindowStyle Hidden -ArgumentList '--output_stdout', '--no_console_stats', '--v1_metrics', '--no_track_gpu', '--no_track_input', '--no_track_display', '--timed', '3', '--terminate_after_timed', '--stop_existing_session', '--session_name', 'T9Boost-Teste'
         $null = $processo.Handle
         if (-not $processo.WaitForExit(30000)) { $processo.Kill(); throw 'O PresentMon não terminou.' }
         $processo.ExitCode

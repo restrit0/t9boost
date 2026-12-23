@@ -43,10 +43,13 @@ public sealed class FrameCapture(string directory)
         }
     }
 
-    /// <summary>Entrega cada quadro do processo até que ele termine ou a captura seja cancelada.</summary>
+    /// <summary>
+    /// Entrega cada quadro do processo até que ele termine ou a captura seja cancelada. Só o intervalo entre quadros interessa:
+    /// sem acompanhar GPU, entrada e tela, o Windows gera muito menos eventos.
+    /// </summary>
     public async Task RunAsync(int processId, Action<PresentedFrame> frame, CancellationToken cancellation)
     {
-        using var process = Start($"--process_id {processId} --output_stdout --no_console_stats --v1_metrics --no_track_gpu --no_track_input --terminate_on_proc_exit --stop_existing_session --session_name {SessionName}");
+        using var process = Start($"--process_id {processId} --output_stdout --no_console_stats --v1_metrics --no_track_gpu --no_track_input --no_track_display --terminate_on_proc_exit --stop_existing_session --session_name {SessionName}");
         var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
         try
         {

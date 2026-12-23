@@ -21,12 +21,13 @@ Software nativo para Windows 11 que diagnostica o computador, limpa arquivos des
 | Limpeza | 20 regras documentadas para Windows, navegadores e aplicativos, com simulação |
 | Arquivos antigos | Busca por inatividade com evidências, filtros, seleção em massa, quarentena, transferência e exclusão definitiva |
 | Armazenamento | Mapa visual, maiores arquivos, tipos, duplicatas por conteúdo e histórico |
+| Painel flutuante e Desempenho | FPS, 1% low, uso e temperaturas sobre o jogo, histórico térmico e resultado de cada partida ([detalhes](docs/PAINEL-FLUTUANTE.md)) |
 | Memória RAM | Pressão real de memória e consumo por aplicativo, com fechamento gentil |
 | Hardware | Componentes, sensores disponíveis e SMART |
 | Quarentena e T9Recovery | Restauração individual, em massa ou de uma operação inteira, e recuperação após queda de energia |
 | Atualizações | Assinatura verificada, volta para a versão anterior |
 
-O que ainda não existe, como a otimização do Windows com um clique e o Game Boost, está em [ROADMAP.md](ROADMAP.md).
+O que ainda não existe, como a otimização do Windows com um clique e a otimização por jogo, está em [ROADMAP.md](ROADMAP.md).
 
 ## Princípios
 
