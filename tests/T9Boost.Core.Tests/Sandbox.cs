@@ -10,8 +10,8 @@ public sealed class Sandbox : IDisposable
 {
     public Sandbox(string? parent = null)
     {
-        // Resolve links do próprio diretório temporário (ex.: /tmp em alguns sistemas).
-        Root = Directory.CreateDirectory(Path.Combine(parent ?? Path.GetTempPath(), "t9t-" + Guid.NewGuid().ToString("N")[..8])).FullName;
+        // No Windows a pasta TEMP fica dentro de AppData, que a política de proteção (corretamente) recusa.
+        Root = Directory.CreateDirectory(Path.Combine(parent ?? DefaultParent, "t9t-" + Guid.NewGuid().ToString("N")[..8])).FullName;
         Profile = Dir("Users", "Teste");
         Downloads = Dir("Users", "Teste", "Downloads");
         Desktop = Dir("Users", "Teste", "Desktop");
@@ -31,6 +31,9 @@ public sealed class Sandbox : IDisposable
         Database = new Database(Path.Combine(Dir("dados"), "t9boost.db"));
         Journal = new Journal(Database);
     }
+
+    private static string DefaultParent => Environment.GetEnvironmentVariable("T9BOOST_TEST_ROOT")
+        ?? (OperatingSystem.IsWindows() ? Path.GetPathRoot(AppContext.BaseDirectory)! : Path.GetTempPath());
 
     public string Root { get; }
     public string Profile { get; }
@@ -78,7 +81,7 @@ public sealed class Sandbox : IDisposable
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-        foreach (var file in new DirectoryInfo(Root).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 })) file.Attributes = FileAttributes.Normal;
+        foreach (var file in new DirectoryInfo(Root).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })) file.Attributes = FileAttributes.Normal;
         Directory.Delete(Root, true);
     }
 }

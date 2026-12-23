@@ -437,11 +437,9 @@ public sealed class FileOperationService(Journal journal, SafeFileMover mover, I
         }
     }
 
-    private Task<OperationReport> Background(Func<OperationReport> work) => Task.Factory.StartNew(() =>
-    {
-        using var background = platform.BeginBackgroundWork();
-        return work();
-    }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    // Movimentações são pedidas pelo usuário e ficam em prioridade normal de disco: em segundo plano, cópias grandes demorariam demais.
+    private static Task<OperationReport> Background(Func<OperationReport> work) =>
+        Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     private sealed class InlineProgress(Action<long> report) : IProgress<long>
     {
