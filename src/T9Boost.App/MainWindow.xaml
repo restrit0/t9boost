@@ -13,7 +13,7 @@
             <Border.Style>
                 <Style TargetType="Border">
                     <Setter Property="Width" Value="236" />
-                    <Style.Triggers><DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True"><Setter Property="Width" Value="68" /></DataTrigger></Style.Triggers>
+                    <Style.Triggers><DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True"><Setter Property="Width" Value="72" /></DataTrigger></Style.Triggers>
                 </Style>
             </Border.Style>
             <DockPanel>
@@ -24,7 +24,14 @@
                     </StackPanel>
                 </Grid>
                 <Button DockPanel.Dock="Bottom" Style="{StaticResource IconButton}" Content="&#xE700;" Command="{Binding ToggleSidebarCommand}" ToolTip="Recolher ou expandir o menu" AutomationProperties.Name="Recolher ou expandir o menu" HorizontalAlignment="Left" Margin="16,8,0,14" />
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                <ScrollViewer Focusable="False">
+                    <ScrollViewer.Style>
+                        <Style TargetType="ScrollViewer">
+                            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+                            <!-- Recolhido, a barra de rolagem cobriria os ícones; a roda do mouse e o teclado continuam funcionando. -->
+                            <Style.Triggers><DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True"><Setter Property="VerticalScrollBarVisibility" Value="Hidden" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </ScrollViewer.Style>
                     <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" Margin="12,4">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>

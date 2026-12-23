@@ -77,7 +77,9 @@ Start-Sleep 5
 Conferir (EmExecucao) 'continua aberto'
 
 Write-Host '== Desinstalação com o aplicativo aberto'
-Conferir ((Executar (Join-Path $pasta 'unins000.exe') '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -eq 0) 'desinstala'
+$desinstalador = (Get-ItemProperty $registro).UninstallString.Trim('"')
+Write-Host "    $desinstalador; presentes: $((Get-ChildItem $pasta 'unins*').Name -join ', ')"
+Conferir ((Executar $desinstalador '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$registroDeInstalacao") -eq 0) 'desinstala pelo caminho registrado no Windows'
 Conferir (Aguardar { -not (Test-Path $executavel) }) 'remove o programa'
 Conferir (-not (Test-Path $registro)) 'remove da lista de aplicativos'
 Conferir (-not (Test-Path $atalhos[1])) 'remove o atalho do Menu Iniciar'
