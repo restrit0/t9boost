@@ -183,8 +183,9 @@ public sealed partial class StorageViewModel : PageViewModel
             + (_result.HardLinkedBytesIgnored > 0 ? $" {Format.Bytes(_result.HardLinkedBytesIgnored)} em hard links não foram contados duas vezes." : "");
         HasScan = true;
         RefreshLarge();
-        // A análise do disco já entrega o que pode ser liberado, sem exigir outro clique. Uma lista existente não é trocada.
-        if (!OldFiles.HasResults && !OldFiles.IsBusy && OldFiles.Folders.Any(f => f.IsSelected)) _ = OldFiles.ScanCommand.ExecuteAsync(null);
+        // A análise do disco já entrega o que pode ser liberado, sem exigir outro clique. Uma seleção em andamento não é descartada.
+        if (!Cleaning.IsBusy) _ = Cleaning.AnalyzeCommand.ExecuteAsync(null);
+        if (!OldFiles.HasSelection && !OldFiles.IsBusy && OldFiles.Folders.Any(f => f.IsSelected)) _ = OldFiles.ScanCommand.ExecuteAsync(null);
     });
 
     [RelayCommand]

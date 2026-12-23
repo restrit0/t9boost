@@ -146,6 +146,8 @@ internal sealed class SelfTest(App app, AppServices services, string output)
         var storage = (StorageViewModel)app.Model.Page;
         storage.SelectedVolume = storage.Volumes.FirstOrDefault(v => !v.Volume.IsSystem) ?? storage.SelectedVolume;
         await storage.ScanCommand.ExecuteAsync(null);
+        await IdleAsync(storage.OldFiles);
+        await IdleAsync(storage.Cleaning);
         await Task.Delay(500);
         Capture("ciclo-5-liberar-espaco");
         Expect(storage.Cleaning.IsAnalyzed && storage.OldFiles.TopCategories.Count > 0, "O Armazenamento não mostrou o que pode ser liberado.");
@@ -161,7 +163,7 @@ internal sealed class SelfTest(App app, AppServices services, string output)
         storage.SelectCopiesCommand.Execute(null);
         await Task.Delay(400);
         Capture("ciclo-7-duplicatas");
-        storage.Tab = "Map";
+        storage.Tab = "Free";
         await DeleteAsync(old, personal, before.Count);
         Expect(storage.Duplicates.Count == 0 || storage.Duplicates.All(d => d.Files.Any(f => !f.IsSelected)), "Todas as cópias de um grupo ficaram selecionadas.");
     }
