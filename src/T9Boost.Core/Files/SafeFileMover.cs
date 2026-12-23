@@ -66,16 +66,11 @@ public sealed class SafeFileMover(IFilePlatform platform)
         {
             if (!PathGuard.TryNormalize(expected.Path, out var source) || !PathGuard.TryNormalize(destination, out var target))
                 return new(MoveStatus.Failed, "Caminho inválido.");
-            var info = new FileInfo(source);
-            if (!info.Exists) return new(MoveStatus.Missing);
-            if (PathGuard.ContainsReparsePoint(source, Path.GetPathRoot(source)!)) return new(MoveStatus.LinkRefused);
-            if (platform.ResolveFinalPath(source) is { } final && !final.Equals(source, PathGuard.Comparison))
-                return new(MoveStatus.LinkRefused, "O caminho real do arquivo é diferente do informado.");
-            if (info.Length != expected.Size || !SameTime(info.LastWriteTimeUtc, expected.ModifiedUtc)) return new(MoveStatus.Changed);
+            if (ValidateSource(expected, source) is { } refused) return refused;
             if (File.Exists(target) || Directory.Exists(target)) return new(MoveStatus.DestinationExists);
             var parent = ExistingParent(target);
             if (PathGuard.ContainsReparsePoint(parent, Path.GetPathRoot(parent)!)) return new(MoveStatus.LinkRefused, "O destino está dentro de um link.");
-            if (!platform.AreOnSameVolume(source, parent) && platform.GetAvailableSpace(parent) < info.Length + ReservedSpace) return new(MoveStatus.NotEnoughSpace);
+            if (!platform.AreOnSameVolume(source, parent) && platform.GetAvailableSpace(parent) < expected.Size + ReservedSpace) return new(MoveStatus.NotEnoughSpace);
             return new(MoveStatus.Simulated);
         }
         catch (Exception e)
@@ -99,6 +94,56 @@ public sealed class SafeFileMover(IFilePlatform platform)
         {
             return FromException(e);
         }
+    }
+
+    /// <summary>
+    /// Exclusão definitiva, com as mesmas verificações de um movimento. O arquivo é aberto com exclusividade e conferido por essa abertura,
+    /// de modo que nada possa trocá-lo ou alterá-lo entre a conferência e a exclusão.
+    /// </summary>
+    public MoveResult Delete(FileExpectation expected, bool simulate)
+    {
+        try
+        {
+            if (!PathGuard.TryNormalize(expected.Path, out var source)) return new(MoveStatus.Failed, "Caminho inválido.");
+            if (ValidateSource(expected, source) is { } refused) return refused;
+            using (new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.None, 1))
+            {
+            }
+
+            using var stream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Delete, 1);
+            var info = new FileInfo(source);
+            if (stream.Length != expected.Size || !SameTime(info.LastWriteTimeUtc, expected.ModifiedUtc)) return new(MoveStatus.Changed);
+            if (simulate) return new(MoveStatus.Simulated);
+
+            var attributes = info.Attributes;
+            var readOnly = (attributes & FileAttributes.ReadOnly) != 0;
+            if (readOnly) File.SetAttributes(source, attributes & ~FileAttributes.ReadOnly);
+            try
+            {
+                File.Delete(source);
+            }
+            catch
+            {
+                if (readOnly) File.SetAttributes(source, attributes);
+                throw;
+            }
+
+            return new(MoveStatus.Success, Copied: true);
+        }
+        catch (Exception e)
+        {
+            return FromException(e);
+        }
+    }
+
+    private MoveResult? ValidateSource(FileExpectation expected, string source)
+    {
+        var info = new FileInfo(source);
+        if (!info.Exists) return new(MoveStatus.Missing);
+        if (PathGuard.ContainsReparsePoint(source, Path.GetPathRoot(source)!)) return new(MoveStatus.LinkRefused);
+        if (platform.ResolveFinalPath(source) is { } final && !final.Equals(source, PathGuard.Comparison))
+            return new(MoveStatus.LinkRefused, "O caminho real do arquivo é diferente do informado.");
+        return info.Length != expected.Size || !SameTime(info.LastWriteTimeUtc, expected.ModifiedUtc) ? new(MoveStatus.Changed) : null;
     }
 
     private static MoveResult Rename(FileExpectation expected, string destination, IProgress<long>? copied)

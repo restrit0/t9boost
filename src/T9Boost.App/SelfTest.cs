@@ -156,7 +156,31 @@ internal sealed class SelfTest(App app, AppServices services, string output)
         await Task.Delay(400);
         Capture("ciclo-7-duplicatas");
         storage.Tab = "Map";
+        await DeleteAsync(old, personal, before.Count);
         Expect(storage.Duplicates.Count == 0 || storage.Duplicates.All(d => d.Files.Any(f => !f.IsSelected)), "Todas as cópias de um grupo ficaram selecionadas.");
+    }
+
+    /// <summary>A exclusão definitiva precisa atingir somente o item escolhido, e cancelar não pode alterar nada.</summary>
+    private async Task DeleteAsync(OldFilesViewModel old, string personal, int total)
+    {
+        app.Model.Navigate("OldFiles");
+        await old.ScanCommand.ExecuteAsync(null);
+        var chosen = old.Rows.First(r => r.File.Name == "copia de pacote.zip");
+        chosen.IsSelected = true;
+        var cancelled = old.DeleteCommand.ExecuteAsync(null);
+        await Task.Delay(400);
+        Capture("ciclo-8-exclusao");
+        app.Model.AnswerCommand.Execute("false");
+        await cancelled;
+        Expect(File.Exists(chosen.File.Path), "Cancelar a exclusão removeu o arquivo.");
+        var delete = old.DeleteCommand.ExecuteAsync(null);
+        await Task.Delay(300);
+        app.Model.AnswerCommand.Execute("true");
+        await delete;
+        Expect(!File.Exists(chosen.File.Path) && Directory.GetFiles(personal).Length == total - 1, "A exclusão definitiva não removeu exatamente o arquivo escolhido.");
+        app.Model.Navigate("Recovery");
+        await Task.Delay(500);
+        Capture("ciclo-9-recovery-exclusao");
     }
 
     private async Task MeasureAsync()

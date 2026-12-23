@@ -19,7 +19,8 @@ O prazo padrão é de 30 dias. Ao fim dele, nada é excluído sem o seu comando,
 | Transferência para outro disco | Sim, enquanto o arquivo estiver no destino |
 | Remoção de pasta vazia | Sim, a pasta é recriada |
 | Limpeza de caches e temporários | Não. Os aplicativos os recriam |
-| Esvaziar a Lixeira e exclusão definitiva | Não |
+| Esvaziar a Lixeira | Não |
+| Excluir definitivamente, em Arquivos antigos ou na Quarentena | Não |
 
 A restauração nunca sobrescreve. Se o local original estiver ocupado, o arquivo volta com outro nome.
 

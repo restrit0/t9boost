@@ -113,7 +113,7 @@ public sealed partial class OldFilesViewModel : PageViewModel
     [ObservableProperty] private string _protectedSummary = "";
     [ObservableProperty] private bool? _allVisibleSelected = false;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection)), NotifyCanExecuteChangedFor(nameof(QuarantineCommand)), NotifyCanExecuteChangedFor(nameof(TransferCommand)), NotifyCanExecuteChangedFor(nameof(IgnoreSelectedCommand))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection)), NotifyCanExecuteChangedFor(nameof(QuarantineCommand)), NotifyCanExecuteChangedFor(nameof(TransferCommand)), NotifyCanExecuteChangedFor(nameof(DeleteCommand)), NotifyCanExecuteChangedFor(nameof(IgnoreSelectedCommand))]
     private int _selectedCount;
 
     [ObservableProperty] private string _selectionText = "Nada selecionado";
@@ -272,6 +272,22 @@ public sealed partial class OldFilesViewModel : PageViewModel
                 Footnote: (same ? "O destino está no mesmo disco: a transferência não libera espaço. " : "") + "Cada cópia é verificada antes de o original ser removido. A transferência pode ser desfeita em T9Recovery."))) return;
         await OperateAsync(simulate ? "Simulando" : "Transferindo", "Transferidos:", selected, (items, progress, cancellation) =>
             Services.Files.TransferAsync(items, Services.CreatePolicy(), _scannedRoots, destination, simulate, progress, cancellation));
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private async Task Delete()
+    {
+        var selected = _all.Where(r => r.IsSelected).ToList();
+        var simulate = Services.Settings.Current.SimulationMode;
+        // A seleção vale também para o que um filtro esconde; antes de algo irreversível isso precisa ficar explícito.
+        var visible = Rows.ToHashSet();
+        var hidden = selected.Count(r => !visible.Contains(r));
+        var warning = hidden == 0 ? "" : $" Atenção: {Format.Plural(hidden, "item selecionado não aparece", "itens selecionados não aparecem")} na lista por causa do filtro atual.";
+        if (!await Ui.ConfirmAsync(new(simulate ? "Simular exclusão definitiva" : "Excluir definitivamente?",
+                $"{Format.Plural(selected.Count, "item", "itens")}, {Format.Bytes(selected.Sum(r => r.File.Size))}.{warning}", Summarize(selected), simulate ? "Simular" : "Excluir definitivamente", Danger: true,
+                Footnote: "Os arquivos serão apagados do computador, sem passar pela quarentena nem pela Lixeira. Não será possível recuperá-los, nem pelo T9Recovery."))) return;
+        await OperateAsync(simulate ? "Simulando" : "Excluindo definitivamente", "Excluídos definitivamente:", selected, (items, progress, cancellation) =>
+            Services.Files.DeleteAsync(items, Services.CreatePolicy(), _scannedRoots, simulate, progress, cancellation));
     }
 
     internal void OnRowSelectionChanged(FileRow row)

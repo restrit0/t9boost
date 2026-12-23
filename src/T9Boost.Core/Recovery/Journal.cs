@@ -39,7 +39,7 @@ public sealed record JournalItem(string Id, string SessionId, OperationKind Kind
     string? Sha256, string Category, ItemState State, string? Error, DateTime CreatedUtc, DateTime? ExpiresUtc)
 {
     /// <summary>Pastas vazias removidas não têm conteúdo; restaurar significa recriá-las.</summary>
-    public bool IsEmptyFolder => Destination.Length == 0;
+    public bool IsEmptyFolder => Destination.Length == 0 && Kind != OperationKind.Purge;
 }
 
 /// <summary>Diário de operações: cada mudança é gravada antes de acontecer e confirmada depois.</summary>

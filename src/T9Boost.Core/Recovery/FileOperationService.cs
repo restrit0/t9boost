@@ -154,6 +154,26 @@ public sealed class FileOperationService(Journal journal, SafeFileMover mover, I
             }, null);
         });
 
+    /// <summary>
+    /// Exclui arquivos pessoais diretamente, sem passar pela quarentena. Irreversível: a interface exige confirmação específica.
+    /// Valem a mesma política de proteção, as mesmas pastas autorizadas e o mesmo diário das demais operações.
+    /// </summary>
+    public Task<OperationReport> DeleteAsync(IReadOnlyList<OperationItem> items, ProtectionPolicy policy, IReadOnlyList<string> authorizedRoots,
+        bool simulate, IProgress<OperationProgress>? progress, CancellationToken cancellation) =>
+        Background(() => Run(OperationKind.Purge, "Exclusão definitiva", items, simulate, progress, cancellation, (item, session, _) =>
+        {
+            if (Authorize(item.File, policy, authorizedRoots) is { } refused) return refused;
+            var entry = new JournalItem(Guid.NewGuid().ToString("N"), session, OperationKind.Purge, item.File.Path, "", item.File.Size, item.File.ModifiedUtc, null,
+                item.Category, ItemState.Pending, null, DateTime.UtcNow, null);
+            if (item.File.IsDirectory) return RemoveEmptyFolder(entry, simulate);
+            var validation = mover.Delete(item.File, simulate: true);
+            if (validation.Status != MoveStatus.Simulated || simulate) return validation;
+            journal.AddPending(entry);
+            var result = mover.Delete(item.File, simulate: false);
+            journal.SetState(entry.Id, result.Succeeded ? ItemState.Purged : ItemState.Failed, result.Succeeded ? null : MoveResult.Describe(result.Status));
+            return result;
+        }, policy));
+
     public IReadOnlyList<JournalItem> ExpiredQuarantine(DateTime nowUtc) =>
         [.. journal.Items(OperationKind.Quarantine, ItemState.Completed).Where(i => i.ExpiresUtc <= nowUtc)];
 
@@ -344,12 +364,20 @@ public sealed class FileOperationService(Journal journal, SafeFileMover mover, I
             return SafeFileMover.FromException(e);
         }
 
-        journal.SetState(entry.Id, ItemState.Completed);
+        journal.SetState(entry.Id, entry.Kind == OperationKind.Purge ? ItemState.Purged : ItemState.Completed);
         return new(MoveStatus.Success);
     }
 
     private void RecoverItem(JournalItem item)
     {
+        if (item.Kind == OperationKind.Purge)
+        {
+            if (!Directory.Exists(Path.GetPathRoot(item.Source))) throw new IOException($"Unidade de {item.Source} indisponível.");
+            if (Path.Exists(item.Source)) journal.SetState(item.Id, ItemState.Failed, "Interrompido antes da exclusão; o item permaneceu no lugar");
+            else journal.SetState(item.Id, ItemState.Purged);
+            return;
+        }
+
         if (item.IsEmptyFolder)
         {
             if (Directory.Exists(item.Source)) journal.SetState(item.Id, ItemState.Failed, "Interrompido antes de remover a pasta");

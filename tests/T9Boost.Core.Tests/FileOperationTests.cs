@@ -209,6 +209,69 @@ public class FileOperationTests
     }
 
     [Fact]
+    public async Task DeleteRemovesOnlyChosenFilesAndIsRecordedAsIrreversible()
+    {
+        using var box = new Sandbox();
+        var service = box.Operations();
+        var chosen = Sandbox.Write(Path.Combine(box.Downloads, "a.zip"));
+        var neighbor = Sandbox.Write(Path.Combine(box.Downloads, "b.zip"));
+        var readOnly = Sandbox.Write(Path.Combine(box.Downloads, "c.zip"));
+        File.SetAttributes(readOnly, FileAttributes.ReadOnly);
+        OperationItem[] items = [Sandbox.Item(chosen), Sandbox.Item(readOnly)];
+
+        var simulated = await service.DeleteAsync(items, box.Policy, [box.Downloads], true, null, default);
+        Assert.Equal(2, simulated.Completed);
+        Assert.True(File.Exists(chosen) && File.Exists(readOnly));
+
+        var report = await service.DeleteAsync(items, box.Policy, [box.Downloads], false, null, default);
+        Assert.Equal(SessionStatus.Completed, report.Status);
+        Assert.False(File.Exists(chosen) || File.Exists(readOnly));
+        Assert.True(File.Exists(neighbor));
+        Assert.Equal(items.Sum(i => i.File.Size), report.FreedBytes);
+        var recorded = box.Journal.SessionItems(report.SessionId);
+        Assert.All(recorded, i => Assert.Equal(ItemState.Purged, i.State));
+        Assert.Equal(0, (await service.RestoreAsync(recorded, ConflictPolicy.Rename, false, null, default)).Completed);
+    }
+
+    [Fact]
+    public async Task DeleteRefusesProtectedChangedLockedAndUnauthorizedFiles()
+    {
+        using var box = new Sandbox();
+        var project = Sandbox.Write(Path.Combine(box.Downloads, "site", "a.png"));
+        Directory.CreateDirectory(Path.Combine(box.Downloads, "site", ".git"));
+        var changed = Sandbox.Write(Path.Combine(box.Downloads, "b.zip"));
+        var changedItem = Sandbox.Item(changed);
+        File.AppendAllText(changed, "mais");
+        var outside = Sandbox.Write(Path.Combine(box.Root, "outro", "d.zip"));
+        var locked = Sandbox.Write(Path.Combine(box.Downloads, "aberto.zip"));
+        using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var report = await box.Operations().DeleteAsync([Sandbox.Item(project), changedItem, Sandbox.Item(outside), Sandbox.Item(locked)], box.Policy, [box.Downloads], false, null, default);
+            Assert.Equal([MoveStatus.Protected, MoveStatus.Changed, MoveStatus.Protected, MoveStatus.Locked], report.Failures.Select(f => f.Status));
+            Assert.Equal(0, report.Completed);
+        }
+
+        Assert.True(File.Exists(project) && File.Exists(changed) && File.Exists(outside) && File.Exists(locked));
+        Assert.Empty(box.Journal.PendingItems());
+    }
+
+    [Fact]
+    public void InterruptedDeleteIsResolvedByWhatIsOnDisk()
+    {
+        using var box = new Sandbox();
+        var kept = Sandbox.Write(Path.Combine(box.Downloads, "ficou.zip"));
+        var gone = Path.Combine(box.Downloads, "saiu.zip");
+        var session = box.Journal.BeginSession(OperationKind.Purge, "Exclusão definitiva", false);
+        foreach (var path in new[] { kept, gone })
+            box.Journal.AddPending(new(Path.GetFileName(path), session, OperationKind.Purge, path, "", 1, DateTime.UtcNow, null, "Outros", ItemState.Pending, null, DateTime.UtcNow, null));
+
+        Assert.Equal(2, box.Operations().RecoverInterrupted());
+        Assert.True(File.Exists(kept));
+        Assert.Equal(ItemState.Failed, box.Journal.FindItem("ficou.zip")!.State);
+        Assert.Equal(ItemState.Purged, box.Journal.FindItem("saiu.zip")!.State);
+    }
+
+    [Fact]
     public async Task ExpirationOnlyListsNeverDeletes()
     {
         using var box = new Sandbox();

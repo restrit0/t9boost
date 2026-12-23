@@ -170,8 +170,9 @@
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" IsEnabled="{Binding IsIdle}">
                         <Button Style="{StaticResource Link}" Content="Ignorar sempre" Command="{Binding IgnoreSelectedCommand}" Margin="0,0,8,0" />
-                        <Button Style="{StaticResource Secondary}" Content="Transferir para outro disco" Command="{Binding TransferCommand}" Margin="0,0,8,0" />
-                        <Button Style="{StaticResource Primary}" Content="Mover para a quarentena" Command="{Binding QuarantineCommand}" />
+                        <Button Style="{StaticResource Danger}" Content="Excluir definitivamente" Command="{Binding DeleteCommand}" ToolTip="Apaga do computador agora. Não pode ser desfeito." Margin="0,0,8,0" />
+                        <Button Style="{StaticResource Secondary}" Content="Transferir" Command="{Binding TransferCommand}" ToolTip="Move para uma pasta em outro disco" Margin="0,0,8,0" />
+                        <Button Style="{StaticResource Primary}" Content="Mover para a quarentena" Command="{Binding QuarantineCommand}" ToolTip="Guarda por um prazo e permite restaurar" />
                     </StackPanel>
                 </Grid>
             </Border>

@@ -46,6 +46,40 @@ public sealed class FileTests : IDisposable
     }
 
     [Fact]
+    public async Task Exclusao_definitiva_recusa_junction_e_arquivo_em_uso()
+    {
+        var target = _box.Dir("Users", "Teste", "AppData", "Local", "Segredo");
+        var file = Sandbox.Write(Path.Combine(target, "dados.zip"));
+        Run("cmd.exe", $"/c mklink /J \"{Path.Combine(_box.Downloads, "atalho")}\" \"{target}\"");
+        var used = Sandbox.Write(Path.Combine(_box.Downloads, "em uso.zip"));
+        using (File.Open(used, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+        {
+            var report = await Operations().DeleteAsync([Sandbox.Item(Path.Combine(_box.Downloads, "atalho", "dados.zip")), Sandbox.Item(used)],
+                _box.Policy, [_box.Downloads], false, null, default);
+            Assert.Equal(0, report.Completed);
+            Assert.Equal(2, report.Failures.Count);
+        }
+
+        Assert.True(File.Exists(file) && File.Exists(used));
+    }
+
+    [Fact]
+    public async Task Exclusao_definitiva_remove_so_o_nome_escolhido_de_um_hard_link()
+    {
+        var chosen = Sandbox.Write(Path.Combine(_box.Downloads, "escolhido.zip"));
+        var other = Path.Combine(_box.Downloads, "outro nome.zip");
+        Assert.True(CreateHardLink(other, chosen));
+        File.SetAttributes(chosen, FileAttributes.ReadOnly);
+
+        var report = await Operations().DeleteAsync([Sandbox.Item(chosen)], _box.Policy, [_box.Downloads], false, null, default);
+
+        Assert.Equal(1, report.Completed);
+        Assert.False(File.Exists(chosen));
+        Assert.True(File.Exists(other));
+        File.SetAttributes(other, FileAttributes.Normal);
+    }
+
+    [Fact]
     public async Task Analise_nao_atravessa_junction()
     {
         var target = _box.Dir("fora");

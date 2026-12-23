@@ -2,6 +2,13 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.2
+
+- Arquivos antigos agora tem **Excluir definitivamente**, que apaga do computador sem passar pela quarentena. Pede confirmação, mostra o que será apagado e avisa se houver itens selecionados escondidos por um filtro.
+- Arquivos protegidos, em uso ou alterados depois da análise continuam fora do alcance da exclusão.
+
+O que é excluído assim não pode ser recuperado pelo T9Recovery.
+
 ## 0.1.0-beta.1
 
 Primeira versão de teste.
