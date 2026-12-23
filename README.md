@@ -19,7 +19,7 @@ Software nativo para Windows 11 que diagnostica o computador, limpa arquivos des
 | Início | Saúde de 0 a 100 com critérios visíveis, leituras em tempo real, componentes, jogos detectados e atividade |
 | Diagnóstico | Problemas com gravidade, evidência, impacto, confiança e recomendação; relatório exportável |
 | Limpeza | 20 regras documentadas para Windows, navegadores e aplicativos, com simulação |
-| Arquivos antigos | Busca por inatividade com evidências, filtros, seleção em massa, quarentena e transferência |
+| Arquivos antigos | Busca por inatividade com evidências, filtros, seleção em massa, quarentena, transferência e exclusão definitiva |
 | Armazenamento | Mapa visual, maiores arquivos, tipos, duplicatas por conteúdo e histórico |
 | Memória RAM | Pressão real de memória e consumo por aplicativo, com fechamento gentil |
 | Hardware | Componentes, sensores disponíveis e SMART |

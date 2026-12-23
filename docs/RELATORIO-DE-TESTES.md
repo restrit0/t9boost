@@ -1,5 +1,14 @@
 # Relatório de testes
 
+## 0.1.0-beta.2
+
+Execução no GitHub Actions (Windows Server 2025), commit `e15b087`, em 23/12/2026.
+
+- Testes automatizados aprovados: 126 do núcleo e 37 do Windows, nenhum reprovado ou ignorado.
+- Novos: exclusão definitiva (arquivo escolhido, somente leitura, em uso, alterado, protegido, fora das pastas, junction, hard link e interrupção).
+- Autoteste da interface: cancelar a exclusão não altera nada; confirmar remove somente o item escolhido; o T9Recovery deixa de oferecer itens já restaurados.
+- Release conferido pelo link público: SHA-256 e atestado de origem válidos.
+
 ## 0.1.0-beta.1
 
 Ambiente: Windows Server 2025 x64 no GitHub Actions, 4 threads, 16 GB de RAM, sem placa de vídeo real. O resultado de cada execução fica em [Actions](https://github.com/restrit0/t9boost/actions).
