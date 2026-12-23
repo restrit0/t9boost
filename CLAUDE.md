@@ -54,7 +54,7 @@ Leia antes de alterar qualquer coisa. Situação e próximas etapas em [ROADMAP.
 
 1. Atualize `<Version>` em `Directory.Build.props`, a única fonte da versão.
 2. Descreva a versão em `CHANGELOG.md`, com o título `## <versão>`.
-3. Com a CI aprovada, crie e envie a tag `v<versão>`. O workflow `release.yml` testa, assina, verifica e publica.
+3. Com a CI aprovada, leve a mudança para a `main`. O workflow `versionar.yml` cria a tag `v<versão>` e o `release.yml` testa, assina, verifica e publica.
 4. Confirme que o instalador existe no release antes de dizer que a versão foi publicada.
 
 Versões com sufixo, como `-beta.1`, saem como preliminares. Não renomeie `release.yml`, o repositório nem os arquivos do release: a identidade verificada pelo aplicativo depende deles.

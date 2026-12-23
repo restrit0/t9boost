@@ -1,0 +1,42 @@
+name: Versionar
+
+# Uma versão nova em Directory.Build.props, ao chegar na main, vira tag e segue para a publicação.
+# Se a versão já tem tag, nada acontece.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: versionar
+  cancel-in-progress: false
+
+jobs:
+  versionar:
+    name: Criar tag da versão
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # Criar a tag.
+      actions: write # Iniciar a publicação na tag criada.
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Criar tag e iniciar a publicação
+        run: |
+          versao=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          [[ "$versao" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "Versão inválida: $versao"; exit 1; }
+          tag="v$versao"
+          tags=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$tag")
+          if [ -n "$tags" ]; then echo "A versão $tag já existe. Nada a publicar."; exit 0; fi
+          grep -qxF "## $versao" CHANGELOG.md || { echo "Falta a seção '## $versao' em CHANGELOG.md."; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" --silent
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
+          echo "Publicação de $tag iniciada." >> "$GITHUB_STEP_SUMMARY"

@@ -25,6 +25,6 @@ A autenticidade vem de uma atestação do Sigstore emitida para o workflow `rele
 
 ## Pipeline
 
-- Permissão padrão somente de leitura. Só o job de publicação cria releases, e só para tags.
+- Permissão padrão somente de leitura. Só a `main` cria tags de versão, e só o job de publicação cria releases.
 - Pull requests não recebem segredos. O projeto não usa segredos cadastrados.
 - Ações fixadas por commit, pacotes com versões travadas e auditoria de vulnerabilidades que reprova a compilação.

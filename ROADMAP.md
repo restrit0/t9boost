@@ -6,7 +6,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 
 | Versão | Situação |
 | --- | --- |
-| 0.1 | Em teste: `0.1.0-beta.1` |
+| 0.1 | `0.1.0-beta.1` aprovada nos testes automáticos; publicação ainda pendente da criação da `main` |
 | 1.0 | Próxima |
 | 2.0 | Planejada |
 | 3.0 | Planejada |

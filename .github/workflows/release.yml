@@ -1,9 +1,10 @@
 name: Publicar versão
 
-# Disparado somente por uma tag de versão, que só quem tem permissão de escrita pode criar.
+# Roda somente em uma tag de versão, criada por versionar.yml ou por quem tem permissão de escrita.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch: # Usado por versionar.yml e para repetir uma publicação que falhou. Escolha a tag, não a branch.
 
 permissions:
   contents: read
@@ -19,6 +20,7 @@ env:
 jobs:
   validar:
     name: Validar
+    if: github.ref_type == 'tag'
     uses: ./.github/workflows/build.yml
 
   publicar:
