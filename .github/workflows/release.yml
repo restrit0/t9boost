@@ -1,0 +1,90 @@
+name: Publicar versão
+
+# Disparado somente por uma tag de versão, que só quem tem permissão de escrita pode criar.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  validar:
+    name: Validar
+    uses: ./.github/workflows/build.yml
+
+  publicar:
+    name: Assinar e publicar
+    needs: validar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # Criar o release.
+      id-token: write # Identidade de curta duração usada na assinatura; não existe chave privada guardada.
+      attestations: write # Registrar a atestação no GitHub.
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Conferir versão e evitar publicação duplicada
+        run: |
+          dotnet build tools/T9Boost.Release -c Release -o "$RUNNER_TEMP/ferramenta"
+          dotnet "$RUNNER_TEMP/ferramenta/T9Boost.Release.dll" conferir-tag "$TAG"
+          dotnet "$RUNNER_TEMP/ferramenta/T9Boost.Release.dll" notas CHANGELOG.md > "$RUNNER_TEMP/notas.md"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then echo "A versão $TAG já foi publicada."; exit 1; fi
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: instalador
+          path: dist
+
+      - name: Gerar manifesto
+        run: dotnet "$RUNNER_TEMP/ferramenta/T9Boost.Release.dll" manifesto dist
+
+      - name: Assinar instalador e manifesto
+        id: assinatura
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/T9Boost-Setup.exe
+            dist/t9boost-update.json
+
+      # O mesmo verificador do aplicativo precisa aceitar a assinatura; caso contrário, nada é publicado.
+      - name: Verificar como o aplicativo verifica
+        env:
+          PACOTE: ${{ steps.assinatura.outputs.bundle-path }}
+        run: |
+          cp "$PACOTE" dist/t9boost-attestation.json
+          dotnet "$RUNNER_TEMP/ferramenta/T9Boost.Release.dll" verificar dist
+
+      # Criado como rascunho e revelado só com todos os arquivos presentes.
+      - name: Publicar
+        run: |
+          opcoes=()
+          if [[ "$TAG" == *-* ]]; then opcoes+=(--prerelease); fi
+          gh release create "$TAG" dist/T9Boost-Setup.exe dist/t9boost-update.json dist/t9boost-attestation.json \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "T9Boost ${TAG#v}" --notes-file "$RUNNER_TEMP/notas.md" "${opcoes[@]}"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+
+      - name: Baixar e conferir o que foi publicado
+        run: |
+          mkdir conferencia
+          curl -fsSL --retry 5 --retry-all-errors --output-dir conferencia --remote-name-all \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/"{T9Boost-Setup.exe,t9boost-update.json,t9boost-attestation.json}
+          dotnet "$RUNNER_TEMP/ferramenta/T9Boost.Release.dll" verificar conferencia
+          echo "Publicado: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"

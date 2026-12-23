@@ -75,7 +75,7 @@ public sealed class FileTests : IDisposable
     [Fact]
     public async Task Hard_links_nao_sao_duplicatas_nem_contam_espaco_duas_vezes()
     {
-        var original = Sandbox.Write(Path.Combine(_box.Downloads, "original.iso"), new string('x', 2 << 20));
+        var original = Sandbox.Write(Path.Combine(_box.Downloads, "original.iso"), new string('x', 5 << 20));
         Assert.True(CreateHardLink(Path.Combine(_box.Downloads, "outro nome.iso"), original));
 
         var duplicates = await new DuplicateFinder(_box.Policy, _platform).FindAsync([_box.Downloads], 1 << 20, null, PauseGate.AlwaysOpen, default);
@@ -84,8 +84,8 @@ public sealed class FileTests : IDisposable
         Assert.Empty(duplicates.Groups);
         Assert.Equal(1, duplicates.HardLinksIgnored);
         Assert.Equal(2, _platform.GetIdentity(original)!.Value.LinkCount);
-        Assert.InRange(storage.Root.Size, 2 << 20, (2 << 20) + 8192);
-        Assert.Equal(2 << 20, storage.HardLinkedBytesIgnored);
+        Assert.InRange(storage.Root.Size, 5 << 20, (5 << 20) + 8192);
+        Assert.Equal(5 << 20, storage.HardLinkedBytesIgnored);
     }
 
     [Fact]

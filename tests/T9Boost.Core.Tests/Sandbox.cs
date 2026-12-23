@@ -82,7 +82,16 @@ public sealed class Sandbox : IDisposable
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         foreach (var file in new DirectoryInfo(Root).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })) file.Attributes = FileAttributes.Normal;
+        // Links primeiro e sem recursão: a exclusão recursiva do .NET não aceita junctions criadas pelo mklink.
+        RemoveLinks(new DirectoryInfo(Root));
         Directory.Delete(Root, true);
+
+        static void RemoveLinks(DirectoryInfo directory)
+        {
+            foreach (var child in directory.EnumerateDirectories("*", new EnumerationOptions { AttributesToSkip = 0 }).ToList())
+                if (child.LinkTarget is not null) child.Delete();
+                else RemoveLinks(child);
+        }
     }
 }
 
