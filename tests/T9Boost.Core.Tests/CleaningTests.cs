@@ -10,23 +10,92 @@ public class CleaningTests
     private static RuleResult Run(Sandbox box, string rule, bool simulate = false, params string[] running) =>
         Engine(box, running).Execute(CleaningCatalog.Find(rule)!, simulate, PauseGate.AlwaysOpen, default);
 
+    /// <summary>Relógio adiantado: fora do Windows a data de criação não pode ser retroagida.</summary>
+    private sealed class Later(TimeSpan by) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UtcNow + by;
+    }
+
+    private static CleaningEngine TempEngine(Sandbox box, TimeSpan later) => new(box.CleaningEnvironment, new TestPlatform(), _ => false, new Later(later));
+
     [Fact]
-    public void RemovesOnlyOldTemporaryFiles()
+    public void TemporaryFolderIsEmptiedIncludingFoldersAndSensitiveNames()
     {
         using var box = new Sandbox();
         var temp = box.Locations.TempDirectory;
-        var old = Sandbox.Write(Path.Combine(temp, "x", "velho.tmp"), "12345");
-        var recent = Sandbox.Write(Path.Combine(temp, "novo.tmp"), date: DateTime.UtcNow.AddDays(-1));
-        var analysis = Engine(box).Analyze(CleaningCatalog.Find("user.temp")!, PauseGate.AlwaysOpen, default);
-        if (OperatingSystem.IsWindows()) Assert.Equal((1L, 5L), (analysis.Files, analysis.Bytes));
+        Directory.CreateDirectory(Path.Combine(temp, ".tmp1aRh7E")); // Pasta vazia, como as que instaladores deixam.
+        Sandbox.Write(Path.Combine(temp, "x", "y", "velho.tmp"), "12345");
+        File.SetAttributes(Sandbox.Write(Path.Combine(temp, "perfil", "Cookies"), "1"), FileAttributes.ReadOnly);
+        Sandbox.Write(Path.Combine(temp, "Adobe", "After Effects", "cache.aec"), "22");
+        var rule = CleaningCatalog.Find("user.temp")!;
+        var engine = TempEngine(box, TimeSpan.FromHours(2));
 
-        Assert.Equal(analysis.Files, Run(box, "user.temp", simulate: true).Removed);
-        Assert.True(File.Exists(old));
-        var result = Run(box, "user.temp");
-        Assert.Equal(analysis.Bytes, result.Bytes);
-        Assert.Equal(analysis.Files == 0, File.Exists(old));
-        Assert.True(File.Exists(recent));
-        Assert.True(Directory.Exists(temp));
+        var analysis = engine.Analyze(rule, PauseGate.AlwaysOpen, default);
+        Assert.Equal((4L, 8L), (analysis.Files, analysis.Bytes));
+        Assert.Equal(4, engine.Execute(rule, true, PauseGate.AlwaysOpen, default).Removed);
+        Assert.Equal(4, Directory.GetFileSystemEntries(temp).Length);
+
+        var result = engine.Execute(rule, false, PauseGate.AlwaysOpen, default);
+        Assert.Equal((4L, 8L, 0L), (result.Removed, result.Bytes, result.Skipped));
+        Assert.Equal([Path.Combine(temp, "Adobe")], Directory.GetFileSystemEntries(temp)); // A pasta compartilhada fica, vazia.
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(temp, "Adobe")));
+    }
+
+    [Fact]
+    public void TemporaryItemStaysWholeWhenAnythingInsideIsRecent()
+    {
+        using var box = new Sandbox();
+        var temp = box.Locations.TempDirectory;
+        var old = Sandbox.Write(Path.Combine(temp, "programa", "biblioteca.dll"));
+        var recent = Path.Combine(temp, "programa", "dados", "agora.log");
+        Sandbox.Write(recent);
+        File.SetLastWriteTimeUtc(recent, DateTime.UtcNow.AddMinutes(90));
+        var session = Sandbox.Write(Path.Combine(temp, "claude", "projeto", "tarefa.txt"));
+        var repository = Sandbox.Write(Path.Combine(temp, "copia", ".git", "HEAD"));
+        var loose = Sandbox.Write(Path.Combine(temp, "solto.tmp"));
+
+        Assert.Equal(1, TempEngine(box, TimeSpan.FromHours(2)).Execute(CleaningCatalog.Find("user.temp")!, false, PauseGate.AlwaysOpen, default).Removed);
+        Assert.True(File.Exists(old) && File.Exists(recent) && File.Exists(session) && File.Exists(repository));
+        Assert.False(File.Exists(loose));
+
+        TempEngine(box, TimeSpan.FromDays(8)).Execute(CleaningCatalog.Find("user.temp")!, false, PauseGate.AlwaysOpen, default);
+        Assert.False(File.Exists(session) || File.Exists(repository) || File.Exists(old));
+    }
+
+    [Fact]
+    public void TemporaryCleaningRemovesLinksWithoutTouchingTheirTargets()
+    {
+        using var box = new Sandbox();
+        var temp = box.Locations.TempDirectory;
+        var outside = Sandbox.Write(Path.Combine(box.Desktop, "importante", "tese.docx"));
+        Sandbox.Write(Path.Combine(temp, "pacote", "a.js"));
+        Directory.CreateSymbolicLink(Path.Combine(temp, "pacote", "link"), Path.GetDirectoryName(outside)!);
+        Directory.CreateSymbolicLink(Path.Combine(temp, "direto"), Path.GetDirectoryName(outside)!);
+
+        TempEngine(box, TimeSpan.FromHours(2)).Execute(CleaningCatalog.Find("user.temp")!, false, PauseGate.AlwaysOpen, default);
+        Assert.False(Directory.Exists(Path.Combine(temp, "pacote")));
+        Assert.True(File.Exists(outside));
+    }
+
+    [Fact]
+    public void TemporaryRuleIgnoresAFolderThatIsNotTemp()
+    {
+        using var box = new Sandbox();
+        var file = Sandbox.Write(Path.Combine(box.Downloads, "foto.jpg"));
+        var engine = new CleaningEngine(box.CleaningEnvironment with { TempDirectory = box.Downloads }, new TestPlatform(), _ => false, new Later(TimeSpan.FromDays(30)));
+        Assert.Equal(0, engine.Execute(CleaningCatalog.Find("user.temp")!, false, PauseGate.AlwaysOpen, default).Removed);
+        Assert.True(File.Exists(file));
+    }
+
+    [Fact]
+    public void SavedSelectionReceivesNewDefaultsOnlyOnce()
+    {
+        var migrated = CleaningCatalog.InitialSelection(["user.temp", "app.chrome", "bin.empty"], 0);
+        Assert.Equal(["app.adobe.installers", "app.adobe.media", "bin.empty", "gpu.installers", "user.temp"], migrated.Order());
+        Assert.Equal(["app.chrome"], CleaningCatalog.InitialSelection(["app.chrome"], CleaningCatalog.SelectionRevision));
+        var defaults = CleaningCatalog.InitialSelection(null, 0);
+        Assert.DoesNotContain(defaults, id => id is "gpu.shaders" or "app.chrome" or "app.edge" or "app.brave" or "app.firefox" or "bin.empty");
+        Assert.All(migrated.Concat(defaults), id => Assert.NotNull(CleaningCatalog.Find(id)));
     }
 
     [Fact]
@@ -109,7 +178,7 @@ public class CleaningTests
     public void CatalogStaysInsideDisposableFolders()
     {
         using var box = new Sandbox();
-        string[] disposable = ["Temp", "CrashDumps", "WER", "Minidump", "LiveKernelReports", "INetCache", "Explorer", "Cache_Data", "Code Cache", "GPUCache", "cache2", "Media Cache Files", "Peak Files", "_cacache", "adobeTemp"];
+        string[] disposable = ["Temp", "CrashDumps", "WER", "Minidump", "LiveKernelReports", "INetCache", "Explorer", "Cache_Data", "Code Cache", "GPUCache", "cache2", "Media Cache Files", "Peak Files", "_cacache", "adobeTemp", "Download", "NVIDIA", "AMD", "D3DSCache"];
         Assert.Equal(CleaningCatalog.All.Count, CleaningCatalog.All.Select(r => r.Id).Distinct().Count());
         foreach (var rule in CleaningCatalog.All)
         {
@@ -117,7 +186,7 @@ public class CleaningTests
             {
                 var segments = target.Directory[box.Root.Length..].Split(Path.DirectorySeparatorChar);
                 Assert.True(segments.Any(disposable.Contains) || (rule.Id == "windows.dumps" && target is { Pattern: "MEMORY.DMP", Recursive: false }), $"{rule.Id}: {target.Directory}");
-                Assert.DoesNotContain(segments, s => s.Contains("shader", StringComparison.OrdinalIgnoreCase) || s.Equals("WinSxS", StringComparison.OrdinalIgnoreCase));
+                Assert.DoesNotContain(segments, s => s.Equals("WinSxS", StringComparison.OrdinalIgnoreCase));
             }
         }
     }

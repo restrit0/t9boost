@@ -27,7 +27,11 @@ public enum CleaningMethod
 }
 
 /// <summary>Uma pasta de descartáveis. Só arquivos dentro dela, mais antigos que a idade mínima, podem ser removidos.</summary>
-public sealed record CleaningTarget(string Directory, TimeSpan MinimumAge, string Pattern = "*", bool Recursive = true);
+/// <param name="WholeItems">
+/// Usado nas pastas Temp: cada arquivo ou subpasta sai inteiro ou fica inteiro. Se qualquer arquivo dele estiver em uso ou for recente
+/// demais, nada dele é tocado, para não deixar pela metade um programa que está rodando a partir dali.
+/// </param>
+public sealed record CleaningTarget(string Directory, TimeSpan MinimumAge, string Pattern = "*", bool Recursive = true, bool WholeItems = false);
 
 public sealed record CleaningRule
 {
@@ -55,11 +59,11 @@ public sealed record CleaningEnvironment(string WindowsDirectory, string Program
 
 /// <summary>
 /// Lista fechada de regras. Não existe limpeza "genérica": cada pasta está aqui por um motivo documentado em docs/REGRAS-DE-LIMPEZA.md.
-/// Caches de shaders (DirectX, NVIDIA, AMD, Steam) estão deliberadamente ausentes: apagá-los causa travamentos até serem recriados.
+/// Caches de shaders nunca vêm marcados: apagá-los causa travamentos nos jogos até serem recriados.
 /// </summary>
 public static class CleaningCatalog
 {
-    private static readonly TimeSpan ThreeDays = TimeSpan.FromDays(3);
+    private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
     private static readonly TimeSpan Week = TimeSpan.FromDays(7);
     private static readonly TimeSpan Month = TimeSpan.FromDays(30);
 
@@ -70,14 +74,14 @@ public static class CleaningCatalog
         new()
         {
             Id = "user.temp", Group = CleaningGroup.Windows, Name = "Temporários do usuário",
-            Description = "Arquivos da pasta TEMP sem alterações há mais de 3 dias. Arquivos em uso são ignorados.",
-            Targets = e => [new(e.TempDirectory, ThreeDays)],
+            Description = "Tudo o que está na sua pasta Temp, inclusive temporários da Adobe e pastas vazias. Só fica o que está em uso ou mudou na última hora.",
+            Targets = e => [new(e.TempDirectory, Hour, WholeItems: true)],
         },
         new()
         {
             Id = "windows.temp", Group = CleaningGroup.Windows, Name = "Temporários do Windows", RequiresElevation = true,
-            Description = "Conteúdo de Windows\\Temp sem alterações há mais de 3 dias.",
-            Targets = e => [new(Path.Combine(e.WindowsDirectory, "Temp"), ThreeDays)],
+            Description = "Tudo o que está em Windows\\Temp. Só fica o que está em uso ou mudou na última hora.",
+            Targets = e => [new(Path.Combine(e.WindowsDirectory, "Temp"), Hour, WholeItems: true)],
         },
         new()
         {
@@ -119,6 +123,32 @@ public static class CleaningCatalog
         },
         new()
         {
+            Id = "windows.update", Group = CleaningGroup.Windows, Name = "Downloads antigos do Windows Update", RequiresElevation = true, Risk = CleaningRisk.Optional,
+            Description = "Pacotes de atualização baixados há mais de 30 dias. O Windows Update continua ativo e baixa de novo se precisar.",
+            Targets = e => [new(Path.Combine(e.WindowsDirectory, "SoftwareDistribution", "Download"), Month)],
+        },
+        new()
+        {
+            Id = "gpu.installers", Group = CleaningGroup.Windows, Name = "Instaladores de driver NVIDIA e AMD",
+            BlockingProcesses = ["setup", "AMDSoftwareInstaller"], BlockingName = "instalador em andamento",
+            Description = "Pastas NVIDIA e AMD na raiz do disco: arquivos extraídos por instaladores de driver há mais de 7 dias. O driver instalado não é alterado.",
+            Targets = e => [new(Path.Combine(e.SystemDrive, "NVIDIA"), Week), new(Path.Combine(e.SystemDrive, "AMD"), Week)],
+        },
+        new()
+        {
+            Id = "gpu.shaders", Group = CleaningGroup.Windows, Name = "Cache de shaders NVIDIA, AMD e DirectX", Risk = CleaningRisk.Optional,
+            Description = "Shaders sem alteração há mais de 30 dias. Não marque antes de jogar: o CS2 e outros jogos podem travar por alguns minutos até recriar o cache.",
+            Targets = e =>
+            [
+                new(Path.Combine(e.LocalAppData, "NVIDIA", "DXCache"), Month),
+                new(Path.Combine(e.LocalAppData, "NVIDIA", "GLCache"), Month),
+                new(Path.Combine(Path.GetDirectoryName(e.LocalAppData)!, "LocalLow", "NVIDIA", "PerDriverVersion", "DXCache"), Month),
+                new(Path.Combine(e.LocalAppData, "AMD", "DxCache"), Month),
+                new(Path.Combine(e.LocalAppData, "D3DSCache"), Month),
+            ],
+        },
+        new()
+        {
             Id = "user.webcache", Group = CleaningGroup.Windows, Name = "Cache de internet do Windows",
             Description = "Arquivos baixados por componentes do Windows com mais de 7 dias. Não inclui cookies.",
             Targets = e => [new(Path.Combine(e.LocalAppData, "Microsoft", "Windows", "INetCache"), Week)],
@@ -139,7 +169,7 @@ public static class CleaningCatalog
         Chromium("app.brave", "Brave", ["brave"], e => Path.Combine(e.LocalAppData, "BraveSoftware", "Brave-Browser", "User Data")),
         new()
         {
-            Id = "app.firefox", Group = CleaningGroup.Applications, Name = "Firefox", BlockingProcesses = ["firefox"],
+            Id = "app.firefox", Group = CleaningGroup.Applications, Name = "Firefox", Risk = CleaningRisk.Optional, BlockingProcesses = ["firefox"],
             Description = "Somente o cache de páginas. Senhas, cookies, sessões, histórico, favoritos e extensões são preservados.",
             Targets = e => [new(Path.Combine(e.LocalAppData, "Mozilla", "Firefox", "Profiles", "*", "cache2", "entries"), TimeSpan.Zero)],
         },
@@ -155,19 +185,19 @@ public static class CleaningCatalog
         },
         new()
         {
-            Id = "app.adobe.media", Group = CleaningGroup.Applications, Name = "Cache de mídia da Adobe", Risk = CleaningRisk.Optional,
+            Id = "app.adobe.media", Group = CleaningGroup.Applications, Name = "Cache de mídia da Adobe",
             BlockingName = "Premiere, o After Effects, o Media Encoder e o Audition",
             BlockingProcesses = ["Adobe Premiere Pro", "AfterFX", "Adobe Media Encoder", "Adobe Audition"],
-            Description = "Arquivos de aceleração do Premiere, After Effects e Media Encoder criados há mais de 30 dias. Projetos não são alterados; mídias antigas serão reprocessadas ao abrir.",
+            Description = "Arquivos de aceleração do Premiere, After Effects e Media Encoder criados há mais de 7 dias. Projetos e mídias não são alterados; ao reabrir um projeto, o cache é refeito.",
             Targets = e =>
             [
-                new(Path.Combine(e.RoamingAppData, "Adobe", "Common", "Media Cache Files"), Month),
-                new(Path.Combine(e.RoamingAppData, "Adobe", "Common", "Peak Files"), Month),
+                new(Path.Combine(e.RoamingAppData, "Adobe", "Common", "Media Cache Files"), Week),
+                new(Path.Combine(e.RoamingAppData, "Adobe", "Common", "Peak Files"), Week),
             ],
         },
         new()
         {
-            Id = "app.adobe.installers", Group = CleaningGroup.Applications, Name = "Instaladores temporários da Adobe", Risk = CleaningRisk.Optional,
+            Id = "app.adobe.installers", Group = CleaningGroup.Applications, Name = "Instaladores temporários da Adobe",
             BlockingProcesses = ["Adobe Installer", "Set-up"], BlockingName = "instalador da Adobe",
             Description = "Pasta adobeTemp, na raiz do disco do Windows: sobras de instalações e atualizações da Creative Cloud com mais de 7 dias. Os programas instalados não são alterados; a Creative Cloud pode pedir login novamente.",
             Targets = e => [new(Path.Combine(e.SystemDrive, "adobeTemp"), Week)],
@@ -180,11 +210,23 @@ public static class CleaningCatalog
         },
     ];
 
+    /// <summary>Muda quando os padrões mudam, para que uma seleção salva por uma versão anterior receba os novos padrões uma única vez.</summary>
+    public const int SelectionRevision = 2;
+
+    private static readonly string[] BrowserRules = ["app.chrome", "app.edge", "app.brave", "app.firefox"];
+    private static readonly string[] AddedInRevision2 = ["app.adobe.media", "app.adobe.installers", "gpu.installers"];
+
+    /// <summary>Regras marcadas ao abrir. Navegadores deixaram de vir marcados na revisão 2; as demais escolhas do usuário são mantidas.</summary>
+    public static IReadOnlySet<string> InitialSelection(IReadOnlyList<string>? saved, int revision) =>
+        saved is null ? All.Where(r => r.EnabledByDefault).Select(r => r.Id).ToHashSet()
+        : revision < SelectionRevision ? saved.Except(BrowserRules).Concat(AddedInRevision2).ToHashSet()
+        : saved.ToHashSet();
+
     public static CleaningRule? Find(string id) => All.FirstOrDefault(r => r.Id == id);
 
     private static CleaningRule Chromium(string id, string name, string[] processes, Func<CleaningEnvironment, string> userData) => new()
     {
-        Id = id, Name = name, Group = CleaningGroup.Applications, BlockingProcesses = processes,
+        Id = id, Name = name, Group = CleaningGroup.Applications, Risk = CleaningRisk.Optional, BlockingProcesses = processes,
         Description = "Somente o cache de páginas. Senhas, cookies, sessões, histórico, favoritos e extensões são preservados.",
         Targets = e => from profile in new[] { "Default", "Profile *" }
                        from cache in ChromiumCaches

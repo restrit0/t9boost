@@ -43,6 +43,9 @@ public sealed record AppSettings
     /// <summary>Regras de limpeza autorizadas para a limpeza com um clique. Nulo = padrões seguros.</summary>
     public IReadOnlyList<string>? CleaningRules { get; init; }
 
+    /// <summary>Revisão dos padrões de limpeza em que a seleção foi salva.</summary>
+    public int CleaningRulesRevision { get; init; }
+
     public UpdateMode UpdateMode { get; init; } = UpdateMode.Notify;
     public bool IncludePreReleases { get; init; } = true;
     public string? SkippedVersion { get; init; }

@@ -7,7 +7,10 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Armazenamento agora abre em **Liberar espaço**: mostra os temporários e caches, com o botão **Limpar agora**, e os arquivos sem uso por categoria, com acesso direto à lista para apagar.
 - No mapa, cada pasta tem **Procurar arquivos sem uso** e **Mostrar no Explorador**.
 - Em **Maiores arquivos**, além de transferir, é possível mover para a quarentena ou excluir definitivamente.
-- Nova regra de limpeza, opcional: instaladores temporários da Adobe (`C:\adobeTemp`).
+- A limpeza agora esvazia as pastas Temp. Antes, só saíam arquivos com mais de 3 dias, e as pastas ficavam. Permanece apenas o que está em uso ou mudou na última hora.
+- Novas regras marcadas por padrão: instaladores temporários da Adobe (`C:\adobeTemp`) e de driver NVIDIA e AMD. O cache de mídia da Adobe também passa a vir marcado.
+- Novas regras opcionais: cache de shaders e downloads antigos do Windows Update.
+- O cache de navegadores não vem mais marcado.
 - Atalho para desinstalar programas pelas Configurações do Windows.
 
 ## 0.1.0-beta.2

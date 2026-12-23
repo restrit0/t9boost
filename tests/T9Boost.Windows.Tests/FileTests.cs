@@ -46,6 +46,41 @@ public sealed class FileTests : IDisposable
     }
 
     [Fact]
+    public void Limpeza_da_Temp_preserva_programa_em_execucao_e_arquivo_aberto()
+    {
+        var temp = _box.Locations.TempDirectory;
+        var program = Path.Combine(temp, "programa", "espera.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(program)!);
+        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), program);
+        var beside = Sandbox.Write(Path.Combine(temp, "programa", "recursos", "dados.bin"));
+        var opened = Sandbox.Write(Path.Combine(temp, "documento", "aberto.docx"));
+        var loose = Sandbox.Write(Path.Combine(temp, "resto", "velho.tmp"));
+        var engine = new T9Boost.Core.Cleaning.CleaningEngine(_box.CleaningEnvironment, _platform, _ => false, new Tomorrow());
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program, "/q /k") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true })!;
+        try
+        {
+            using (File.Open(opened, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                var result = engine.Execute(T9Boost.Core.Cleaning.CleaningCatalog.Find("user.temp")!, false, T9Boost.Core.Common.PauseGate.AlwaysOpen, default);
+                Assert.Equal((1L, 3L), (result.Removed, result.Skipped));
+            }
+
+            Assert.True(File.Exists(program) && File.Exists(beside) && File.Exists(opened));
+            Assert.False(Directory.Exists(Path.GetDirectoryName(loose)));
+        }
+        finally
+        {
+            process.Kill();
+            process.WaitForExit();
+        }
+    }
+
+    private sealed class Tomorrow : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UtcNow.AddDays(1);
+    }
+
+    [Fact]
     public async Task Exclusao_definitiva_recusa_junction_e_arquivo_em_uso()
     {
         var target = _box.Dir("Users", "Teste", "AppData", "Local", "Segredo");

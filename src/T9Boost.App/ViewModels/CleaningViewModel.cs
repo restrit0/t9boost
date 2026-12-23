@@ -40,8 +40,8 @@ public sealed partial class CleaningViewModel : PageViewModel
 
     public CleaningViewModel(AppServices services, IUserInterface ui) : base(services, ui)
     {
-        var saved = services.Settings.Current.CleaningRules;
-        _rows = [.. CleaningCatalog.All.Select(r => new RuleRow(r, saved?.Contains(r.Id) ?? r.EnabledByDefault, OnSelectionChanged))];
+        var selection = CleaningCatalog.InitialSelection(services.Settings.Current.CleaningRules, services.Settings.Current.CleaningRulesRevision);
+        _rows = [.. CleaningCatalog.All.Select(r => new RuleRow(r, selection.Contains(r.Id), OnSelectionChanged))];
         Groups =
         [
             Group("Windows", "\uE770", CleaningGroup.Windows),
@@ -123,7 +123,8 @@ public sealed partial class CleaningViewModel : PageViewModel
             Results.Add(new(CleaningCatalog.Find(r.RuleId)!.Name, r.Message ?? $"{Format.Bytes(r.Bytes)} em {Format.Plural(r.Removed, "arquivo", "arquivos")}{(r.Skipped > 0 ? $"; {Format.Plural(r.Skipped, "ignorado por estar em uso", "ignorados por estarem em uso")}" : "")}"));
         ResultTitle = simulate
             ? $"Simulação: {Format.Bytes(report.Bytes)} em {Format.Plural(report.Files, "arquivo", "arquivos")} seriam removidos. Nada foi alterado."
-            : $"{Format.Bytes(report.Bytes)} removidos em {Format.Duration(report.Duration)}. O espaço livre mudou em {(report.MeasuredFreeSpaceGain >= 0 ? "+" : "")}{Format.Bytes(report.MeasuredFreeSpaceGain)}.";
+            : $"{Format.Bytes(report.Bytes)} removidos em {Format.Duration(report.Duration)}. O espaço livre mudou em {(report.MeasuredFreeSpaceGain >= 0 ? "+" : "")}{Format.Bytes(report.MeasuredFreeSpaceGain)}."
+                + (report.Skipped > 0 ? $" {Format.Plural(report.Skipped, "arquivo está em uso e ficou", "arquivos estão em uso e ficaram")}: feche os programas ou reinicie o computador e limpe de novo." : "");
         if (!simulate)
         {
             var keep = ResultTitle;
@@ -134,7 +135,10 @@ public sealed partial class CleaningViewModel : PageViewModel
 
     private void OnSelectionChanged()
     {
-        Services.Settings.Update(s => s with { CleaningRules = [.. _rows.Where(r => r.IsSelected).Select(r => r.Rule.Id)] });
+        Services.Settings.Update(s => s with
+        {
+            CleaningRules = [.. _rows.Where(r => r.IsSelected).Select(r => r.Rule.Id)], CleaningRulesRevision = CleaningCatalog.SelectionRevision,
+        });
         UpdateTotal();
     }
 

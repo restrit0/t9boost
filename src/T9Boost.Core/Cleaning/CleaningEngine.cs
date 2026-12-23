@@ -38,6 +38,12 @@ public sealed class CleaningEngine(CleaningEnvironment environment, IFilePlatfor
             bytes += file.Length;
         }
 
+        foreach (var item in WholeItems(rule, gate, cancellation))
+        {
+            files += item.Count;
+            bytes += item.Bytes;
+        }
+
         return new(rule, files, bytes, files > 0 ? BlockedBy(rule) : null);
     }
 
@@ -63,7 +69,34 @@ public sealed class CleaningEngine(CleaningEnvironment environment, IFilePlatfor
             }
         }
 
-        if (!simulate) RemoveEmptyDirectories(rule, emptied);
+        if (!simulate) RemoveEmptyDirectories(emptied);
+
+        foreach (var item in WholeItems(rule, gate, cancellation))
+        {
+            progress?.Report(item.Path);
+            if (!simulate && IsBusy(item))
+            {
+                skipped += item.Count;
+                continue;
+            }
+
+            if (simulate)
+            {
+                (removed, bytes) = (removed + item.Count, bytes + item.Bytes);
+                continue;
+            }
+
+            foreach (var file in item.Files)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (TryDelete(file, clearReadOnly: true)) (removed, bytes) = (removed + 1, bytes + file.Length);
+                else skipped++;
+            }
+
+            var gone = RemoveDirectories(item);
+            if (item.Files.Count == 0) (removed, skipped) = gone ? (removed + 1, skipped) : (removed, skipped + 1);
+        }
+
         return new(rule.Id, removed, bytes, skipped);
     }
 
@@ -75,7 +108,7 @@ public sealed class CleaningEngine(CleaningEnvironment environment, IFilePlatfor
     private IEnumerable<Candidate> Enumerate(CleaningRule rule, PauseGate gate, CancellationToken cancellation, HashSet<string>? visited)
     {
         var items = new List<DirectoryItem>();
-        foreach (var target in rule.Targets(environment))
+        foreach (var target in rule.Targets(environment).Where(t => !t.WholeItems))
         {
             foreach (var root in Expand(target.Directory))
             {
@@ -105,10 +138,144 @@ public sealed class CleaningEngine(CleaningEnvironment environment, IFilePlatfor
         }
     }
 
+    /// <summary>Um arquivo ou subpasta da pasta Temp, com tudo o que há dentro. Links não são seguidos.</summary>
+    private sealed record TempItem(string Path, List<Candidate> Files, List<string> Directories, List<string> Links)
+    {
+        /// <summary>Uma pasta vazia também conta como um item: ela ocupa a lista que o usuário vê.</summary>
+        public long Count => Math.Max(1, Files.Count);
+        public long Bytes => Files.Sum(f => f.Length);
+    }
+
+    /// <summary>
+    /// Pastas que vários programas dividem dentro de Temp: a unidade passa a ser cada item delas, para que um arquivo em uso não segure o resto.
+    /// O Claude Code guarda ali o trabalho de sessões que podem continuar abertas; por isso recebe um prazo maior.
+    /// </summary>
+    private static readonly Dictionary<string, TimeSpan> SharedTempFolders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Adobe"] = TimeSpan.Zero, ["Low"] = TimeSpan.Zero, ["claude"] = TimeSpan.FromDays(3),
+    };
+
+    /// <summary>Um repositório Git dentro de Temp costuma ser uma cópia descartável, mas só sai depois de uma semana parado.</summary>
+    private static readonly TimeSpan RepositoryAge = TimeSpan.FromDays(7);
+
+    private IEnumerable<TempItem> WholeItems(CleaningRule rule, PauseGate gate, CancellationToken cancellation)
+    {
+        foreach (var target in rule.Targets(environment).Where(t => t.WholeItems))
+        {
+            // A variável TEMP pode ter sido apontada para outro lugar. Fora de uma pasta com esse nome, nada é considerado descartável.
+            if (!target.Directory.Split(Path.DirectorySeparatorChar).TakeLast(2).Any(s => s.ToUpperInvariant() is "TEMP" or "TMP")) continue;
+            foreach (var root in Expand(target.Directory))
+            {
+                var roots = new Queue<(string Path, TimeSpan Age)>([(root, target.MinimumAge)]);
+                while (roots.TryDequeue(out var folder))
+                {
+                    var entries = new List<DirectoryItem>();
+                    if (!DirectoryReader.TryRead(folder.Path, entries)) continue;
+                    foreach (var entry in entries.Where(e => !e.IsReparsePoint))
+                    {
+                        cancellation.ThrowIfCancellationRequested();
+                        gate.Wait(cancellation);
+                        var path = Path.Combine(folder.Path, entry.Name);
+                        if (entry.IsDirectory && folder.Path == root && SharedTempFolders.TryGetValue(entry.Name, out var age))
+                            roots.Enqueue((path, age > folder.Age ? age : folder.Age));
+                        else if (ReadItem(path, entry, folder.Age, cancellation) is { } item)
+                            yield return item;
+                    }
+                }
+            }
+        }
+    }
+
+    /// <returns>Nulo quando algo dentro do item é recente demais ou não pôde ser lido.</returns>
+    private TempItem? ReadItem(string path, DirectoryItem entry, TimeSpan minimum, CancellationToken cancellation)
+    {
+        var item = new TempItem(path, [], [], []);
+        if (!IsOldEnough(entry.CreatedUtc, entry.ModifiedUtc, minimum)) return null;
+        if (!entry.IsDirectory)
+        {
+            item.Files.Add(new(path, entry.Length, entry.ModifiedUtc, minimum));
+            return item;
+        }
+
+        var stack = new Stack<(string Path, int Depth)>([(path, 0)]);
+        var children = new List<DirectoryItem>();
+        var newest = Newest(entry);
+        var repository = false;
+        while (stack.TryPop(out var current))
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (current.Depth > MaximumDepth || !DirectoryReader.TryRead(current.Path, children)) return null;
+            item.Directories.Add(current.Path);
+            foreach (var child in children)
+            {
+                var childPath = Path.Combine(current.Path, child.Name);
+                if (child.IsReparsePoint)
+                {
+                    item.Links.Add(childPath);
+                    continue;
+                }
+
+                if (!IsOldEnough(child.CreatedUtc, child.ModifiedUtc, minimum)) return null;
+                if (Newest(child) > newest) newest = Newest(child);
+                repository |= child.Name.Equals(".git", StringComparison.OrdinalIgnoreCase);
+                if (child.IsDirectory) stack.Push((childPath, current.Depth + 1));
+                else item.Files.Add(new(childPath, child.Length, child.ModifiedUtc, minimum));
+            }
+        }
+
+        return repository && !IsOldEnough(newest, newest, RepositoryAge) ? null : item;
+        static DateTime Newest(DirectoryItem i) => i.CreatedUtc > i.ModifiedUtc ? i.CreatedUtc : i.ModifiedUtc;
+    }
+
+    /// <summary>
+    /// Verdadeiro se qualquer arquivo do item estiver aberto. Pedir escrita, sem gravar nada, também revela programas em execução:
+    /// o Windows permite ler um executável carregado, mas não abri-lo para alteração.
+    /// </summary>
+    private static bool IsBusy(TempItem item)
+    {
+        foreach (var file in item.Files)
+        {
+            try
+            {
+                var readOnly = (File.GetAttributes(file.Path) & FileAttributes.ReadOnly) != 0;
+                using var stream = new FileStream(file.Path, FileMode.Open, readOnly ? FileAccess.Read : FileAccess.ReadWrite, FileShare.None, 1);
+            }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+            {
+                // Removido pelo próprio programa.
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool RemoveDirectories(TempItem item)
+    {
+        foreach (var path in item.Links.Concat(item.Directories.OrderByDescending(d => d.Length)))
+        {
+            try
+            {
+                // Em um link, remove apenas o próprio link. Em uma pasta, falha se restar qualquer coisa dentro.
+                if ((File.GetAttributes(path) & FileAttributes.Directory) != 0) Directory.Delete(path, recursive: false);
+                else if (item.Links.Contains(path)) File.Delete(path);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Em uso ou sem permissão: permanece.
+            }
+        }
+
+        return !Path.Exists(item.Path);
+    }
+
     private bool IsOldEnough(DateTime created, DateTime modified, TimeSpan minimum) =>
         minimum == TimeSpan.Zero || _clock.GetUtcNow().UtcDateTime - (created > modified ? created : modified) >= minimum;
 
-    private bool TryDelete(Candidate file)
+    private bool TryDelete(Candidate file, bool clearReadOnly = false)
     {
         try
         {
@@ -120,6 +287,7 @@ public sealed class CleaningEngine(CleaningEnvironment environment, IFilePlatfor
             {
             }
 
+            if (clearReadOnly && info.IsReadOnly) info.IsReadOnly = false;
             File.Delete(file.Path);
             return true;
         }
@@ -129,15 +297,13 @@ public sealed class CleaningEngine(CleaningEnvironment environment, IFilePlatfor
         }
     }
 
-    private static void RemoveEmptyDirectories(CleaningRule rule, HashSet<string> visited)
+    private static void RemoveEmptyDirectories(HashSet<string> visited)
     {
         foreach (var directory in visited.OrderByDescending(d => d.Length))
         {
             try
             {
-                // Uma pasta que já estava vazia pode pertencer a um programa em execução; em pastas temporárias só remove as antigas.
                 if (Directory.EnumerateFileSystemEntries(directory).Any()) continue;
-                if (rule.Id.EndsWith(".temp", StringComparison.Ordinal) && Directory.GetCreationTimeUtc(directory) > DateTime.UtcNow.AddDays(-3)) continue;
                 Directory.Delete(directory, recursive: false);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
