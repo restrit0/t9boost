@@ -1,0 +1,60 @@
+# Regras permanentes do T9Boost
+
+Leia antes de alterar qualquer coisa. Situação e próximas etapas em [ROADMAP.md](ROADMAP.md).
+
+## Projeto
+
+- Nome oficial: **T9Boost**. Central de recuperação: **T9Recovery**. Instalador: **T9Boost-Setup.exe**.
+- Slogan: "Otimize seu PC. Eleve seu desempenho."
+- Repositório: `restrit0/t9boost`. Branch principal: `main`. Idioma de tudo o que o usuário vê: português brasileiro.
+- Objetivo: melhorar o desempenho do computador e a estabilidade do Counter-Strike 2 sem comprometer arquivos pessoais, aplicativos profissionais ou projetos.
+
+## Infraestrutura
+
+- Use somente GitHub, GitHub Actions, GitHub Releases, armazenamento local e Windows 11.
+- **É proibido usar a Discloud**, hospedagem externa, servidores, banco de dados remoto, APIs pagas ou assinaturas.
+- Não altere outros repositórios ou projetos.
+
+## Identidade visual
+
+- Escuro por padrão, claro opcional. Preto e grafite, texto branco, azul elétrico `#2B8CFF` para destaque.
+- Verde para saudável, amarelo para atenção, vermelho para crítico. A cor nunca é a única indicação.
+- Cores somente por chaves de `Themes/Dark.xaml` e `Themes/Light.xaml`; estilos em `Themes/Controls.xaml`.
+- Marca e ícones próprios em `assets/`. Nada do TogsBoost pode ser copiado.
+- Animações curtas, que respeitam a opção do Windows de reduzir animações.
+
+## Arquitetura
+
+- `T9Boost.Core` não depende do Windows e concentra as regras. `T9Boost.Windows` fala com o sistema. `T9Boost.App` é a interface. `T9Boost.Elevado` executa operações administrativas. Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md).
+- Não use Electron, navegador embarcado, drivers próprios nem serviços permanentes.
+- O aplicativo principal nunca pede administrador. Operações elevadas são valores de `ElevatedOperation`, sem caminhos ou comandos recebidos por parâmetro.
+
+## Segurança
+
+- Nunca desative Defender, firewall, Windows Update, Secure Boot ou qualquer proteção. Nunca toque em anticheats, memória ou executáveis de jogos. Nunca use prioridade de tempo real.
+- Nunca grave tokens, segredos ou chaves no repositório ou no executável.
+- Sem ajustes de registro genéricos, limpeza agressiva de RAM, placebo ou promessa de FPS.
+- Nada de dados fictícios: uma leitura que falha aparece como não disponível.
+
+## Proteção de arquivos
+
+- Todo movimento passa por `FileOperationService`. Não use `File.Move` ou `File.Delete` em arquivos do usuário em nenhum outro lugar.
+- `ProtectionPolicy` decide o que é protegido e é reavaliada imediatamente antes de cada operação. Na dúvida, proteja.
+- Arquivos pessoais só saem do lugar após confirmação explícita. Idade nunca justifica exclusão sozinha.
+- A limpeza só alcança pastas do `CleaningCatalog`. Uma regra nova exige documentação em [docs/REGRAS-DE-LIMPEZA.md](docs/REGRAS-DE-LIMPEZA.md) e testes.
+- Toda alteração nova precisa registrar o estado original e poder ser desfeita no T9Recovery, ou avisar claramente que não pode.
+
+## Testes
+
+- Testes destrutivos usam somente a `Sandbox`. Nunca use arquivos reais.
+- Nada é publicado com teste reprovado ou ignorado no pipeline. Não desative testes para passar.
+- O que depende do computador do usuário fica listado em [TESTING.md](TESTING.md) e não é dado como aprovado.
+
+## Publicação e atualizações
+
+1. Atualize `<Version>` em `Directory.Build.props`, a única fonte da versão.
+2. Descreva a versão em `CHANGELOG.md`, com o título `## <versão>`.
+3. Com a CI aprovada, crie e envie a tag `v<versão>`. O workflow `release.yml` testa, assina, verifica e publica.
+4. Confirme que o instalador existe no release antes de dizer que a versão foi publicada.
+
+Versões com sufixo, como `-beta.1`, saem como preliminares. Não renomeie `release.yml`, o repositório nem os arquivos do release: a identidade verificada pelo aplicativo depende deles.

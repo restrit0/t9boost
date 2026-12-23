@@ -1,0 +1,25 @@
+# Mudanças
+
+As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
+
+## 0.1.0-beta.1
+
+Primeira versão de teste.
+
+Funciona nesta versão:
+
+- Painel com saúde do PC, leituras em tempo real, componentes e jogos detectados.
+- Diagnóstico que separa problemas confirmados de possíveis causas e explica cada ponto descontado.
+- Limpeza de temporários, relatórios de erros e caches de navegadores e aplicativos, com simulação antes de executar.
+- Busca de arquivos antigos com evidências de uso, seleção em massa, quarentena e transferência para outro disco.
+- Mapa de armazenamento, maiores arquivos e duplicatas comparadas por conteúdo.
+- Quarentena recuperável e T9Recovery, inclusive após uma interrupção no meio da operação.
+- Páginas de memória RAM e hardware.
+- Atualização pelo próprio aplicativo, com assinatura verificada e volta para a versão anterior.
+
+Ainda não disponível:
+
+- Otimização do Windows com um clique, Game Boost e perfis de utilização, previstos para a versão 1.0.
+- Temperatura do processador, que exigiria instalar um driver de terceiros.
+
+O instalador não tem certificado de assinatura de código. O Windows SmartScreen pode mostrar um aviso na primeira execução.

@@ -1,0 +1,50 @@
+# T9Boost
+
+**Otimize seu PC. Eleve seu desempenho.**
+
+Software nativo para Windows 11 que diagnostica o computador, limpa arquivos descartáveis, encontra arquivos esquecidos e guarda tudo o que você remove em uma quarentena recuperável. Interface em português brasileiro.
+
+## Baixar
+
+[Versões publicadas](https://github.com/restrit0/t9boost/releases): baixe `T9Boost-Setup.exe` e execute.
+
+- Windows 11 de 64 bits. Nenhum outro programa precisa ser instalado.
+- O instalador ainda não tem certificado de assinatura de código, então o Windows SmartScreen pode avisar que o aplicativo não é reconhecido. Clique em **Mais informações** e em **Executar assim mesmo**. Para conferir a origem antes, veja [docs/ATUALIZACOES.md](docs/ATUALIZACOES.md).
+- Depois da primeira instalação, o próprio T9Boost avisa e instala as novas versões.
+
+## O que funciona na versão atual
+
+| Área | Recursos |
+| --- | --- |
+| Início | Saúde de 0 a 100 com critérios visíveis, leituras em tempo real, componentes, jogos detectados e atividade |
+| Diagnóstico | Problemas com gravidade, evidência, impacto, confiança e recomendação; relatório exportável |
+| Limpeza | 20 regras documentadas para Windows, navegadores e aplicativos, com simulação |
+| Arquivos antigos | Busca por inatividade com evidências, filtros, seleção em massa, quarentena e transferência |
+| Armazenamento | Mapa visual, maiores arquivos, tipos, duplicatas por conteúdo e histórico |
+| Memória RAM | Pressão real de memória e consumo por aplicativo, com fechamento gentil |
+| Hardware | Componentes, sensores disponíveis e SMART |
+| Quarentena e T9Recovery | Restauração individual, em massa ou de uma operação inteira, e recuperação após queda de energia |
+| Atualizações | Assinatura verificada, volta para a versão anterior |
+
+O que ainda não existe, como a otimização do Windows com um clique e o Game Boost, está em [ROADMAP.md](ROADMAP.md).
+
+## Princípios
+
+- Nada pessoal é excluído sem a sua confirmação. Projetos, bancos de dados, credenciais, documentos fiscais, backups e pastas em nuvem são protegidos.
+- Nenhum dado é enviado. A única conexão é a consulta de versões no GitHub, que pode ser desativada.
+- Leituras que não existem aparecem como não disponíveis. Não há números inventados.
+- O aplicativo roda sem privilégios de administrador e pede autorização somente para a operação que precisa.
+
+## Desenvolvimento
+
+Requer o SDK do .NET 10.
+
+```bash
+dotnet build T9Boost.slnx
+```
+
+```bash
+dotnet test tests/T9Boost.Core.Tests
+```
+
+Documentos: [arquitetura](ARCHITECTURE.md), [segurança](SECURITY.md), [testes](TESTING.md), [regras do projeto](CLAUDE.md), [mudanças](CHANGELOG.md) e a pasta [docs](docs).

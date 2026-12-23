@@ -1,0 +1,30 @@
+# Segurança
+
+## Relatar um problema
+
+Use [Security > Report a vulnerability](https://github.com/restrit0/t9boost/security/advisories/new) no GitHub. Não publique detalhes em uma issue antes da correção.
+
+## O que o T9Boost garante
+
+- **Privilégio mínimo.** O aplicativo roda como usuário comum. Operações administrativas abrem um processo separado, com aviso do Windows, que aceita somente operações enumeradas e identificadores de regras. Ele não recebe caminhos nem comandos.
+- **Escopo restrito.** Só pastas autorizadas são analisadas. Links simbólicos, junctions e pontos de montagem não são seguidos, e o caminho real é conferido antes de cada operação.
+- **Sem perda silenciosa.** Arquivos do usuário vão para a quarentena com registro prévio. A restauração nunca sobrescreve.
+- **Quarentena privada.** A pasta dá acesso somente ao usuário, ao sistema e aos administradores.
+- **Sem telemetria.** A única conexão é com o GitHub, por HTTPS, para consultar e baixar versões.
+- **Registros sem dados sensíveis.** O nome do perfil é ocultado nos logs locais.
+
+## Atualizações
+
+A autenticidade vem de uma atestação do Sigstore emitida para o workflow `release.yml`, na tag da versão, deste repositório. O aplicativo confere a cadeia de certificados, o registro de transparência, a identidade e o hash antes de executar o instalador. Um checksum publicado ao lado do arquivo não seria suficiente, porque quem trocasse o instalador trocaria também o checksum. Detalhes em [docs/ATUALIZACOES.md](docs/ATUALIZACOES.md).
+
+## Limitações
+
+- O instalador e os executáveis não têm assinatura Authenticode, que exige um certificado pago. Por isso o SmartScreen avisa, e o aviso de administrador mostra "Editor desconhecido".
+- Quem já controla a sua conta do Windows, ou é administrador do computador, pode alterar o T9Boost instalado. Isso vale para qualquer aplicativo.
+- A segurança das atualizações depende da conta do GitHub que publica. Mantenha a verificação em duas etapas ativa.
+
+## Pipeline
+
+- Permissão padrão somente de leitura. Só o job de publicação cria releases, e só para tags.
+- Pull requests não recebem segredos. O projeto não usa segredos cadastrados.
+- Ações fixadas por commit, pacotes com versões travadas e auditoria de vulnerabilidades que reprova a compilação.

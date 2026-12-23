@@ -1,0 +1,63 @@
+# Roteiro e situação do projeto
+
+Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvimento em outra sessão.
+
+## Situação
+
+| Versão | Situação |
+| --- | --- |
+| 0.1 | Em teste: `0.1.0-beta.1` |
+| 1.0 | Próxima |
+| 2.0 | Planejada |
+| 3.0 | Planejada |
+
+## 0.1: concluído
+
+- [x] Estrutura, identidade visual, painel, inventário de hardware e diagnóstico
+- [x] Análise de armazenamento, duplicatas e arquivos antigos
+- [x] Limpeza segura e modo de simulação
+- [x] Quarentena, transferência entre discos e T9Recovery
+- [x] Instalador, GitHub Actions, GitHub Releases e atualização com assinatura verificada
+- [ ] Validação no computador do usuário (lista em [TESTING.md](TESTING.md))
+
+## 1.0: prioridade principal
+
+- [ ] Otimização do Windows com um clique: energia, aplicativos em segundo plano, inicialização e notificações, com estado original registrado no T9Recovery
+- [ ] Game Boost com perfil dedicado ao Counter-Strike 2 e restauração garantida após falha
+- [ ] Perfis Gaming, Developer, Productivity e Balanced
+- [ ] Regras de limpeza para ChatGPT, Steam, Epic Games, Battle.net, Photoshop e Illustrator, após confirmar as pastas de cada versão
+- [ ] Análise de resíduos do registro, somente leitura, com backup por chave
+- [ ] Gerenciamento de RAM com lista de aplicativos que podem ser fechados ao jogar
+
+## 2.0: recursos avançados
+
+- [ ] Benchmark com PresentMon: FPS médio, 1% low, 0,1% low e frametime, com comparação entre medições equivalentes
+- [ ] Perfis por jogo
+- [ ] Drivers, aplicativos, inicialização, processos e serviços
+- [ ] Limpezas programadas, perfis personalizados e relatórios
+
+## 3.0: recursos especializados
+
+- [ ] Diagnóstico de BIOS: XMP/EXPO, Resizable BAR, TPM e virtualização
+- [ ] Rede e latência
+- [ ] Utilitários: SFC, DISM, CHKDSK e TRIM
+- [ ] Automação avançada
+
+## Problemas e limitações conhecidos
+
+- Sem certificado de assinatura de código: o SmartScreen avisa na primeira execução.
+- A temperatura e o consumo do processador não são lidos. As bibliotecas disponíveis dependem de um driver de kernel (PawnIO), e o T9Boost não instala drivers.
+- Em muitos computadores o Windows não atualiza a data de último acesso. Nesse caso a confiança do item é menor e a interface informa.
+- A quarentena no mesmo disco do Windows não libera espaço até a exclusão definitiva.
+
+## Decisões técnicas
+
+| Decisão | Motivo |
+| --- | --- |
+| .NET 10 LTS, WPF e publicação independente | Nativo, sem navegador embarcado e sem dependências para instalar |
+| Assinatura por GitHub Artifact Attestations (Sigstore) | Não existe chave privada para vazar; a identidade é o próprio workflow de publicação |
+| Processo administrativo separado e de vida curta | O aplicativo principal nunca roda como administrador |
+| Diário SQLite gravado antes de cada movimento | Uma queda de energia nunca deixa um arquivo sem registro |
+| Recibo JSON ao lado de cada item da quarentena | A quarentena pode ser reconstruída mesmo sem o banco de dados |
+| Caches de shaders fora do catálogo | Apagá-los causa travamentos em jogos até a reconstrução |
+| Prioridade de disco de fundo somente nas análises | Movimentos pedidos pelo usuário precisam terminar rápido |
