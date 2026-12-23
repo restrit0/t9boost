@@ -1,0 +1,37 @@
+# Relatório de testes
+
+## 0.1.0-beta.1
+
+Ambiente: Windows Server 2025 x64 no GitHub Actions, 4 threads, 16 GB de RAM, sem placa de vídeo real. O resultado de cada execução fica em [Actions](https://github.com/restrit0/t9boost/actions).
+
+| Conjunto | Resultado |
+| --- | --- |
+| Núcleo | 123 de 123 aprovados |
+| Integração com o Windows | 35 de 35 aprovados |
+| Autoteste da interface | 13 páginas em dois temas e dois tamanhos, sem falhas de vinculação; ciclo de quarentena e restauração com hashes iguais |
+| Instalador | Instalação interrompida, instalação, atualização, reabertura e desinstalação aprovadas |
+
+| Medida | Valor | Meta |
+| --- | --- | --- |
+| Memória na bandeja | 75 a 78 MB | Menos de 100 MB |
+| CPU na bandeja | 0% | Perto de zero |
+| Memória com a janela aberta | 103 a 108 MB | Sem meta definida |
+| CPU com a janela aberta | 0,2% a 0,5% | Sem meta definida |
+| Abertura da janela | 0,8 s | Rápida |
+
+Os valores são da máquina virtual e podem variar no seu computador.
+
+### Defeitos encontrados pelos testes e corrigidos antes da publicação
+
+- Uma cor e um estilo com o mesmo nome impediam a abertura de Armazenamento.
+- A atualização recriava um atalho apagado pelo usuário.
+- A página de memória oferecia fechar serviços sem janela, inclusive o antivírus. O pedido não teria efeito, mas a opção foi removida.
+- Colunas espremidas escondiam as caixas de seleção em Arquivos antigos.
+
+### Observação
+
+Uma instalação interrompida no meio pode deixar dois arquivos do desinstalador anterior (`unins000`) na pasta do programa. Eles não têm efeito, e a desinstalação registrada no Windows funciona.
+
+### Não verificado
+
+A lista do que depende do seu computador está em [TESTING.md](../TESTING.md). A atualização de uma versão publicada para a seguinte só poderá ser exercida por completo quando existir a segunda versão.

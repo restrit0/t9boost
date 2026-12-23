@@ -101,6 +101,11 @@ jobs:
             "TELA $($imagem.Name) FIM"
           }
 
+      # O autoteste roda fora do repositório porque o T9Boost protege pastas de projetos.
+      - name: Reunir relatórios
+        if: always()
+        run: Copy-Item C:\t9-autoteste\*.jpg, C:\t9-autoteste\resultado.json TestResults -ErrorAction SilentlyContinue
+
       - name: Obter o Inno Setup com hash fixado
         if: ${{ !cancelled() }}
         run: |
@@ -133,8 +138,5 @@ jobs:
         if: always()
         with:
           name: relatorios
-          path: |
-            TestResults
-            C:\t9-autoteste\*.jpg
-            C:\t9-autoteste\resultado.json
+          path: TestResults
           retention-days: 14

@@ -80,7 +80,7 @@ public sealed class HardwareProbe
 
     private static List<MemoryModule> Memory() =>
         Query(@"root\cimv2", "SELECT DeviceLocator, Manufacturer, PartNumber, Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType FROM Win32_PhysicalMemory", o => new MemoryModule(
-            Clean(o["DeviceLocator"]), Clean(o["Manufacturer"]), Clean(o["PartNumber"]), Convert.ToInt64(o["Capacity"] ?? 0L, CultureInfo.InvariantCulture), Int(o["Speed"]), Int(o["ConfiguredClockSpeed"]),
+            Clean(o["DeviceLocator"]), Clean(o["Manufacturer"]), Clean(o["PartNumber"]), Convert.ToInt64(o["Capacity"] ?? 0L, CultureInfo.InvariantCulture), Known(o["Speed"]), Known(o["ConfiguredClockSpeed"]),
             Int(o["SMBIOSMemoryType"]) switch { 24 => "DDR3", 26 => "DDR4", 27 => "LPDDR", 28 => "LPDDR2", 29 => "LPDDR3", 30 => "LPDDR4", 34 => "DDR5", 35 => "LPDDR5", _ => null }));
 
     private static MotherboardInfo Motherboard()
@@ -141,6 +141,9 @@ public sealed class HardwareProbe
     }
 
     private static T? First<T>(string scope, string query, Func<ManagementBaseObject, T> map) => Query(scope, query, map).FirstOrDefault();
+
+    /// <summary>No SMBIOS, zero significa que o fabricante não informou o valor.</summary>
+    private static int? Known(object? value) => Int(value) is > 0 and var known ? known : null;
 
     private static int? Int(object? value) => value is null ? null : (int)Math.Min(int.MaxValue, Convert.ToInt64(value, CultureInfo.InvariantCulture));
 
