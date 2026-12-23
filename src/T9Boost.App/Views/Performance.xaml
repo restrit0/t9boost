@@ -44,7 +44,7 @@
                             <TextBlock Style="{StaticResource CardTitle}" Text="FPS" Margin="0,0,0,12" />
                             <TextBlock Style="{StaticResource Figure}" FontSize="34" Foreground="{DynamicResource Accent}" Text="{Binding Fps}" />
                             <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{Binding FpsDetail}" />
-                            <Border Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,14,0,0"><TextBlock Style="{StaticResource Caption}" Text="{Binding Game}" /></Border>
+                            <Border Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,14,0,0"><TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="{Binding Game}" /></Border>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="0,0,14,0"><StackPanel><TextBlock Style="{StaticResource CardTitle}" Text="Processador" Margin="0,0,0,12" /><ContentPresenter Content="{Binding Cpu}" ContentTemplate="{StaticResource ThermalCard}" /></StackPanel></Border>

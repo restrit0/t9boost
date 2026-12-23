@@ -14,6 +14,7 @@ public sealed class GameMonitor(FrameCapture capture, GameSessionStore store) : 
     private readonly Lock _gate = new();
     private GameSessionRecorder? _session;
     private CancellationTokenSource? _stop;
+    private Task _capture = Task.CompletedTask;
     private int? _process;
 
     /// <summary>Aberturas rápidas não viram partida no histórico.</summary>
@@ -51,7 +52,12 @@ public sealed class GameMonitor(FrameCapture capture, GameSessionStore store) : 
         lock (_gate) _session?.Add(sample);
     }
 
-    public void Dispose() => Update(null);
+    /// <summary>Espera o medidor encerrar, para ele não continuar aberto depois do T9Boost.</summary>
+    public void Dispose()
+    {
+        Update(null);
+        _capture.Wait(TimeSpan.FromSeconds(6));
+    }
 
     private GameSessionReport? Finish()
     {
@@ -80,7 +86,7 @@ public sealed class GameMonitor(FrameCapture capture, GameSessionStore store) : 
         Access = capture.Access;
         if (process is not { } id || _session is not { } session || Access != CaptureAccess.Allowed) return;
         var stop = _stop = new();
-        _ = Task.Run(async () =>
+        _capture = Task.Run(async () =>
         {
             var main = new MainSwapChain();
             try

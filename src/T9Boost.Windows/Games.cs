@@ -86,12 +86,12 @@ public sealed class ActivityGuard(ProcessProbe processes) : IDisposable
         return new("Aplicativo 3D em tela cheia", Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out var id) != 0 ? (int)id : null, true);
     }
 
-    /// <summary>Entre os processos do jogo, o que tem janela e ocupa mais memória é o que desenha a imagem.</summary>
-    private static int Renderer(IReadOnlyList<ProcessProbe.Running> own)
+    /// <summary>Entre os processos do jogo, o que tem janela e ocupa mais memória é o que desenha a imagem. O atual só perde a vez com folga.</summary>
+    private int Renderer(IReadOnlyList<ProcessProbe.Running> own)
     {
         if (own.Count == 1) return (int)own[0].Id;
         var windows = ProcessProbe.WindowOwners();
-        return (int)own.OrderByDescending(p => windows.Contains(p.Id)).ThenByDescending(p => p.WorkingSet).First().Id;
+        return (int)own.OrderByDescending(p => windows.Contains(p.Id)).ThenByDescending(p => p.Id == Activity?.ProcessId ? p.WorkingSet * 1.5 : p.WorkingSet).First().Id;
     }
 
     public void Dispose()

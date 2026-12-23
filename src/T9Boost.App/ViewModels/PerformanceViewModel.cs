@@ -86,7 +86,7 @@ public sealed partial class PerformanceViewModel(AppServices services, IUserInte
     internal void Show(PerformanceState state)
     {
         (Fps, FpsDetail, _) = OverlayViewModel.DescribeFrames(state);
-        Game = state.Activity?.Name ?? "Nenhum jogo aberto";
+        Game = state.Activity is { } game ? game.ExclusiveFullScreen ? $"{game.Name}, em tela cheia exclusiva: o painel não aparece sobre o jogo" : game.Name : "Nenhum jogo aberto";
         IsBoosting = state.Activity is not null;
         Cpu.Set(state.Cpu, "Não disponível. Veja abaixo como ativar.", detailed: true);
         Gpu.Set(state.Gpu, "A placa de vídeo não informou a temperatura.", detailed: true);

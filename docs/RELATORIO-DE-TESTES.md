@@ -1,5 +1,27 @@
 # Relatório de testes
 
+## 0.1.0-beta.4
+
+GitHub Actions (Windows Server 2025, sem placa de vídeo real), em 23/12/2026.
+
+- Testes automatizados aprovados: 162 do núcleo e 44 do Windows, nenhum reprovado ou ignorado.
+- FPS: um programa Direct3D 11 com ritmo conhecido foi medido pelo PresentMon com diferença menor que 15%, a partida foi gravada e nenhum medidor ficou aberto depois.
+- Permissão: um usuário comum não consegue medir sem o grupo e consegue com ele, sem administrador. Conceder e retirar pelo processo administrativo funciona.
+- Painel, com mouse e teclado reais: abre em 352 × 98, não tira o foco ao abrir, clicar ou arrastar, encaixa nos quatro cantos, lembra a posição e responde ao atalho. Tamanho, opacidade e passagem de cliques aplicados.
+
+| Medida | Valor |
+| --- | --- |
+| CPU com o painel aberto e a janela fechada | 0,05% a 0,1% |
+| Memória com o painel aberto e a janela fechada | 87 a 90 MB |
+| Memória na bandeja, sem painel | 75 a 82 MB |
+| Memória retida após 30 aberturas do painel | Nenhuma |
+
+As cores térmicas foram conferidas com leituras escolhidas pelo teste, porque a máquina não tem sensores.
+
+Defeito encontrado e corrigido antes da publicação: preferências gravadas por uma versão anterior deixavam vazias as opções criadas depois, o que impediria a abertura após a atualização.
+
+**Não verificado**: sensores reais, impacto no FPS de um jogo, vários monitores, outras escalas de tela e uso com o CS2. A lista está em [TESTING.md](../TESTING.md).
+
 ## 0.1.0-beta.2
 
 Execução no GitHub Actions (Windows Server 2025), commit `e15b087`, em 23/12/2026.
