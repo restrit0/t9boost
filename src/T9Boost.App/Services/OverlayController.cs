@@ -76,6 +76,7 @@ public sealed class OverlayController : IDisposable
         _window.Closed += (_, _) => model.Dispose();
         model.Start();
         _window.Show();
+        _services.Performance.EnsureFrames();
         Changed?.Invoke();
     }
 

@@ -16,7 +16,7 @@ public sealed class CaptureTests
         var capture = new FrameCapture(ElevatedTests.HelperDirectory!);
         Assert.Equal(CaptureAccess.Allowed, capture.Access);
         var store = new GameSessionStore(box.Database);
-        using var monitor = new GameMonitor(capture, store) { MinimumSession = TimeSpan.FromSeconds(1) };
+        using var monitor = new GameMonitor(() => capture, store) { MinimumSession = TimeSpan.FromSeconds(1) };
         using var stop = new CancellationTokenSource();
         var game = new SyntheticGame(16, stop.Token);
         monitor.Update(new GameActivity("Jogo sintético", Environment.ProcessId, false));
@@ -52,23 +52,139 @@ public sealed class CaptureTests
         return $"Nenhum quadro medido. Processo {Environment.ProcessId}, código {process.ExitCode}, {lines.Length} linhas. {await errors}\n{string.Join('\n', lines.Take(8))}";
     }
 
+    /// <summary>O caminho do primeiro uso: sem permissão, uma autorização e o FPS aparece com o jogo já aberto, sem reiniciar.</summary>
     [WindowsFact(NeedsElevatedHelper = "Exige T9BOOST_PUBLISH com o T9Boost publicado.")]
-    public async Task Permissao_de_medir_fps_e_concedida_e_retirada_para_o_usuario_certo()
+    public async Task Autorizar_com_o_jogo_aberto_mede_na_hora_e_grava_a_permissao()
     {
         using var identity = WindowsIdentity.GetCurrent();
         var before = PerformanceLogGroup.Contains(identity.User!);
+        using var box = new Sandbox();
+        using var stop = new CancellationTokenSource();
         var runner = new ElevatedRunner(ElevatedTests.HelperDirectory!);
+        var game = new SyntheticGame(16, stop.Token);
         try
         {
-            Assert.DoesNotContain(await runner.RunAsync(ElevatedOperation.AllowFrameCapture, [], false, null, default), m => m.Error is not null);
-            Assert.True(PerformanceLogGroup.Contains(identity.User!));
-            Assert.DoesNotContain(await runner.RunAsync(ElevatedOperation.AllowFrameCapture, [], false, null, default), m => m.Error is not null); // Repetir não é erro.
+            using (var session = new ElevatedFrameSession(runner))
+            using (var monitor = new GameMonitor(() => session.State == FrameSessionState.Running ? session : null, new GameSessionStore(box.Database)))
+            {
+                session.Changed += () =>
+                {
+                    if (session.State == FrameSessionState.Running) monitor.Restart();
+                };
+                monitor.Update(new GameActivity("Jogo sintético", Environment.ProcessId, false));
+                await Task.Delay(1000);
+                Assert.Null(monitor.Frames.Current); // Ainda sem permissão.
+
+                session.Start();
+                await Until(() => monitor.Frames.Low1 is not null, 40);
+                Assert.InRange(monitor.Frames.Current!.Value, game.Rate * 0.85, game.Rate * 1.15);
+                Assert.True(PerformanceLogGroup.Contains(identity.User!));
+
+                // Outra partida reaproveita a mesma autorização.
+                monitor.Update(null);
+                monitor.Update(new GameActivity("Outra partida", Environment.ProcessId, false));
+                await Until(() => monitor.Frames.Current is not null, 20);
+            }
+
+            await Until(() => Process.GetProcessesByName("PresentMon").Length + Process.GetProcessesByName("T9Boost.Elevado").Length == 0, 10);
             Assert.DoesNotContain(await runner.RunAsync(ElevatedOperation.RevokeFrameCapture, [], false, null, default), m => m.Error is not null);
             Assert.False(PerformanceLogGroup.Contains(identity.User!));
         }
         finally
         {
-            if (before) await runner.RunAsync(ElevatedOperation.AllowFrameCapture, [], false, null, default);
+            await stop.CancelAsync();
+            if (before) PerformanceLogGroup.Set(identity.User!, true);
+        }
+    }
+
+    /// <summary>Um jogo que só aparece no modo completo e em outro processo, como um em Vulkan aberto por um launcher.</summary>
+    [Fact]
+    public async Task Sem_quadros_a_medicao_tenta_o_modo_completo_e_os_outros_processos()
+    {
+        using var box = new Sandbox();
+        var source = new PickySource(process: 222, everyApi: true);
+        using var monitor = new GameMonitor(() => source, new GameSessionStore(box.Database)) { Patience = TimeSpan.FromMilliseconds(150), Candidates = () => [111, 222] };
+        monitor.Update(new GameActivity("Jogo", 111, false));
+        await Until(() => monitor.Frames.Current is not null, 10);
+        Assert.Equal([(111, false), (111, true), (222, false), (222, true)], source.Attempts);
+        await Task.Delay(1000);
+        Assert.Equal(4, source.Attempts.Count); // Encontrou: permanece ali.
+    }
+
+    [Fact]
+    public async Task Jogo_e_reconhecido_pela_escolha_do_usuario_e_pela_lista_do_windows()
+    {
+        using var stop = new CancellationTokenSource();
+        var game = new SyntheticGame(50, stop.Token);
+        await Until(() => game.Window != 0, 10);
+        var path = Environment.ProcessPath!;
+        using var chosen = new ActivityGuard(new ProcessProbe()) { Added = () => [path] };
+        chosen.Check();
+        Assert.Equal(Environment.ProcessId, chosen.Activity?.ProcessId);
+        Assert.Equal(path, chosen.Activity!.Path, ignoreCase: true);
+        chosen.Ignored = () => [path];
+        chosen.Check();
+        Assert.Null(chosen.Activity);
+
+        const string key = @"System\GameConfigStore\Children\T9Boost-Teste";
+        try
+        {
+            using (var entry = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(key)) entry.SetValue("MatchedExeFullPath", path);
+            using var listed = new ActivityGuard(new ProcessProbe());
+            listed.Check();
+            Assert.Equal(Environment.ProcessId, listed.Activity?.ProcessId);
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKey(key, throwOnMissingSubKey: false);
+        }
+
+        await stop.CancelAsync();
+    }
+
+    [Fact]
+    public async Task Tela_inteira_e_distinguida_de_janela_comum()
+    {
+        using var stop = new CancellationTokenSource();
+        var window = new SyntheticGame(50, stop.Token);
+        var full = new SyntheticGame(50, stop.Token, fullScreen: true);
+        await Until(() => window.Window != 0 && full.Window != 0, 10);
+        Assert.False(GameSignals.CoversMonitor(window.Window));
+        Assert.True(GameSignals.CoversMonitor(full.Window));
+        using var signals = new GameSignals();
+        Assert.Null(signals.GpuPercent((uint)Environment.ProcessId));
+        await Task.Delay(1000);
+        Assert.InRange(signals.GpuPercent((uint)Environment.ProcessId) ?? 0, 0, 100);
+        await stop.CancelAsync();
+    }
+
+    [Theory]
+    [InlineData("1 4321 0", true)]
+    [InlineData("1 4321 2", false)]
+    [InlineData("1 -4 0", false)]
+    [InlineData("1 cmd.exe 0", false)]
+    [InlineData("1 4321 0 extra", false)]
+    [InlineData("", false)]
+    public void Pedido_de_medicao_so_aceita_numeros(string line, bool valid) => Assert.Equal(valid, FrameCommand.Parse(line) is not null);
+
+    private static async Task Until(Func<bool> condition, int seconds)
+    {
+        for (var i = 0; i < seconds * 10 && !condition(); i++) await Task.Delay(100);
+        Assert.True(condition());
+    }
+
+    private sealed class PickySource(int process, bool everyApi) : IFrameSource
+    {
+        public List<(int, bool)> Attempts { get; } = [];
+
+        public async Task RunAsync(int processId, bool every, Action<PresentedFrame> frame, CancellationToken cancellation)
+        {
+            Attempts.Add((processId, every));
+            while (true)
+            {
+                await Task.Delay(10, cancellation);
+                if ((processId, every) == (process, everyApi)) frame(new(processId, "a", 10));
+            }
         }
     }
 
@@ -105,19 +221,25 @@ internal sealed unsafe partial class SyntheticGame
     private long _frames;
     private readonly Stopwatch _clock = new();
 
-    public SyntheticGame(int frameMs, CancellationToken stop) => new Thread(() => Run(frameMs, stop)) { IsBackground = true }.Start();
+    private nint _window;
+
+    public SyntheticGame(int frameMs, CancellationToken stop, bool fullScreen = false) => new Thread(() => Run(frameMs, fullScreen, stop)) { IsBackground = true }.Start();
+
+    public nint Window => Volatile.Read(ref _window);
 
     /// <summary>Quadros por segundo realmente apresentados, contados pelo próprio programa.</summary>
     public double Rate => Interlocked.Read(ref _frames) / _clock.Elapsed.TotalSeconds;
 
-    private void Run(int frameMs, CancellationToken stop)
+    private void Run(int frameMs, bool fullScreen, CancellationToken stop)
     {
-        var window = CreateWindowEx(0, "STATIC", "T9Boost - teste de FPS", 0x10CF0000, 50, 50, 640, 360, 0, 0, 0, 0);
+        var window = fullScreen ? CreateWindowEx(0, "STATIC", "T9Boost - teste de FPS", 0x90000000, 0, 0, GetSystemMetrics(0), GetSystemMetrics(1), 0, 0, 0, 0)
+            : CreateWindowEx(0, "STATIC", "T9Boost - teste de FPS", 0x10CF0000, 50, 50, 640, 360, 0, 0, 0, 0);
         var description = new SwapChainDescription { Format = 28, SampleCount = 1, Usage = 0x20, BufferCount = 2, Window = window, Windowed = 1, SwapEffect = 4 };
         nint chain, device, context;
         Marshal.ThrowExceptionForHR(D3D11CreateDeviceAndSwapChain(0, 5 /* WARP */, 0, 0, 0, 0, 7, &description, &chain, &device, 0, &context));
         var present = (delegate* unmanaged[Stdcall]<nint, uint, uint, int>)(*(nint**)chain)[8];
         _clock.Start();
+        Volatile.Write(ref _window, window);
         for (var next = frameMs; !stop.IsCancellationRequested; next += frameMs)
         {
             Marshal.ThrowExceptionForHR(present(chain, 0, 0));
@@ -157,6 +279,9 @@ internal sealed unsafe partial class SyntheticGame
 
     [LibraryImport("user32.dll", EntryPoint = "CreateWindowExW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint CreateWindowEx(uint extended, string type, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetrics(int index);
 
     [LibraryImport("user32.dll")]
     private static partial int DestroyWindow(nint window);

@@ -13,7 +13,18 @@ public sealed record SensorState(double? Current, double? Minimum, double? Avera
 }
 
 /// <summary>Retrato publicado a cada leitura. O painel e a página de desempenho mostram exatamente os mesmos números.</summary>
-public sealed record PerformanceState(LiveSample Sample, FrameSnapshot Frames, GameActivity? Activity, CaptureAccess Access, SensorState Cpu, SensorState Gpu);
+public sealed record PerformanceState(LiveSample Sample, FrameSnapshot Frames, GameActivity? Activity, FpsAccess Access, SensorState Cpu, SensorState Gpu);
+
+public enum FpsAccess
+{
+    /// <summary>Mede agora, com a permissão do Windows ou pelo processo administrativo.</summary>
+    Ready,
+
+    /// <summary>Aguardando a resposta do usuário ao aviso do Windows.</summary>
+    Starting,
+    NeedsPermission,
+    Missing,
+}
 
 /// <summary>
 /// Liga o monitoramento existente ao painel, à página de desempenho e ao registro de partidas. Não lê sensores por conta própria:
@@ -26,15 +37,19 @@ public sealed class PerformanceHub : IDisposable
     private readonly ActivityGuard _guard;
     private readonly GameMonitor _games;
     private readonly CpuSensorSession _cpuSensor;
+    private readonly FrameCapture _capture;
+    private readonly ElevatedFrameSession _frames;
     private readonly Lock _gate = new();
     private readonly ThermalAlert _cpuAlert = new(), _gpuAlert = new();
     private ThermalHistory _cpu = new(), _gpu = new();
     private int _viewers;
     private bool _attached;
 
-    public PerformanceHub(LiveFeed feed, SettingsStore settings, ActivityGuard guard, GameMonitor games, CpuSensorSession cpuSensor)
+    public PerformanceHub(LiveFeed feed, SettingsStore settings, ActivityGuard guard, FrameCapture capture, ElevatedFrameSession frames, GameSessionStore sessions, CpuSensorSession cpuSensor)
     {
-        (_feed, _settings, _guard, _games, _cpuSensor) = (feed, settings, guard, games, cpuSensor);
+        (_feed, _settings, _guard, _capture, _frames, _cpuSensor) = (feed, settings, guard, capture, frames, cpuSensor);
+        _games = new GameMonitor(() => capture.Access == CaptureAccess.Allowed ? capture : frames.State == FrameSessionState.Running ? frames : null, sessions) { Candidates = () => guard.Candidates };
+        frames.Changed += OnFrames;
         guard.ActivityChanged += OnActivity;
         settings.Changed += OnSettings;
     }
@@ -65,6 +80,21 @@ public sealed class PerformanceHub : IDisposable
         if (_settings.Current.Overlay.ReadCpuTemperature && _guard.Activity is null && _cpuSensor.State is CpuSensorState.Off) _cpuSensor.Start();
     }
 
+    public FpsAccess FpsAccess => _capture.Access switch
+    {
+        CaptureAccess.Missing => FpsAccess.Missing,
+        CaptureAccess.Allowed => FpsAccess.Ready,
+        _ => _frames.State switch { FrameSessionState.Running => FpsAccess.Ready, FrameSessionState.Starting => FpsAccess.Starting, _ => FpsAccess.NeedsPermission },
+    };
+
+    /// <summary>
+    /// Autorizado antes, mas o Windows ainda não aplicou: retoma a medição ao abrir o painel. Só sem jogo aberto e uma vez por abertura do T9Boost.
+    /// </summary>
+    public void EnsureFrames()
+    {
+        if (_guard.Activity is null && _frames.State == FrameSessionState.Off && _capture.Access == CaptureAccess.NeedsSignIn) _frames.Start();
+    }
+
     internal PerformanceState Process(LiveSample sample)
     {
         var options = _settings.Current.Overlay;
@@ -76,7 +106,7 @@ public sealed class PerformanceHub : IDisposable
         var gpuLevel = Thermals.Classify(sample.GpuTemperature, sample.GpuLimit);
         if (_cpuAlert.Update(sample.CpuTemperature, cpuLevel, options.Alerts, options.CpuAlertCelsius)) Alerted?.Invoke($"Processador a {sample.CpuTemperature:0} °C. Confira a ventilação do gabinete e do cooler.");
         if (_gpuAlert.Update(sample.GpuTemperature, gpuLevel, options.Alerts, options.GpuAlertCelsius)) Alerted?.Invoke($"Placa de vídeo a {sample.GpuTemperature:0} °C. Confira a ventilação do gabinete.");
-        return Latest = new(sample, activity is null ? FrameSnapshot.Empty : _games.Frames, activity, _games.Access,
+        return Latest = new(sample, activity is null ? FrameSnapshot.Empty : _games.Frames, activity, FpsAccess,
             State(_cpu, cpuLevel, sample.CpuLimit, sample.CpuThrottling, _cpuAlert), State(_gpu, gpuLevel, sample.GpuLimit, sample.GpuThrottling, _gpuAlert));
     }
 
@@ -84,7 +114,9 @@ public sealed class PerformanceHub : IDisposable
     {
         _guard.ActivityChanged -= OnActivity;
         _settings.Changed -= OnSettings;
+        _frames.Changed -= OnFrames;
         _games.Dispose();
+        _frames.Dispose();
         _cpuSensor.Dispose();
     }
 
@@ -92,6 +124,14 @@ public sealed class PerformanceHub : IDisposable
         new(h.Current, h.Minimum, h.Average, h.Maximum, [.. h.Points], level, limit, throttling == true, alert.IsActive);
 
     private void OnSample(LiveSample sample) => Updated?.Invoke(Process(sample));
+
+    private void OnFrames()
+    {
+        _capture.Refresh();
+        if (_frames.State == FrameSessionState.Running) _games.Restart(); // Autorizado com o jogo aberto: mede na hora.
+        // A resposta ao aviso aparece no painel sem esperar a próxima leitura.
+        if (Latest is { } latest) Updated?.Invoke(Latest = latest with { Access = FpsAccess });
+    }
 
     private void OnActivity(GameActivity? activity)
     {

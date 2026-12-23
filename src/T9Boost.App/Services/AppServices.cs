@@ -40,9 +40,12 @@ public sealed class AppServices : IDisposable
         Feed = new LiveFeed(Monitor, Guard);
         Sessions = new GameSessionStore(Database);
         Capture = new FrameCapture(AppContext.BaseDirectory);
+        FrameSession = new ElevatedFrameSession(Elevated);
         CpuSensor = new CpuSensorSession(Elevated);
         Monitor.CpuSensor = () => CpuSensor.Current;
-        Performance = new PerformanceHub(Feed, Settings, Guard, new GameMonitor(Capture, Sessions), CpuSensor);
+        Performance = new PerformanceHub(Feed, Settings, Guard, Capture, FrameSession, Sessions, CpuSensor);
+        Guard.Added = () => Settings.Current.AddedGames;
+        Guard.Ignored = () => Settings.Current.IgnoredGames;
         _http = UpdateService.CreateHttpClient(Version);
         _updates = new(() => new UpdateService(_http, new AttestationVerifier(TrustedRoot.LoadEmbedded()), paths.UpdatesDirectory, Version));
         UpdateMarker = new UpdateMarker(paths.UpdatesDirectory);
@@ -74,6 +77,7 @@ public sealed class AppServices : IDisposable
     public LiveFeed Feed { get; }
     public GameSessionStore Sessions { get; }
     public FrameCapture Capture { get; }
+    public ElevatedFrameSession FrameSession { get; }
     public CpuSensorSession CpuSensor { get; }
     public PerformanceHub Performance { get; }
 

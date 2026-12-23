@@ -21,12 +21,16 @@ internal static partial class Program
         if (!ElevatedRunner.IsAdministrator) return 5; // ERROR_ACCESS_DENIED
 
         // Anonymous impede que o servidor do canal use a identidade administrativa deste processo.
-        using var pipe = new NamedPipeClientStream(".", request.Pipe, PipeDirection.Out, PipeOptions.None, TokenImpersonationLevel.Anonymous);
+        using var pipe = new NamedPipeClientStream(".", request.Pipe, request.Operation == ElevatedOperation.MeasureFrames ? PipeDirection.InOut : PipeDirection.Out, PipeOptions.Asynchronous, TokenImpersonationLevel.Anonymous);
         try
         {
             pipe.Connect(10_000);
             using var writer = new StreamWriter(pipe) { AutoFlush = true };
-            void Send(ElevatedMessage message) => writer.WriteLine(JsonSerializer.Serialize(message, ElevatedJson.Default.ElevatedMessage));
+            var gate = new Lock();
+            void Send(ElevatedMessage message)
+            {
+                lock (gate) writer.WriteLine(JsonSerializer.Serialize(message, ElevatedJson.Default.ElevatedMessage));
+            }
             try
             {
                 switch (request.Operation)
@@ -34,7 +38,7 @@ internal static partial class Program
                     case ElevatedOperation.Clean: Clean(request, Send); break;
                     case ElevatedOperation.DriveHealth: Send(new() { Drives = DriveHealthReader.Read() }); break;
                     case ElevatedOperation.CpuSensors: CpuSensors.Stream(reading => Send(new() { Cpu = reading })); break;
-                    case ElevatedOperation.AllowFrameCapture: FrameCapturePermission.Set(pipe.SafePipeHandle, allowed: true); break;
+                    case ElevatedOperation.MeasureFrames: FrameServer.Run(pipe, Send); break;
                     case ElevatedOperation.RevokeFrameCapture: FrameCapturePermission.Set(pipe.SafePipeHandle, allowed: false); break;
                 }
             }

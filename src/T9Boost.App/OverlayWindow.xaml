@@ -50,7 +50,6 @@
                     <Button Style="{StaticResource PanelButton}" Command="{Binding CloseCommand}" Content="&#xE8BB;" ToolTip="Fechar o painel" AutomationProperties.Name="Fechar" />
                 </StackPanel>
                 <Image x:Name="Logo" Source="/Assets/logo.png" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding ShowLogo, Converter={StaticResource Show}}" AutomationProperties.Name="T9Boost" />
-                <TextBlock Text="T9Boost" Margin="7,0,0,0" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Text}" VerticalAlignment="Center" Visibility="{Binding ShowLogo, Converter={StaticResource Show}}" />
                 <Border Background="Transparent" Padding="8,0" ToolTip="{Binding Status}">
                     <Ellipse x:Name="Pulse" Width="7" Height="7" HorizontalAlignment="Left">
                         <Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Fill" Value="{DynamicResource BorderStrong}" /><Style.Triggers><DataTrigger Binding="{Binding IsBoosting}" Value="True"><Setter Property="Fill" Value="{DynamicResource Good}" /></DataTrigger></Style.Triggers></Style></Ellipse.Style>
@@ -60,7 +59,10 @@
             <StackPanel Visibility="{Binding IsMinimized, Converter={StaticResource Show}, ConverterParameter=not}">
                 <UniformGrid Columns="4" Width="328" Margin="0,5,4,0">
                     <StackPanel Background="Transparent" ToolTip="{Binding FpsTip}">
-                        <TextBlock Style="{StaticResource Label}" Text="FPS" /><TextBlock Style="{StaticResource Value}" Foreground="{DynamicResource Accent}" Text="{Binding Fps}" /><TextBlock Style="{StaticResource Detail}" HorizontalAlignment="Center" Text="{Binding FpsDetail}" />
+                        <TextBlock Style="{StaticResource Label}" Text="FPS" /><TextBlock Style="{StaticResource Value}" Foreground="{DynamicResource Accent}" Text="{Binding Fps}" /><TextBlock Style="{StaticResource Detail}" HorizontalAlignment="Center" Text="{Binding FpsDetail}" Visibility="{Binding NeedsPermission, Converter={StaticResource Show}, ConverterParameter=not}" />
+                        <Button Command="{Binding AuthorizeCommand}" Focusable="False" Cursor="Hand" HorizontalAlignment="Center" AutomationProperties.Name="Autorizar a medição de FPS" Visibility="{Binding NeedsPermission, Converter={StaticResource Show}}">
+                            <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="6,0"><TextBlock Style="{StaticResource Detail}" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" TextDecorations="Underline" Text="autorizar" /></Border></ControlTemplate></Button.Template>
+                        </Button>
                     </StackPanel>
                     <StackPanel>
                         <TextBlock Style="{StaticResource Label}" Text="CPU" /><TextBlock Style="{StaticResource Value}" Text="{Binding Cpu}" /><ContentPresenter Content="{Binding CpuTemperature}" ContentTemplate="{StaticResource Temperature}" />

@@ -51,6 +51,7 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
     [ObservableProperty] private string _fps = "—";
     [ObservableProperty] private string _fpsDetail = "sem jogo";
     [ObservableProperty] private string _fpsTip = "";
+    [ObservableProperty] private bool _needsPermission;
     [ObservableProperty] private string _cpu = "—";
     [ObservableProperty] private string _gpu = "—";
     [ObservableProperty] private string _memory = "—";
@@ -88,6 +89,7 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
         services.Performance.RemoveViewer();
     }
 
+    [RelayCommand] private void Authorize() => services.FrameSession.Start();
     [RelayCommand] private void Close() => controller.Close();
     [RelayCommand] private void ToggleMinimized() => controller.Save(o => o with { IsMinimized = !o.IsMinimized });
 
@@ -112,6 +114,7 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
         var s = state.Sample;
         var options = services.Settings.Current.Overlay;
         (Fps, FpsDetail, FpsTip) = DescribeFrames(state);
+        NeedsPermission = state.Access == FpsAccess.NeedsPermission;
         Cpu = Percent(s.CpuPercent);
         Gpu = Percent(s.GpuPercent);
         Memory = Percent(s.Memory?.UsedPercent);
@@ -125,19 +128,15 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
     }
 
     /// <summary>Sem captura não existe número: o motivo aparece no lugar.</summary>
-    internal static (string Value, string Detail, string Tip) DescribeFrames(PerformanceState state)
+    internal static (string Value, string Detail, string Tip) DescribeFrames(PerformanceState state) => state switch
     {
-        if (state.Activity is null) return ("—", "sem jogo", "O FPS aparece quando um jogo é aberto.");
-        if (state.Frames.Current is { } fps)
-            return ($"{fps:0}", state.Frames.Low1 is { } low ? $"1% low {low:0}" : "1% low —", "1% low: ritmo dos quadros mais lentos do último minuto. É o que mais se sente como travamento.");
-        return state.Access switch
-        {
-            CaptureAccess.Allowed => ("—", "aguardando", "O jogo ainda não apresentou quadros."),
-            CaptureAccess.NeedsSignIn => ("—", "reinicie o PC", "A permissão já foi dada. O Windows a aplica quando você entrar de novo."),
-            CaptureAccess.NotAllowed => ("—", "sem permissão", "Autorize a medição de FPS em Configurações, Painel flutuante."),
-            _ => ("—", "indisponível", "O medidor de quadros não está instalado."),
-        };
-    }
+        { Access: FpsAccess.Missing } => ("—", "indisponível", "O medidor de quadros não está instalado. Reinstale o T9Boost."),
+        { Access: FpsAccess.Starting } => ("—", "aguardando", "Responda ao aviso do Windows."),
+        { Access: FpsAccess.NeedsPermission } => ("—", "autorizar", "Clique para autorizar no Windows. Seu usuário entra no grupo que pode medir FPS e o número aparece na hora. Para desfazer: Desempenho."),
+        { Activity: null } => ("—", "sem jogo", "O FPS aparece quando um jogo é aberto. Se o seu não for reconhecido, adicione-o em Desempenho."),
+        { Frames.Current: { } fps } => ($"{fps:0}", state.Frames.Low1 is { } low ? $"1% low {low:0}" : "1% low —", "1% low: ritmo dos quadros mais lentos do último minuto. É o que mais se sente como travamento."),
+        _ => ("—", "aguardando", "O jogo ainda não apresentou quadros."),
+    };
 
     private string MissingCpu() => services.CpuSensor.State == CpuSensorState.Starting ? "Aguardando a primeira leitura."
         : !CpuSensors.IsDriverInstalled ? "O Windows não informa esta temperatura sem um driver. Veja em Configurações, Painel flutuante."

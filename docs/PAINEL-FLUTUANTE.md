@@ -6,7 +6,7 @@ Janela comum do Windows, fora do processo do jogo. Não há injeção de DLL, le
 
 | Indicador | Origem | Exige |
 | --- | --- | --- |
-| FPS, 1% low e frametime | [PresentMon](https://github.com/GameTechDev/PresentMon) 2.3.1, da Intel, que lê eventos do próprio Windows (ETW) | Permissão única do Windows |
+| FPS, 1% low e frametime | [PresentMon](https://github.com/GameTechDev/PresentMon) 2.3.1, da Intel, que lê eventos do próprio Windows (ETW) | Autorização única do Windows |
 | CPU, GPU e memória | Monitoramento que o T9Boost já tinha (`LiveMonitor`) | Nada |
 | Temperatura da GPU | LibreHardwareMonitor, pela biblioteca do driver de vídeo | Nada |
 | Limite e redução por temperatura da GPU | NVML, da NVIDIA | Placa NVIDIA |
@@ -25,7 +25,12 @@ Um valor que não pode ser lido aparece como `N/D` ou `—`, com o motivo ao pas
 
 ## Permissão para medir FPS
 
-O Windows só entrega esses eventos a administradores ou ao grupo **Usuários de Log de Desempenho**. Em **Desempenho** ou **Configurações > Painel flutuante**, o botão **Autorizar** inclui o seu usuário no grupo. A mudança vale depois de reiniciar o PC, e o mesmo botão a desfaz.
+O Windows só entrega esses eventos a administradores ou ao grupo **Usuários de Log de Desempenho**. Sem a permissão, o painel mostra **autorizar**. Ao clicar e confirmar no Windows:
+
+1. o seu usuário entra no grupo, o que vale a partir da próxima vez que você entrar no Windows;
+2. até lá, um processo do T9Boost mede como administrador, e o FPS aparece na hora.
+
+Se você fechar e abrir o T9Boost antes de reiniciar o PC, o Windows pergunta de novo ao abrir o painel, nunca com um jogo aberto. Depois de reiniciar, a medição não usa mais administrador nem pergunta nada. Para desfazer, use **Retirar permissão** em **Desempenho**.
 
 Desinstalar o T9Boost não retira a permissão. Retire antes pelo botão ou, como administrador:
 
@@ -58,6 +63,20 @@ Origem do limite:
 - **Outros**: sem cor. O 5600X, por exemplo, ficou de fora porque as fontes divergem. Você ainda pode definir uma temperatura de alerta própria.
 
 O triângulo ao lado da temperatura indica redução de desempenho por calor. Na NVIDIA o driver informa o motivo; no processador, significa que ele chegou ao próprio limite.
+
+## Quais jogos são reconhecidos
+
+Nesta ordem:
+
+1. os que você adicionou em **Desempenho > Jogos**;
+2. os instalados pela Steam e pela Epic Games;
+3. alguns conhecidos pelo nome, como VALORANT, League of Legends e Roblox;
+4. os que o próprio Windows reconhece, a mesma lista do Modo de Jogo;
+5. qualquer programa que ocupe o monitor inteiro e use o motor 3D da placa de vídeo, exceto navegadores, reprodutores de vídeo e outros programas conhecidos.
+
+Um jogo em janela que não esteja em nenhuma lista precisa ser adicionado por você. Se um programa for confundido com jogo, use **Não é um jogo**.
+
+A medição começa pelo modo leve, que cobre DirectX. Sem quadros em 8 segundos, tenta o modo completo, que inclui Vulkan e OpenGL, e depois os outros processos do mesmo jogo.
 
 ## Limitações
 

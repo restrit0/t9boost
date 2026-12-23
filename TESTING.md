@@ -16,8 +16,8 @@ Rodam em Windows Server 2025 x64, uma máquina virtual descartável. Um teste re
 | Limpeza | Regras, dados preservados, aplicativo aberto e limpeza real no Windows descartável | ambos |
 | Rede e atualização | Assinatura de um release real aceita; falsificações, redirecionamentos e quedas recusados | `T9Boost.Core.Tests` |
 | Processo administrativo | Resultados pelo canal; argumentos desconhecidos recusados | `T9Boost.Windows.Tests` |
-| Jogos | Um processo com nome de jogo pausa as análises; ao fechar, elas voltam | `T9Boost.Windows.Tests` |
-| Medição de FPS | Um programa Direct3D com ritmo conhecido é medido pelo PresentMon e registrado como partida; um usuário comum só mede com a permissão do grupo | `T9Boost.Windows.Tests` e `tests/instalador` |
+| Jogos | Reconhecimento pela escolha do usuário, pela lista do Windows e pela tela inteira; um processo com nome de jogo pausa as análises; ao fechar, elas voltam | `T9Boost.Windows.Tests` |
+| Medição de FPS | Um programa Direct3D com ritmo conhecido é medido pelo PresentMon e registrado como partida; um usuário comum só mede com a permissão do grupo; autorizar com o jogo aberto mede na hora | `T9Boost.Windows.Tests` e `tests/instalador` |
 | Cálculos de desempenho | FPS, percentis, picos, limites térmicos por modelo, alertas, posição com vários monitores e escalas | `T9Boost.Core.Tests` |
 | Painel flutuante | Foco, clique, arraste, atalho, cantos, tamanho, opacidade, cores, 40 aberturas sem vazamento e consumo | autoteste do aplicativo |
 | Interface | Todas as páginas nos dois temas e em dois tamanhos, falhas de vinculação, ciclo de quarentena e restauração | autoteste do aplicativo |
@@ -35,7 +35,9 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Temperatura da CPU com o PawnIO e limites térmicos do seu processador e da sua placa
 - [ ] Painel sobre o CS2 em janela sem bordas, FPS comparado ao contador do jogo e impacto no FPS com e sem painel
 - [ ] Painel em mais de um monitor e nas escalas de 125%, 150% e 200%
-- [ ] Permissão de FPS concedida pelo aviso do Windows e ativa depois de reiniciar
+- [ ] Botão **autorizar** com o aviso do Windows, FPS na hora e, depois de reiniciar, sem perguntar
+- [ ] FPS em um jogo Vulkan e em um OpenGL
+- [ ] Reconhecimento de um jogo fora da Steam e da Epic
 - [ ] SMART dos SSDs e HDs reais
 - [ ] Frequência das memórias e taxa de atualização dos monitores
 - [ ] Aviso de administrador do Windows ao limpar itens do sistema e ao ler a saúde dos discos

@@ -252,6 +252,17 @@ public sealed class SessionTests
         Assert.Null(saved.CpuThrottledSeconds);
     }
 
+    [Theory]
+    [InlineData("/jogos/qualquer/Game.exe", true, 60.0, true)]
+    [InlineData("/jogos/qualquer/Game.exe", false, 60.0, false)] // Em janela, só pela lista do Windows ou do usuário.
+    [InlineData("/jogos/qualquer/Game.exe", true, 3.0, false)]
+    [InlineData("/jogos/qualquer/Game.exe", true, null, false)]
+    [InlineData("/programas/chrome.exe", true, 80.0, false)] // Vídeo em tela cheia.
+    [InlineData("/programas/VLC.exe", true, 80.0, false)]
+    [InlineData("/windows/System32/algo.exe", true, 80.0, false)]
+    public void Programa_em_tela_inteira_que_desenha_em_3d_e_tratado_como_jogo(string path, bool covers, double? gpu, bool expected) =>
+        Assert.Equal(expected, GameHeuristics.IsLikelyGame(new(path, covers, gpu), "/windows"));
+
     [Fact]
     public void Jogos_conhecidos_sao_reconhecidos_pelo_executavel()
     {

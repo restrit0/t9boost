@@ -26,6 +26,7 @@ public interface IUserInterface
     void Notify(string message, NoticeKind kind = NoticeKind.Information);
     void Navigate(string page);
     string? PickFolder(string title, string? initial = null);
+    string? PickExecutable(string title);
     string? PickSaveFile(string title, string fileName, string filter);
 }
 

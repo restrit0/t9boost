@@ -126,19 +126,22 @@ internal sealed partial class SelfTest
             SensorState Sensor(double celsius, double limit) => new(celsius, celsius - 12, celsius - 5, celsius + 1, [.. Enumerable.Range(0, 60).Select(i => celsius - 12 + i / 5.0)],
                 Thermals.Classify(celsius, new(limit, "Leitura de teste")), new(limit, "Leitura de teste"), Throttling: limit - celsius < 2, Alerting: false);
             var sample = new LiveSample { TakenUtc = DateTime.UtcNow, CpuPercent = 47, GpuPercent = 96, Memory = memory, CpuTemperature = cpu, GpuTemperature = gpu, Drives = [new("SSD de teste", 44, 70, 85)] };
-            PanelModel.Show(new(sample, new(287, 164, 3.5), new GameActivity("Jogo de teste", null, false), CaptureAccess.Allowed, Sensor(cpu, 100), Sensor(gpu, 83)));
+            PanelModel.Show(new(sample, new(287, 164, 3.5), new GameActivity("Jogo de teste", null, false), FpsAccess.Ready, Sensor(cpu, 100), Sensor(gpu, 83)));
             Expect($"{PanelModel.CpuTemperature.Tint} {PanelModel.GpuTemperature.Tint}" == tints, $"Cores térmicas de {name}: {PanelModel.CpuTemperature.Tint} {PanelModel.GpuTemperature.Tint}.");
             Expect(PanelModel.CpuTemperature.IsThrottling == (cpu > 98), $"Aviso de redução por temperatura incorreto em {name}.");
             CapturePanel(name);
             if (cpu < 98) continue;
             Configure(o => o with { ShowFrameTime = true, ShowClocks = true, ShowVideoMemory = true, ShowPower = true });
             PanelModel.IsExpanded = true;
-            PanelModel.Show(new(sample with { CpuMhz = 4650, GpuMhz = 2610, GpuMemoryUsedBytes = 6L << 30, GpuWatts = 187 }, new(287, 164, 3.5), new GameActivity("Jogo de teste", null, false), CaptureAccess.Allowed, Sensor(cpu, 100), Sensor(gpu, 83)));
+            PanelModel.Show(new(sample with { CpuMhz = 4650, GpuMhz = 2610, GpuMemoryUsedBytes = 6L << 30, GpuWatts = 187 }, new(287, 164, 3.5), new GameActivity("Jogo de teste", null, false), FpsAccess.Ready, Sensor(cpu, 100), Sensor(gpu, 83)));
             CapturePanel("painel-5-expandido");
         }
 
         await Task.Delay(1500);
         CapturePanel("painel-5-expandido-sem-leitura");
+        PanelModel.Show(services.Performance.Latest! with { Access = FpsAccess.NeedsPermission });
+        Expect(PanelModel is { NeedsPermission: true, Fps: "—" }, "Sem permissão, o painel não ofereceu a autorização.");
+        CapturePanel("painel-9-autorizar");
         PanelModel.ToggleExpandedCommand.Execute(null);
         PanelModel.ToggleMinimizedCommand.Execute(null);
         await Task.Delay(300);

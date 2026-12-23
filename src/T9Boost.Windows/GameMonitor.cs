@@ -7,9 +7,8 @@ namespace T9Boost.Windows;
 
 /// <summary>
 /// Acompanha a partida em andamento: inicia a captura de quadros, soma as amostras do monitoramento e grava o resultado ao final.
-/// Não tem temporizador próprio; quem o alimenta é o monitoramento existente.
 /// </summary>
-public sealed class GameMonitor(FrameCapture capture, GameSessionStore store) : IDisposable
+public sealed class GameMonitor(Func<IFrameSource?> source, GameSessionStore store) : IDisposable
 {
     private readonly Lock _gate = new();
     private GameSessionRecorder? _session;
@@ -20,10 +19,13 @@ public sealed class GameMonitor(FrameCapture capture, GameSessionStore store) : 
     /// <summary>Aberturas rápidas não viram partida no histórico.</summary>
     public TimeSpan MinimumSession { get; init; } = TimeSpan.FromSeconds(30);
 
-    public GameActivity? Activity { get; private set; }
+    /// <summary>Espera por quadros antes de tentar outro modo ou outro processo do mesmo jogo.</summary>
+    public TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(8);
 
-    /// <summary>Acesso conferido no início da partida, para não consultar o Windows a cada segundo.</summary>
-    public CaptureAccess Access { get; private set; } = CaptureAccess.Missing;
+    /// <summary>Processos do jogo, do mais ao menos provável de desenhar a imagem.</summary>
+    public Func<IReadOnlyList<int>> Candidates { get; init; } = () => [];
+
+    public GameActivity? Activity { get; private set; }
 
     public FrameSnapshot Frames => _session?.Frames.Snapshot() ?? FrameSnapshot.Empty;
 
@@ -45,6 +47,13 @@ public sealed class GameMonitor(FrameCapture capture, GameSessionStore store) : 
         }
 
         if (finished is not null) Save(finished);
+    }
+
+    /// <summary>A permissão chegou com o jogo já aberto: começa a medir na hora.</summary>
+    public void Restart()
+    {
+        lock (_gate)
+            if (Activity is not null) Capture(Activity.ProcessId);
     }
 
     public void Add(LiveSample sample)
@@ -83,18 +92,15 @@ public sealed class GameMonitor(FrameCapture capture, GameSessionStore store) : 
         _stop?.Cancel();
         _stop = null;
         _process = process;
-        Access = capture.Access;
-        if (process is not { } id || _session is not { } session || Access != CaptureAccess.Allowed) return;
+        if (process is not { } id || _session is not { } session || source() is null) return;
         var stop = _stop = new();
+        var previous = _capture;
         _capture = Task.Run(async () =>
         {
-            var main = new MainSwapChain();
             try
             {
-                await capture.RunAsync(id, frame =>
-                {
-                    if (main.Accept(frame.SwapChain)) session.Frames.Add(frame.Milliseconds);
-                }, stop.Token).ConfigureAwait(false);
+                await Task.WhenAny(previous, Task.Delay(TimeSpan.FromSeconds(8), stop.Token)).ConfigureAwait(false); // Uma sessão de medição por vez.
+                await MeasureAsync(id, session, stop.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -105,5 +111,56 @@ public sealed class GameMonitor(FrameCapture capture, GameSessionStore store) : 
                 LocalLog.Error("Captura de quadros.", e);
             }
         });
+    }
+
+    /// <summary>
+    /// Começa pelo modo leve no processo mais provável. Sem quadros, alterna para o modo que cobre qualquer API gráfica e depois passa
+    /// para o próximo processo do jogo. Quando encontra quadros, permanece ali.
+    /// </summary>
+    private async Task MeasureAsync(int process, GameSessionRecorder session, CancellationToken cancellation)
+    {
+        for (var attempt = 0;; attempt++)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (source() is not { } frames) return; // A permissão deixou de valer; Restart retoma quando ela voltar.
+            var candidates = Candidates().Prepend(process).Distinct().ToList();
+            var target = candidates[attempt / 2 % candidates.Count];
+            var everyApi = attempt % 2 == 1;
+            // Depois de tentar tudo, insiste com menos frequência: o jogo pode estar minimizado.
+            var patience = attempt < 2 * candidates.Count ? Patience : Patience * 3;
+            var main = new MainSwapChain();
+            long received = 0;
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            var run = frames.RunAsync(target, everyApi, frame =>
+            {
+                Interlocked.Increment(ref received);
+                if (main.Accept(frame.SwapChain)) session.Frames.Add(frame.Milliseconds);
+            }, stop.Token);
+
+            long seen = 0;
+            for (var silent = 0; !run.IsCompleted && silent < (seen == 0 ? 1 : 4);)
+            {
+                await Task.WhenAny(run, Task.Delay(patience, cancellation)).ConfigureAwait(false);
+                cancellation.ThrowIfCancellationRequested();
+                var now = Interlocked.Read(ref received);
+                silent = now == seen ? silent + 1 : 0;
+                seen = now;
+            }
+
+            var ended = run.IsCompleted;
+            await stop.CancelAsync().ConfigureAwait(false);
+            try
+            {
+                await run.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+            {
+                // Só esta tentativa terminou.
+            }
+
+            if (seen > 0) attempt = -1; // Já houve quadros: recomeça pelo modo leve.
+            else LocalLog.Info($"Sem quadros no processo {target}, modo {(everyApi ? "completo" : "leve")}.");
+            if (ended) await Task.Delay(TimeSpan.FromSeconds(1), cancellation).ConfigureAwait(false);
+        }
     }
 }

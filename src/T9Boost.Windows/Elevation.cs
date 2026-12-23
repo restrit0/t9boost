@@ -22,8 +22,11 @@ public enum ElevatedOperation
     /// <summary>Lê temperatura e consumo do processador até o canal ser fechado. Não altera nada.</summary>
     CpuSensors,
 
-    /// <summary>Inclui o usuário do T9Boost no grupo do Windows que pode medir FPS. Desfeito pela operação seguinte.</summary>
-    AllowFrameCapture,
+    /// <summary>
+    /// Inclui o usuário do T9Boost no grupo do Windows que pode medir FPS, o que vale a partir da próxima entrada, e mede enquanto isso.
+    /// Pelo canal recebe apenas o número do processo a medir. Desfeito pela operação seguinte.
+    /// </summary>
+    MeasureFrames,
     RevokeFrameCapture,
 }
 
@@ -37,9 +40,14 @@ public sealed record ElevatedMessage
     public RuleResult? Rule { get; init; }
     public IReadOnlyList<DriveHealth>? Drives { get; init; }
     public Core.Performance.CpuReading? Cpu { get; init; }
+    public FrameBatch? Frames { get; init; }
     public string? Error { get; init; }
     public bool Finished { get; init; }
 }
+
+/// <param name="Run">Número da medição pedida; zero avisa que o processo administrativo está pronto.</param>
+/// <param name="Ended">O jogo fechou ou o medidor parou.</param>
+public sealed record FrameBatch(int Run, IReadOnlyList<Core.Performance.PresentedFrame> Items, bool Ended = false);
 
 [JsonSerializable(typeof(ElevatedMessage))]
 public sealed partial class ElevatedJson : JsonSerializerContext;
@@ -92,11 +100,12 @@ public sealed class ElevatedRunner(string directory)
     }
 
     /// <param name="received">Usado em leituras contínuas: recebe cada mensagem na hora, em vez de acumulá-la.</param>
-    public async Task<IReadOnlyList<ElevatedMessage>> RunAsync(ElevatedOperation operation, IReadOnlyList<string> rules, bool simulate, IProgress<string>? progress, CancellationToken cancellation, Action<ElevatedMessage>? received = null)
+    /// <param name="connected">Usado quando a operação recebe pedidos: entrega o lado de escrita do canal.</param>
+    public async Task<IReadOnlyList<ElevatedMessage>> RunAsync(ElevatedOperation operation, IReadOnlyList<string> rules, bool simulate, IProgress<string>? progress, CancellationToken cancellation, Action<ElevatedMessage>? received = null, Action<StreamWriter>? connected = null)
     {
         var pipeName = "T9Boost-" + Guid.NewGuid().ToString("N");
         // CurrentUserOnly recusaria o caso de um administrador diferente aprovar a elevação; a identidade é conferida pelo processo.
-        await using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance);
+        await using var pipe = new NamedPipeServerStream(pipeName, connected is null ? PipeDirection.In : PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance);
         Process process;
         try
         {
@@ -118,13 +127,14 @@ public sealed class ElevatedRunner(string directory)
             if (!Native.GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var client) || client != process.Id)
                 throw new InvalidOperationException("Um processo desconhecido tentou se conectar ao canal administrativo.");
 
+            connected?.Invoke(new StreamWriter(pipe, leaveOpen: true) { AutoFlush = true });
             var messages = new List<ElevatedMessage>();
             using var reader = new StreamReader(pipe);
             // Uma leitura contínua termina quando o canal fecha. Espera o processo sair, para não prender o executável durante uma atualização.
             using var ending = new Ending(received is null ? null : () =>
             {
                 pipe.Dispose();
-                process.WaitForExit(3000);
+                process.WaitForExit(6000);
             });
             while (await reader.ReadLineAsync(cancellation).ConfigureAwait(false) is { } line)
             {

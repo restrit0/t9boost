@@ -2,6 +2,13 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.5
+
+- **FPS sem reiniciar**: quando falta a permissão, o painel mostra **autorizar**. Um clique, a confirmação do Windows, e o FPS aparece na hora, mesmo com o jogo aberto. Depois que você reiniciar o PC, ele não pergunta mais.
+- **Mais jogos reconhecidos**: além da Steam e da Epic, agora também os que o Windows conhece e os que ocupam a tela inteira. Em **Desempenho**, dá para adicionar um jogo ou dizer que um programa não é jogo.
+- Quando um jogo não entrega quadros no modo leve, a medição tenta sozinha o modo que inclui Vulkan e OpenGL, e os outros processos do jogo.
+- O painel mostra só o logotipo, sem o nome ao lado.
+
 ## 0.1.0-beta.4
 
 **Painel flutuante de desempenho**

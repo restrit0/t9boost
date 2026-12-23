@@ -79,6 +79,42 @@ public sealed partial class PerformanceViewModel(AppServices services, IUserInte
     [RelayCommand] private void TogglePanel() => Services.Overlay.Toggle();
     [RelayCommand] private void Configure() => Ui.Navigate("Settings");
 
+    public sealed record GameRow(string Name, string Path, string Kind);
+
+    /// <summary>Escolhas do usuário: valem mais do que a detecção automática.</summary>
+    public IReadOnlyList<GameRow> Choices =>
+    [
+        .. Services.Settings.Current.AddedGames.Select(p => new GameRow(System.IO.Path.GetFileNameWithoutExtension(p), p, "Sempre tratado como jogo")),
+        .. Services.Settings.Current.IgnoredGames.Select(p => new GameRow(System.IO.Path.GetFileNameWithoutExtension(p), p, "Nunca tratado como jogo")),
+    ];
+
+    [RelayCommand]
+    private void AddGame()
+    {
+        if (Ui.PickExecutable("Escolha o executável do jogo") is { } path) Choose(path, game: true);
+    }
+
+    /// <summary>Corrige um reconhecimento errado do programa que está aberto agora.</summary>
+    [RelayCommand]
+    private void NotGame()
+    {
+        if (Services.Guard.Activity?.Path is { } path) Choose(path, game: false);
+    }
+
+    [RelayCommand]
+    private void Forget(GameRow row) => Choose(row.Path, game: null);
+
+    private void Choose(string path, bool? game)
+    {
+        IReadOnlyList<string> Without(IReadOnlyList<string> list) => [.. list.Where(p => !p.Equals(path, StringComparison.OrdinalIgnoreCase))];
+        Services.Settings.Update(s => s with
+        {
+            AddedGames = game == true ? [.. Without(s.AddedGames), path] : Without(s.AddedGames),
+            IgnoredGames = game == false ? [.. Without(s.IgnoredGames), path] : Without(s.IgnoredGames),
+        });
+        OnPropertyChanged(nameof(Choices));
+    }
+
     private void OnUpdated(PerformanceState state) => _dispatcher.BeginInvoke(() => Show(state));
     private void OnSessions() => _dispatcher.BeginInvoke(LoadSessions);
     private void OnPanel() => IsPanelOpen = Services.Overlay.IsOpen;
@@ -157,6 +193,7 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
         var number = 1;
         Monitors = [new("Principal", ""), .. Screens.All().Select(s => new Choice<string>($"Monitor {number++} ({s.Right - s.Left}×{s.Bottom - s.Top}){(s.IsPrimary ? ", principal" : "")}", s.Id))];
         Services.CpuSensor.Changed += OnChanged;
+        Services.FrameSession.Changed += OnChanged;
         Services.Overlay.Changed += OnChanged;
         Refresh();
     }
@@ -164,24 +201,30 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
     public override void OnHidden()
     {
         Services.CpuSensor.Changed -= OnChanged;
+        Services.FrameSession.Changed -= OnChanged;
         Services.Overlay.Changed -= OnChanged;
     }
 
     [RelayCommand] private void Open() => Services.Overlay.Open();
 
-    /// <summary>Concede ou retira, com o aviso do Windows, a permissão de medir quadros sem administrador.</summary>
+    /// <summary>Autoriza, com efeito imediato, ou retira a permissão de medir quadros.</summary>
     [RelayCommand]
     private Task Frames() => RunAsync("Aguardando a autorização do Windows", async cancellation =>
     {
-        var allow = Services.Capture.Access == CaptureAccess.NotAllowed;
-        var confirmed = allow
-            ? await Ui.ConfirmAsync(new("Permitir a medição de FPS?", "O Windows só entrega os tempos de quadro a usuários do grupo Usuários de Log de Desempenho. O T9Boost incluirá o seu usuário nele, uma única vez, e o FPS passa a aparecer depois que você reiniciar o PC.",
-                [new("O que muda no jogo", "Nada"), new("Como desfazer", "Neste mesmo botão")], "Autorizar", Footnote: "O Windows pedirá autorização de administrador. Esta mudança não aparece no T9Recovery."))
-            : await Ui.ConfirmAsync(new("Retirar a permissão de medir FPS?", "O seu usuário sairá do grupo Usuários de Log de Desempenho. O painel continua funcionando, sem o FPS.", [], "Retirar"));
-        if (!confirmed) return;
-        var messages = await Services.Elevated.RunAsync(allow ? ElevatedOperation.AllowFrameCapture : ElevatedOperation.RevokeFrameCapture, [], simulate: false, null, cancellation);
+        if (Services.Capture.Access != CaptureAccess.Allowed && Services.FrameSession.State != FrameSessionState.Running)
+        {
+            if (await Ui.ConfirmAsync(new("Permitir a medição de FPS?", "O Windows só entrega os tempos de quadro a usuários do grupo Usuários de Log de Desempenho. O T9Boost incluirá o seu usuário nele e começará a medir na hora.",
+                    [new("O que muda no jogo", "Nada"), new("Como desfazer", "Neste mesmo botão")], "Autorizar", Footnote: "O Windows pedirá autorização de administrador. Depois que você reiniciar o PC, ele não pergunta mais. Esta mudança não aparece no T9Recovery.")))
+                Services.FrameSession.Start();
+            return;
+        }
+
+        if (!await Ui.ConfirmAsync(new("Retirar a permissão de medir FPS?", "O seu usuário sairá do grupo Usuários de Log de Desempenho. O painel continua funcionando, sem o FPS.", [], "Retirar"))) return;
+        var messages = await Services.Elevated.RunAsync(ElevatedOperation.RevokeFrameCapture, [], simulate: false, null, cancellation);
         if (messages.FirstOrDefault(m => m.Error is not null)?.Error is { } error) Ui.Notify($"A permissão não foi alterada: {error}", NoticeKind.Error);
-        else Ui.Notify(allow ? "Permissão concedida. Reinicie o PC para o FPS aparecer." : "Permissão retirada. Vale depois de reiniciar o PC.", NoticeKind.Success);
+        else Ui.Notify("Permissão retirada. Se o FPS já funcionava sem perguntar, ele para depois que você reiniciar o PC.", NoticeKind.Success);
+        Services.FrameSession.Stop();
+        Services.Capture.Refresh();
         Refresh();
     });
 
@@ -215,12 +258,16 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
 
     private void Refresh()
     {
-        (FramesNote, FramesAction) = Services.Capture.Access switch
+        (FramesNote, FramesAction) = (Services.Capture.Access, Services.FrameSession.State) switch
         {
-            CaptureAccess.Allowed => ("Permitida. O PresentMon lê os eventos do Windows, sem tocar no jogo.", ElevatedRunner.IsAdministrator ? "" : "Retirar permissão"),
-            CaptureAccess.NeedsSignIn => ("Permissão concedida. Reinicie o PC para o FPS aparecer.", "Retirar permissão"),
-            CaptureAccess.NotAllowed => ("Falta uma autorização única do Windows.", "Autorizar"),
-            _ => ("O medidor de quadros não está nesta instalação. Reinstale o T9Boost.", ""),
+            (CaptureAccess.Missing, _) => ("O medidor de quadros não está nesta instalação. Reinstale o T9Boost.", ""),
+            (CaptureAccess.Allowed, _) => ("Ativa. O PresentMon lê os eventos do Windows, sem tocar no jogo.", ElevatedRunner.IsAdministrator ? "" : "Retirar permissão"),
+            (_, FrameSessionState.Running) => ("Ativa. Depois que você reiniciar o PC, o Windows não pergunta mais.", "Retirar permissão"),
+            (_, FrameSessionState.Starting) => ("Aguardando a sua resposta ao aviso do Windows.", ""),
+            (_, FrameSessionState.Declined) => ("A autorização do Windows não foi concedida.", "Tentar de novo"),
+            (_, FrameSessionState.Failed) => ("O medidor não respondeu. Os detalhes estão no registro local.", "Tentar de novo"),
+            (CaptureAccess.NeedsSignIn, _) => ("Autorizada. Até você reiniciar o PC, o Windows pergunta a cada abertura do T9Boost.", "Ativar agora"),
+            _ => ("Falta a sua autorização. O FPS aparece na hora.", "Autorizar"),
         };
         (SensorNote, SensorAction) = !CpuSensors.IsDriverInstalled ? ("Não disponível: depende de um driver que o T9Boost não instala.", "Saiba como")
             : Services.CpuSensor.State switch

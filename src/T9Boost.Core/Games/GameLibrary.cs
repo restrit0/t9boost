@@ -17,13 +17,15 @@ public static class KnownGames
         ["cs2.exe"] = "Counter-Strike 2", ["VALORANT-Win64-Shipping.exe"] = "VALORANT", ["FortniteClient-Win64-Shipping.exe"] = "Fortnite",
         ["GTA5.exe"] = "Grand Theft Auto V", ["GTA5_Enhanced.exe"] = "Grand Theft Auto V", ["League of Legends.exe"] = "League of Legends",
         ["dota2.exe"] = "Dota 2", ["RobloxPlayerBeta.exe"] = "Roblox", ["RocketLeague.exe"] = "Rocket League",
+        ["r5apex.exe"] = "Apex Legends", ["r5apex_dx12.exe"] = "Apex Legends", ["Overwatch.exe"] = "Overwatch", ["RDR2.exe"] = "Red Dead Redemption 2",
+        ["EscapeFromTarkov.exe"] = "Escape from Tarkov", ["Minecraft.Windows.exe"] = "Minecraft", ["TslGame.exe"] = "PUBG: BATTLEGROUNDS",
     };
 
     public static string? Find(string executable) => Executables.GetValueOrDefault(executable);
 }
 
-/// <summary>Jogo em execução e o processo que desenha a imagem.</summary>
-public sealed record GameActivity(string Name, int? ProcessId, bool ExclusiveFullScreen);
+/// <summary>Jogo em execução, o processo que mais provavelmente desenha a imagem e o executável dele.</summary>
+public sealed record GameActivity(string Name, int? ProcessId, bool ExclusiveFullScreen, string? Path = null);
 
 /// <summary>Descobre jogos lendo os arquivos de instalação dos launchers. Somente leitura: nada nos jogos é alterado.</summary>
 public static class GameLibrary

@@ -20,36 +20,59 @@ public enum CaptureAccess
     Allowed,
 }
 
+/// <summary>Quem mede os quadros: o próprio T9Boost, com a permissão do Windows, ou o processo administrativo.</summary>
+public interface IFrameSource
+{
+    /// <param name="everyApi">Falso acompanha só DirectX, com menos custo. Verdadeiro inclui Vulkan e OpenGL.</param>
+    Task RunAsync(int processId, bool everyApi, Action<PresentedFrame> frame, CancellationToken cancellation);
+}
+
 /// <summary>
 /// Mede quadros com o PresentMon, que lê eventos do próprio Windows (ETW). Nada é injetado ou aberto no processo do jogo.
 /// O Windows exige que o usuário pertença ao grupo "Usuários de Log de Desempenho"; a permissão é concedida uma vez e pode ser desfeita.
 /// </summary>
-public sealed class FrameCapture(string directory)
+public sealed class FrameCapture(string directory) : IFrameSource
 {
     public const string ExecutableName = "PresentMon.exe";
     private const string SessionName = "T9Boost-FPS";
+    private const int AccessDenied = 6;
 
     public string ExecutablePath => Path.Combine(directory, ExecutableName);
 
+    private (CaptureAccess Value, long Stamp)? _access;
+    private volatile bool _denied;
+
+    /// <summary>Consultado a cada leitura do painel; o resultado vale por alguns segundos.</summary>
     public CaptureAccess Access
     {
         get
         {
-            if (!File.Exists(ExecutablePath)) return CaptureAccess.Missing;
-            using var identity = WindowsIdentity.GetCurrent();
-            var principal = new WindowsPrincipal(identity);
-            if (principal.IsInRole(WindowsBuiltInRole.Administrator) || principal.IsInRole(PerformanceLogGroup.Sid)) return CaptureAccess.Allowed;
-            return PerformanceLogGroup.Contains(identity.User!) ? CaptureAccess.NeedsSignIn : CaptureAccess.NotAllowed;
+            if (_access is { } known && Stopwatch.GetElapsedTime(known.Stamp) < TimeSpan.FromSeconds(20)) return known.Value;
+            var value = Check();
+            _access = (value, Stopwatch.GetTimestamp());
+            return value;
         }
+    }
+
+    /// <summary>A permissão acabou de mudar: consulta o Windows de novo.</summary>
+    public void Refresh() => _access = null;
+
+    private CaptureAccess Check()
+    {
+        if (!File.Exists(ExecutablePath)) return CaptureAccess.Missing;
+        using var identity = WindowsIdentity.GetCurrent();
+        var principal = new WindowsPrincipal(identity);
+        if (!_denied && (principal.IsInRole(WindowsBuiltInRole.Administrator) || principal.IsInRole(PerformanceLogGroup.Sid))) return CaptureAccess.Allowed;
+        return PerformanceLogGroup.Contains(identity.User!) ? CaptureAccess.NeedsSignIn : CaptureAccess.NotAllowed;
     }
 
     /// <summary>
     /// Entrega cada quadro do processo até que ele termine ou a captura seja cancelada. Só o intervalo entre quadros interessa:
-    /// sem acompanhar GPU, entrada e tela, o Windows gera muito menos eventos.
+    /// sem acompanhar GPU, entrada e tela, o Windows gera muito menos eventos. Já Vulkan e OpenGL só aparecem com a tela acompanhada.
     /// </summary>
-    public async Task RunAsync(int processId, Action<PresentedFrame> frame, CancellationToken cancellation)
+    public async Task RunAsync(int processId, bool everyApi, Action<PresentedFrame> frame, CancellationToken cancellation)
     {
-        using var process = Start($"--process_id {processId} --output_stdout --no_console_stats --v1_metrics --no_track_gpu --no_track_input --no_track_display --terminate_on_proc_exit --stop_existing_session --session_name {SessionName}");
+        using var process = Start($"--process_id {processId} --output_stdout --no_console_stats --v1_metrics --no_track_gpu --no_track_input {(everyApi ? "" : "--no_track_display ")}--terminate_on_proc_exit --stop_existing_session --session_name {SessionName}");
         var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
         try
         {
@@ -57,6 +80,13 @@ public sealed class FrameCapture(string directory)
             while (await process.StandardOutput.ReadLineAsync(cancellation).ConfigureAwait(false) is { } line)
                 if (reader.Read(line) is { } presented && presented.ProcessId == processId) frame(presented);
             await process.WaitForExitAsync(cancellation).ConfigureAwait(false);
+            if (process.ExitCode == AccessDenied)
+            {
+                // O Windows recusou apesar do grupo: o aplicativo volta a oferecer o caminho administrativo.
+                _denied = true;
+                Refresh();
+            }
+
             if (process.ExitCode != 0) LocalLog.Warn($"PresentMon terminou com o código {process.ExitCode}: {(await errors.ConfigureAwait(false)).Trim()}");
         }
         finally
