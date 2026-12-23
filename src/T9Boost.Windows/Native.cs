@@ -201,6 +201,21 @@ internal static unsafe partial class Native
     [LibraryImport("kernel32.dll")]
     internal static partial uint GetProcessId(SafeProcessHandle process);
 
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint id);
+
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool OpenProcessToken(SafeProcessHandle process, uint access, out SafeAccessTokenHandle token);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool DeviceIoControl(SafeFileHandle device, uint code, void* input, uint inputLength, void* output, uint outputLength, out uint returned, nint overlapped);
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint GetForegroundWindow();
+
     internal static string Text(char* start) => new(start);
 
     /// <summary>Prefixo de caminho estendido, necessário acima de 260 caracteres.</summary>

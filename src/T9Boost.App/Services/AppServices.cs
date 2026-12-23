@@ -5,6 +5,7 @@ using T9Boost.Core.Cleaning;
 using T9Boost.Core.Common;
 using T9Boost.Core.Files;
 using T9Boost.Core.Games;
+using T9Boost.Core.Performance;
 using T9Boost.Core.Persistence;
 using T9Boost.Core.Recovery;
 using T9Boost.Core.Updates;
@@ -37,13 +38,18 @@ public sealed class AppServices : IDisposable
         Processes = new ProcessProbe();
         Guard = new ActivityGuard(Processes);
         Feed = new LiveFeed(Monitor, Guard);
+        Sessions = new GameSessionStore(Database);
+        Capture = new FrameCapture(AppContext.BaseDirectory);
+        CpuSensor = new CpuSensorSession(Elevated);
+        Monitor.CpuSensor = () => CpuSensor.Current;
+        Performance = new PerformanceHub(Feed, Settings, Guard, new GameMonitor(Capture, Sessions), CpuSensor);
         _http = UpdateService.CreateHttpClient(Version);
         _updates = new(() => new UpdateService(_http, new AttestationVerifier(TrustedRoot.LoadEmbedded()), paths.UpdatesDirectory, Version));
         UpdateMarker = new UpdateMarker(paths.UpdatesDirectory);
         _games = new(() => Task.Run(() =>
         {
             var games = GameDetector.Installed();
-            Guard.Start(games, TimeSpan.FromSeconds(10));
+            Guard.Start(games, TimeSpan.FromSeconds(5));
             return games;
         }));
     }
@@ -66,6 +72,13 @@ public sealed class AppServices : IDisposable
     public ProcessProbe Processes { get; }
     public ActivityGuard Guard { get; }
     public LiveFeed Feed { get; }
+    public GameSessionStore Sessions { get; }
+    public FrameCapture Capture { get; }
+    public CpuSensorSession CpuSensor { get; }
+    public PerformanceHub Performance { get; }
+
+    /// <summary>Painel flutuante. Criado junto com a interface.</summary>
+    public OverlayController Overlay { get; internal set; } = null!;
     public UpdateService Updates => _updates.Value;
     public UpdateMarker UpdateMarker { get; }
 
@@ -91,6 +104,7 @@ public sealed class AppServices : IDisposable
 
     public void Dispose()
     {
+        Performance.Dispose();
         Feed.Dispose();
         Guard.Dispose();
         Monitor.Dispose();

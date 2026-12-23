@@ -13,6 +13,9 @@ public static partial class Shell
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunName = "T9Boost";
 
+    /// <summary>Páginas oficiais de terceiros que o T9Boost pode abrir, comparadas por inteiro.</summary>
+    private static readonly string[] OfficialPages = ["https://pawnio.eu/"];
+
     private static readonly string[] SystemTools = ["devmgmt.msc", "eventvwr.msc", "cleanmgr.exe", "dfrgui.exe", "perfmon.exe", "taskmgr.exe"];
 
     public static bool OpenFile(string path) => Path.Exists(path) && Start(new ProcessStartInfo(path) { UseShellExecute = true });
@@ -20,10 +23,10 @@ public static partial class Shell
     public static bool ShowInFolder(string path) =>
         Path.Exists(path) && !path.Contains('"') && Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"/select,\"{path}\""));
 
-    /// <summary>Abre uma página de Configurações, uma ferramenta oficial da lista ou o repositório do T9Boost. Qualquer outro destino é recusado.</summary>
+    /// <summary>Abre uma página de Configurações, uma ferramenta oficial da lista o repositório do T9Boost ou uma página oficial da lista. Qualquer outro destino é recusado.</summary>
     public static bool OpenTool(string target)
     {
-        if (target.StartsWith("ms-settings:", StringComparison.Ordinal) || target.StartsWith("https://github.com/restrit0/t9boost", StringComparison.Ordinal))
+        if (target.StartsWith("ms-settings:", StringComparison.Ordinal) || target.StartsWith("https://github.com/restrit0/t9boost", StringComparison.Ordinal) || OfficialPages.Contains(target))
             return Start(new ProcessStartInfo(target) { UseShellExecute = true });
         return SystemTools.Contains(target) && Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, target)) { UseShellExecute = true });
     }

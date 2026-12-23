@@ -38,6 +38,10 @@ public static class Tint
     public static readonly DependencyProperty StrokeProperty = Register("Stroke", RingGauge.StrokeProperty, "");
     public static readonly DependencyProperty BarProperty = Register("Bar", Control.ForegroundProperty, "");
 
+    public static readonly DependencyProperty MercuryProperty = Register("Mercury", Thermometer.FillProperty, "");
+
+    public static string GetMercury(DependencyObject o) => (string)o.GetValue(MercuryProperty);
+    public static void SetMercury(DependencyObject o, string value) => o.SetValue(MercuryProperty, value);
     public static string GetForeground(DependencyObject o) => (string)o.GetValue(ForegroundProperty);
     public static void SetForeground(DependencyObject o, string value) => o.SetValue(ForegroundProperty, value);
     public static string GetBackground(DependencyObject o) => (string)o.GetValue(BackgroundProperty);

@@ -47,6 +47,14 @@ jobs:
           }
           '{0:N1} MB em {1} arquivos' -f ((Get-ChildItem publish -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), (Get-ChildItem publish -Recurse -File).Count
 
+      # Medidor de quadros da Intel (licença MIT), distribuído sem alterações junto com o T9Boost.
+      - name: Obter o PresentMon com hash fixado
+        run: |
+          Invoke-WebRequest https://github.com/GameTechDev/PresentMon/releases/download/v2.3.1/PresentMon-2.3.1-x64.exe -OutFile publish/PresentMon.exe
+          $hash = (Get-FileHash publish/PresentMon.exe).Hash
+          "PresentMon: $hash"
+          Get-AuthenticodeSignature publish/PresentMon.exe | Format-List Status, SignerCertificate
+
       - name: Preparar disco descartável de 64 MB
         run: |
           @"
@@ -75,6 +83,10 @@ jobs:
             if ([int]$contagem.total -ne [int]$contagem.passed) { $falhou = $true }
           }
           if ($falhou) { throw 'Há testes reprovados ou ignorados.' }
+
+      - name: Medição de FPS por um usuário comum
+        if: ${{ !cancelled() }}
+        run: ./tests/instalador/Testar-MedicaoSemAdministrador.ps1 -PresentMon (Resolve-Path publish/PresentMon.exe)
 
       - name: Autoteste da interface publicada
         if: ${{ !cancelled() }} # Mostra todas as falhas de uma vez; a execução continua reprovada.

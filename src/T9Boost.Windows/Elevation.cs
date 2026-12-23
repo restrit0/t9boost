@@ -18,6 +18,13 @@ public enum ElevatedOperation
 
     /// <summary>Lê desgaste, temperatura e horas de uso das unidades. Não altera nada.</summary>
     DriveHealth,
+
+    /// <summary>Lê temperatura e consumo do processador até o canal ser fechado. Não altera nada.</summary>
+    CpuSensors,
+
+    /// <summary>Inclui o usuário do T9Boost no grupo do Windows que pode medir FPS. Desfeito pela operação seguinte.</summary>
+    AllowFrameCapture,
+    RevokeFrameCapture,
 }
 
 public sealed record ElevatedRequest(ElevatedOperation Operation, IReadOnlyList<string> Rules, bool Simulate, string Pipe);
@@ -29,6 +36,7 @@ public sealed record ElevatedMessage
     public string? Progress { get; init; }
     public RuleResult? Rule { get; init; }
     public IReadOnlyList<DriveHealth>? Drives { get; init; }
+    public Core.Performance.CpuReading? Cpu { get; init; }
     public string? Error { get; init; }
     public bool Finished { get; init; }
 }
@@ -61,6 +69,11 @@ public static partial class ElevatedProtocol
 
 public sealed class ElevationDeclinedException() : Exception("A autorização de administrador não foi concedida.");
 
+internal sealed class Ending(Action? action) : IDisposable
+{
+    public void Dispose() => action?.Invoke();
+}
+
 /// <summary>
 /// Inicia o processo administrativo sob demanda, com o aviso do Controle de Conta de Usuário, e recebe os resultados por um canal local.
 /// O processo existe apenas durante a operação; o aplicativo principal nunca é executado como administrador.
@@ -78,7 +91,8 @@ public sealed class ElevatedRunner(string directory)
         }
     }
 
-    public async Task<IReadOnlyList<ElevatedMessage>> RunAsync(ElevatedOperation operation, IReadOnlyList<string> rules, bool simulate, IProgress<string>? progress, CancellationToken cancellation)
+    /// <param name="received">Usado em leituras contínuas: recebe cada mensagem na hora, em vez de acumulá-la.</param>
+    public async Task<IReadOnlyList<ElevatedMessage>> RunAsync(ElevatedOperation operation, IReadOnlyList<string> rules, bool simulate, IProgress<string>? progress, CancellationToken cancellation, Action<ElevatedMessage>? received = null)
     {
         var pipeName = "T9Boost-" + Guid.NewGuid().ToString("N");
         // CurrentUserOnly recusaria o caso de um administrador diferente aprovar a elevação; a identidade é conferida pelo processo.
@@ -106,10 +120,17 @@ public sealed class ElevatedRunner(string directory)
 
             var messages = new List<ElevatedMessage>();
             using var reader = new StreamReader(pipe);
+            // Uma leitura contínua termina quando o canal fecha. Espera o processo sair, para não prender o executável durante uma atualização.
+            using var ending = new Ending(received is null ? null : () =>
+            {
+                pipe.Dispose();
+                process.WaitForExit(3000);
+            });
             while (await reader.ReadLineAsync(cancellation).ConfigureAwait(false) is { } line)
             {
                 var message = JsonSerializer.Deserialize(line, ElevatedJson.Default.ElevatedMessage)!;
                 if (message.Progress is not null) progress?.Report(message.Progress);
+                else if (received is not null) received(message);
                 else messages.Add(message);
                 if (message.Finished) return messages;
             }

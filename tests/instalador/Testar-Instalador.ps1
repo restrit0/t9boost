@@ -46,6 +46,7 @@ Write-Host '== Instalação'
 Conferir ((Instalar "/DIR=`"$pasta`"", '/TASKS="area,inicializacao"') -eq 0) 'instala em pasta escolhida, mesmo após uma tentativa interrompida'
 Conferir (Test-Path $executavel) 'executável presente'
 Conferir (Test-Path (Join-Path $pasta 'T9Boost.Elevado.exe')) 'processo administrativo presente'
+Conferir (Test-Path (Join-Path $pasta 'PresentMon.exe')) 'medidor de quadros presente'
 Conferir ((Get-Item $executavel).VersionInfo.ProductVersion -eq $Versao) 'versão do executável'
 Conferir ((Get-ItemProperty $registro).DisplayVersion -eq $Versao) 'registrado em aplicativos instalados com a versão'
 foreach ($atalho in $atalhos) { Conferir (Test-Path $atalho) "atalho $atalho" }

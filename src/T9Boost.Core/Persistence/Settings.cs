@@ -1,6 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using T9Boost.Core.Files;
+using T9Boost.Core.Performance;
 
 namespace T9Boost.Core.Persistence;
 
@@ -50,6 +52,8 @@ public sealed record AppSettings
     public bool IncludePreReleases { get; init; } = true;
     public string? SkippedVersion { get; init; }
 
+    public OverlaySettings Overlay { get; init; } = new();
+
     public DateTime CutoffUtc(DateTime nowUtc) => InactivityDays > 0 ? nowUtc.AddDays(-InactivityDays) : nowUtc.AddMonths(-Math.Max(1, InactivityMonths));
 }
 
@@ -80,13 +84,24 @@ public sealed class SettingsStore(Database database)
         if (json is null) return new AppSettings();
         try
         {
-            return JsonSerializer.Deserialize(json, SettingsJson.Default.AppSettings) ?? new AppSettings();
+            // O leitor gerado preenche com zero ou nulo o que falta no texto, e não com o padrão da classe. Por isso as preferências
+            // gravadas são aplicadas sobre os padrões desta versão: uma opção criada em uma atualização nasce com o valor certo.
+            var merged = JsonSerializer.SerializeToNode(new AppSettings(), SettingsJson.Default.AppSettings)!.AsObject();
+            Apply(merged, JsonNode.Parse(json) as JsonObject ?? []);
+            return merged.Deserialize(SettingsJson.Default.AppSettings)!;
         }
         catch (JsonException e)
         {
             Common.LocalLog.Error("Preferências ilegíveis; usando os padrões seguros.", e);
             return new AppSettings();
         }
+    }
+
+    private static void Apply(JsonObject target, JsonObject saved)
+    {
+        foreach (var (name, value) in saved)
+            if (value is JsonObject inner && target[name] is JsonObject group) Apply(group, inner);
+            else target[name] = value?.DeepClone();
     }
 }
 

@@ -17,6 +17,8 @@
     <SolidColorBrush x:Key="GoodSoft" Color="#170E8A49" />
     <SolidColorBrush x:Key="Warn" Color="#9A6400" />
     <SolidColorBrush x:Key="WarnSoft" Color="#1FB87900" />
+    <SolidColorBrush x:Key="Hot" Color="#C2410C" />
+    <SolidColorBrush x:Key="HotSoft" Color="#1FC2410C" />
     <SolidColorBrush x:Key="Bad" Color="#D02B2B" />
     <SolidColorBrush x:Key="BadSoft" Color="#14D02B2B" />
     <SolidColorBrush x:Key="Track" Color="#E3E8EF" />

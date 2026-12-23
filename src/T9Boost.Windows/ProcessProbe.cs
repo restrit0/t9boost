@@ -41,6 +41,11 @@ public sealed unsafe class ProcessProbe
     public IReadOnlyList<string> RunningPaths() =>
         [.. Snapshot().Where(s => s.Id > 4).Select(s => _identities.GetOrAdd((s.Id, s.Created), _ => Identify(s)).Path).OfType<string>()];
 
+    internal readonly record struct Running(uint Id, string Image, string? Path, long WorkingSet);
+
+    internal IReadOnlyList<Running> RunningProcesses() =>
+        [.. Snapshot().Where(s => s.Id > 4).Select(s => new Running(s.Id, s.Image, _identities.GetOrAdd((s.Id, s.Created), _ => Identify(s)).Path, s.PrivateWorkingSet))];
+
     private static (string, string?) Identify(Sample sample)
     {
         var path = PathOf(sample.Id);

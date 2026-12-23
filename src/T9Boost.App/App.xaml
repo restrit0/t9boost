@@ -12,6 +12,7 @@
                 <ResourceDictionary Source="Views/Overview.xaml" />
                 <ResourceDictionary Source="Views/Files.xaml" />
                 <ResourceDictionary Source="Views/Machine.xaml" />
+                <ResourceDictionary Source="Views/Performance.xaml" />
                 <ResourceDictionary Source="Views/Recovery.xaml" />
                 <ResourceDictionary Source="Views/System.xaml" />
             </ResourceDictionary.MergedDictionaries>

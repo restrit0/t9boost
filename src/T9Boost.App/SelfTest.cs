@@ -16,7 +16,7 @@ namespace T9Boost.App;
 /// registra falhas de vinculação, executa um ciclo completo com arquivos descartáveis e mede o consumo do processo.
 /// Só opera dentro da pasta informada e exige um diretório de dados isolado.
 /// </summary>
-internal sealed class SelfTest(App app, AppServices services, string output)
+internal sealed partial class SelfTest(App app, AppServices services, string output)
 {
     private readonly List<string> _problems = [];
     private readonly Dictionary<string, object> _measures = [];
@@ -36,6 +36,7 @@ internal sealed class SelfTest(App app, AppServices services, string output)
             Resize(1440, 900);
             await PagesAsync("escuro");
             await CycleAsync();
+            await OverlayAsync();
             services.Settings.Update(s => s with { LightTheme = true });
             Resize(app.Window!.MinWidth, app.Window.MinHeight);
             await PagesAsync("claro");

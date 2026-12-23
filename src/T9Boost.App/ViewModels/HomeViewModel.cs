@@ -73,6 +73,7 @@ public sealed partial class HomeViewModel(AppServices services, IUserInterface u
 
     [RelayCommand] private void Clean() => Ui.Navigate("Cleaning");
     [RelayCommand] private void Diagnose() => Ui.Navigate("Diagnostics");
+    [RelayCommand] private void TogglePanel() => Services.Overlay.Toggle();
     [RelayCommand] private void OpenHistory() => Ui.Navigate("History");
 
     private async Task LoadAsync()
@@ -122,7 +123,7 @@ public sealed partial class HomeViewModel(AppServices services, IUserInterface u
     private void OnSample(LiveSample s)
     {
         var history = Services.Feed.History;
-        Cpu.Set(s.CpuPercent, s.CpuMhz is { } mhz ? $"{mhz / 1000:0.00} GHz  ·  temperatura não disponível" : "Temperatura não disponível", history.Select(h => h.CpuPercent));
+        Cpu.Set(s.CpuPercent, $"{(s.CpuMhz is { } mhz ? $"{mhz / 1000:0.00} GHz  ·  " : "")}{(s.CpuTemperature is { } celsius ? $"{celsius:0} °C" : "temperatura não disponível")}", history.Select(h => h.CpuPercent));
         Gpu.Set(s.GpuPercent, s.GpuName is null ? "Sem sensores compatíveis"
             : string.Join("  ·  ", new[] { s.GpuTemperature is { } t ? $"{t:0} °C" : null, s.GpuMhz is { } g ? $"{g:0} MHz" : null, s.GpuMemoryUsedBytes is { } v ? $"{Format.Bytes((long)v)} de VRAM" : null }.OfType<string>().DefaultIfEmpty(s.GpuName)),
             history.Select(h => h.GpuPercent));

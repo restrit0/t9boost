@@ -38,6 +38,7 @@ public partial class App : Application
         base.OnStartup(e);
         ApplyTheme(_services.Settings.Current.LightTheme);
         _services.Settings.Changed += s => ApplyTheme(s.LightTheme);
+        _services.Overlay = new OverlayController(_services);
         if (_selfTest is not null)
         {
             _ = new SelfTest(this, _services, _selfTest).RunAsync();
@@ -56,6 +57,12 @@ public partial class App : Application
             ShowWindow();
         }
 
+        // Durante o jogo o alerta aparece só no próprio painel, para não cobrir a partida com um aviso do Windows.
+        _services.Performance.Alerted += message => Dispatcher.BeginInvoke(() =>
+        {
+            if (_services.Guard.RunningGame is null) _tray.Notify("Temperatura alta", message);
+        });
+        _services.Overlay.Restore();
         _ = MaintainAsync();
     }
 
@@ -64,6 +71,7 @@ public partial class App : Application
         _stop.Cancel();
         _showRequests.Unregister(null);
         _quitRequests.Unregister(null);
+        _services.Overlay.Dispose();
         _tray?.Dispose();
         LocalLog.Info("T9Boost encerrado.");
         base.OnExit(e);
@@ -141,6 +149,7 @@ public partial class App : Application
     {
         var menu = new ContextMenu();
         Add("Abrir T9Boost", ShowWindow);
+        Add("Painel flutuante", _services.Overlay.Toggle);
         Add("Limpeza", () => Open("Cleaning"));
         Add("Arquivos antigos", () => Open("OldFiles"));
         Add("Encerrar", () => _ = QuitAsync());

@@ -29,8 +29,14 @@ internal static partial class Program
             void Send(ElevatedMessage message) => writer.WriteLine(JsonSerializer.Serialize(message, ElevatedJson.Default.ElevatedMessage));
             try
             {
-                if (request.Operation == ElevatedOperation.Clean) Clean(request, Send);
-                else Send(new() { Drives = DriveHealthReader.Read() });
+                switch (request.Operation)
+                {
+                    case ElevatedOperation.Clean: Clean(request, Send); break;
+                    case ElevatedOperation.DriveHealth: Send(new() { Drives = DriveHealthReader.Read() }); break;
+                    case ElevatedOperation.CpuSensors: CpuSensors.Stream(reading => Send(new() { Cpu = reading })); break;
+                    case ElevatedOperation.AllowFrameCapture: FrameCapturePermission.Set(pipe.SafePipeHandle, allowed: true); break;
+                    case ElevatedOperation.RevokeFrameCapture: FrameCapturePermission.Set(pipe.SafePipeHandle, allowed: false); break;
+                }
             }
             catch (Exception e) when (e is not IOException)
             {

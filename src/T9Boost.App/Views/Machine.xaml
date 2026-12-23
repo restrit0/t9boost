@@ -68,7 +68,7 @@
                         <StackPanel>
                             <TextBlock Style="{StaticResource CardTitle}" Text="Uso por thread do processador" Margin="0,0,0,12" />
                             <c:ThreadBars Height="132" Values="{Binding Threads}" Fill="{DynamicResource Accent}" Track="{DynamicResource Track}" AutomationProperties.Name="Uso por thread" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,12,0,0" Text="A temperatura do processador exigiria instalar um driver de terceiros. O T9Boost não instala drivers, por isso ela não é exibida." />
+                            <TextBlock Style="{StaticResource Caption}" Margin="0,12,0,0" Text="A temperatura do processador depende de um driver que o T9Boost não instala. Veja como ativar em Desempenho." />
                         </StackPanel>
                         <ItemsControl Grid.Column="2" Style="{StaticResource Lines}" ItemsSource="{Binding Live}" />
                     </Grid>

@@ -1,0 +1,160 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using T9Boost.Core.Common;
+using T9Boost.Core.Performance;
+
+namespace T9Boost.Windows;
+
+public enum CaptureAccess
+{
+    /// <summary>O PresentMon não está na pasta do aplicativo (compilação de desenvolvimento).</summary>
+    Missing,
+
+    /// <summary>Falta autorizar uma vez.</summary>
+    NotAllowed,
+
+    /// <summary>Autorizado, mas o Windows só aplica a permissão na próxima entrada do usuário.</summary>
+    NeedsSignIn,
+    Allowed,
+}
+
+/// <summary>
+/// Mede quadros com o PresentMon, que lê eventos do próprio Windows (ETW). Nada é injetado ou aberto no processo do jogo.
+/// O Windows exige que o usuário pertença ao grupo "Usuários de Log de Desempenho"; a permissão é concedida uma vez e pode ser desfeita.
+/// </summary>
+public sealed class FrameCapture(string directory)
+{
+    public const string ExecutableName = "PresentMon.exe";
+    private const string SessionName = "T9Boost-FPS";
+
+    public string ExecutablePath => Path.Combine(directory, ExecutableName);
+
+    public CaptureAccess Access
+    {
+        get
+        {
+            if (!File.Exists(ExecutablePath)) return CaptureAccess.Missing;
+            using var identity = WindowsIdentity.GetCurrent();
+            var principal = new WindowsPrincipal(identity);
+            if (principal.IsInRole(WindowsBuiltInRole.Administrator) || principal.IsInRole(PerformanceLogGroup.Sid)) return CaptureAccess.Allowed;
+            return PerformanceLogGroup.Contains(identity.User!) ? CaptureAccess.NeedsSignIn : CaptureAccess.NotAllowed;
+        }
+    }
+
+    /// <summary>Entrega cada quadro do processo até que ele termine ou a captura seja cancelada.</summary>
+    public async Task RunAsync(int processId, Action<PresentedFrame> frame, CancellationToken cancellation)
+    {
+        using var process = Start($"--process_id {processId} --output_stdout --no_console_stats --v1_metrics --no_track_gpu --no_track_input --terminate_on_proc_exit --stop_existing_session --session_name {SessionName}");
+        var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
+        try
+        {
+            var reader = new PresentCsvReader();
+            while (await process.StandardOutput.ReadLineAsync(cancellation).ConfigureAwait(false) is { } line)
+                if (reader.Read(line) is { } presented && presented.ProcessId == processId) frame(presented);
+            await process.WaitForExitAsync(cancellation).ConfigureAwait(false);
+            if (process.ExitCode != 0) LocalLog.Warn($"PresentMon terminou com o código {process.ExitCode}: {(await errors.ConfigureAwait(false)).Trim()}");
+        }
+        finally
+        {
+            if (!process.HasExited) await StopAsync(process).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Pede ao PresentMon que feche a sessão. Encerrar o processo à força deixaria a sessão de eventos aberta no Windows.</summary>
+    private async Task StopAsync(Process process)
+    {
+        try
+        {
+            using var stop = Start($"--terminate_existing_session --session_name {SessionName}");
+            _ = stop.StandardOutput.ReadToEndAsync();
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            // Esvazia o canal: com ele cheio, o PresentMon não conseguiria terminar.
+            await process.StandardOutput.ReadToEndAsync(limit.Token).ConfigureAwait(false);
+            await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is OperationCanceledException or Win32Exception or IOException or InvalidOperationException)
+        {
+            LocalLog.Warn($"PresentMon não respondeu ao pedido de encerramento: {e.Message}");
+            try
+            {
+                process.Kill();
+            }
+            catch (Exception error) when (error is InvalidOperationException or Win32Exception)
+            {
+                // Terminou nesse intervalo.
+            }
+        }
+    }
+
+    private Process Start(string arguments) => Process.Start(new ProcessStartInfo(ExecutablePath, arguments)
+    {
+        UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = directory,
+    }) ?? throw new InvalidOperationException("O PresentMon não iniciou.");
+}
+
+/// <summary>Grupo interno do Windows que permite ler eventos de desempenho. O nome muda com o idioma; o identificador, não.</summary>
+public static unsafe partial class PerformanceLogGroup
+{
+    public static SecurityIdentifier Sid { get; } = new(WellKnownSidType.BuiltinPerformanceLoggingUsersSid, null);
+
+    public static bool Contains(SecurityIdentifier user)
+    {
+        nint resume = 0;
+        if (NetLocalGroupGetMembers(null, Name, 0, out var buffer, uint.MaxValue, out var count, out _, ref resume) != 0) return false;
+        try
+        {
+            var members = new ReadOnlySpan<nint>((void*)buffer, (int)count);
+            foreach (var member in members)
+                if (new SecurityIdentifier(member) == user) return true;
+            return false;
+        }
+        finally
+        {
+            _ = NetApiBufferFree(buffer);
+        }
+    }
+
+    /// <summary>Exige administrador. Incluir quem já está no grupo ou retirar quem não está não é erro.</summary>
+    internal static void Set(SecurityIdentifier user, bool member)
+    {
+        var bytes = new byte[user.BinaryLength];
+        user.GetBinaryForm(bytes, 0);
+        fixed (byte* sid = bytes)
+        {
+            var entry = (nint)sid;
+            var status = member ? NetLocalGroupAddMembers(null, Name, 0, (nint)(&entry), 1) : NetLocalGroupDelMembers(null, Name, 0, (nint)(&entry), 1);
+            if (status is not (0 or 1377 /* não é membro */ or 1378 /* já é membro */)) throw new Win32Exception((int)status);
+        }
+    }
+
+    private static string Name => ((NTAccount)Sid.Translate(typeof(NTAccount))).Value.Split('\\')[^1];
+
+    [LibraryImport("netapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint NetLocalGroupGetMembers(string? server, string group, uint level, out nint buffer, uint length, out uint read, out uint total, ref nint resume);
+
+    [LibraryImport("netapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint NetLocalGroupAddMembers(string? server, string group, uint level, nint members, uint count);
+
+    [LibraryImport("netapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint NetLocalGroupDelMembers(string? server, string group, uint level, nint members, uint count);
+
+    [LibraryImport("netapi32.dll")]
+    private static partial uint NetApiBufferFree(nint buffer);
+}
+
+/// <summary>Concede ou retira a permissão de medir FPS para o usuário que abriu o T9Boost, mesmo que outro administrador tenha aprovado o aviso.</summary>
+public static class FrameCapturePermission
+{
+    /// <summary>O usuário é descoberto pelo dono do outro lado do canal; ninguém o informa por parâmetro.</summary>
+    public static void Set(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, bool allowed)
+    {
+        if (!Native.GetNamedPipeServerProcessId(pipe, out var server)) throw new Win32Exception();
+        using var process = Native.OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, server);
+        if (process.IsInvalid || !Native.OpenProcessToken(process, 0x0008 /* TOKEN_QUERY */, out var token)) throw new Win32Exception();
+        using (token)
+        using (var identity = new WindowsIdentity(token.DangerousGetHandle()))
+            PerformanceLogGroup.Set(identity.User ?? throw new InvalidOperationException("O usuário do T9Boost não foi identificado."), allowed);
+    }
+}

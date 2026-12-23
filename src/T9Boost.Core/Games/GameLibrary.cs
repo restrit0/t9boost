@@ -9,11 +9,27 @@ public sealed record InstalledGame(string Name, string Launcher, string Id, stri
     public bool IsCounterStrike2 => Launcher == "Steam" && Id == "730";
 }
 
+/// <summary>Jogos reconhecidos pelo nome do executável, para os que não vêm da Steam nem da Epic Games.</summary>
+public static class KnownGames
+{
+    private static readonly Dictionary<string, string> Executables = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["cs2.exe"] = "Counter-Strike 2", ["VALORANT-Win64-Shipping.exe"] = "VALORANT", ["FortniteClient-Win64-Shipping.exe"] = "Fortnite",
+        ["GTA5.exe"] = "Grand Theft Auto V", ["GTA5_Enhanced.exe"] = "Grand Theft Auto V", ["League of Legends.exe"] = "League of Legends",
+        ["dota2.exe"] = "Dota 2", ["RobloxPlayerBeta.exe"] = "Roblox", ["RocketLeague.exe"] = "Rocket League",
+    };
+
+    public static string? Find(string executable) => Executables.GetValueOrDefault(executable);
+}
+
+/// <summary>Jogo em execução e o processo que desenha a imagem.</summary>
+public sealed record GameActivity(string Name, int? ProcessId, bool ExclusiveFullScreen);
+
 /// <summary>Descobre jogos lendo os arquivos de instalação dos launchers. Somente leitura: nada nos jogos é alterado.</summary>
 public static class GameLibrary
 {
-    // Componentes que a Steam lista como aplicativos, mas não são jogos.
-    private static readonly HashSet<string> NotGames = ["228980", "1070560", "1391110", "1628350", "1493710", "250820"];
+    // Componentes que a Steam lista como aplicativos, mas não são jogos. O Wallpaper Engine fica sempre aberto.
+    private static readonly HashSet<string> NotGames = ["228980", "1070560", "1391110", "1628350", "1493710", "250820", "431960"];
 
     public static IReadOnlyList<InstalledGame> Steam(string steamDirectory)
     {

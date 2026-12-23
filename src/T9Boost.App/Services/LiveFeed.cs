@@ -5,8 +5,8 @@ using T9Boost.Windows;
 namespace T9Boost.App.Services;
 
 /// <summary>
-/// Distribui amostras do monitoramento às páginas visíveis. Sem páginas interessadas, com a janela minimizada ou com um jogo aberto,
-/// nenhuma leitura é feita.
+/// Distribui amostras do monitoramento às páginas visíveis. Sem páginas interessadas ou com a janela minimizada,
+/// nenhuma leitura é feita, a menos que o painel flutuante esteja aberto ou uma partida esteja sendo registrada.
 /// </summary>
 public sealed class LiveFeed(LiveMonitor monitor, ActivityGuard guard) : IDisposable
 {
@@ -15,7 +15,8 @@ public sealed class LiveFeed(LiveMonitor monitor, ActivityGuard guard) : IDispos
     private readonly List<LiveSample> _history = [];
     private readonly CancellationTokenSource _stop = new();
     private readonly SynchronizationContext? _context = SynchronizationContext.Current;
-    private int _subscribers;
+    private readonly SemaphoreSlim _wake = new(0, 1);
+    private int _subscribers, _background;
     private bool _running;
     private volatile bool _visible = true;
 
@@ -31,6 +32,9 @@ public sealed class LiveFeed(LiveMonitor monitor, ActivityGuard guard) : IDispos
             if (value) EnsureRunning();
         }
     }
+
+    /// <summary>Ritmo pedido pelo painel flutuante ou pelo registro da partida.</summary>
+    public TimeSpan BackgroundInterval { get; set; } = TimeSpan.FromSeconds(1);
 
     public IReadOnlyList<LiveSample> History
     {
@@ -53,6 +57,28 @@ public sealed class LiveFeed(LiveMonitor monitor, ActivityGuard guard) : IDispos
         Interlocked.Decrement(ref _subscribers);
     }
 
+    /// <summary>Mantém as leituras, com a placa de vídeo e os discos, mesmo sem a janela principal e com um jogo aberto.</summary>
+    public void SubscribeBackground(Action<LiveSample> handler)
+    {
+        Sampled += handler;
+        Interlocked.Increment(ref _background);
+        EnsureRunning();
+        try
+        {
+            _wake.Release(); // Não espera o intervalo lento que estiver em curso.
+        }
+        catch (SemaphoreFullException)
+        {
+            // Já havia um pedido pendente.
+        }
+    }
+
+    public void UnsubscribeBackground(Action<LiveSample> handler)
+    {
+        Sampled -= handler;
+        Interlocked.Decrement(ref _background);
+    }
+
     public void Dispose()
     {
         _stop.Cancel();
@@ -63,7 +89,7 @@ public sealed class LiveFeed(LiveMonitor monitor, ActivityGuard guard) : IDispos
     {
         lock (_gate)
         {
-            if (_running || _subscribers == 0 || _stop.IsCancellationRequested) return;
+            if (_running || _subscribers + _background == 0 || _stop.IsCancellationRequested) return;
             _running = true;
         }
 
@@ -78,15 +104,16 @@ public sealed class LiveFeed(LiveMonitor monitor, ActivityGuard guard) : IDispos
             while (!token.IsCancellationRequested)
             {
                 lock (_gate)
-                    if (_subscribers == 0 || !_visible)
+                    if (_background == 0 && (_subscribers == 0 || !_visible))
                     {
                         _running = false;
                         return;
                     }
 
-                // Durante um jogo, apenas CPU e memória, em ritmo lento.
+                // Durante um jogo, sem o painel nem registro, apenas CPU e memória, em ritmo lento.
+                var background = _background > 0;
                 var playing = guard.RunningGame is not null;
-                var sample = monitor.Read(includeGpu: !playing);
+                var sample = monitor.Read(includeGpu: background || !playing, includeDrives: background);
                 lock (_gate)
                 {
                     _history.Add(sample);
@@ -95,7 +122,9 @@ public sealed class LiveFeed(LiveMonitor monitor, ActivityGuard guard) : IDispos
 
                 if (_context is null) Sampled?.Invoke(sample);
                 else _context.Post(_ => Sampled?.Invoke(sample), null);
-                await Task.Delay(playing ? 5000 : 1000, token).ConfigureAwait(false);
+                var pageVisible = _visible && _subscribers > 0 && !playing;
+                var interval = background ? BackgroundInterval : TimeSpan.FromSeconds(playing ? 5 : 1);
+                await _wake.WaitAsync(pageVisible && interval > TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : interval, token).ConfigureAwait(false);
             }
         }
         catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException)

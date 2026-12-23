@@ -1,3 +1,5 @@
+using T9Boost.Core.Performance;
+
 namespace T9Boost.Core.Diagnostics;
 
 // Em todos os registros, nulo significa "o Windows não informou". A interface exibe "Não disponível"; nunca há valor estimado.
@@ -42,6 +44,13 @@ public sealed record LiveSample
     public double? CpuMhz { get; init; }
     public double? CpuTemperature { get; init; }
     public double? CpuWatts { get; init; }
+    public ThermalLimit? CpuLimit { get; init; }
+
+    /// <summary>Verdadeiro quando o componente está reduzindo o desempenho por temperatura. Nulo quando não há como saber.</summary>
+    public bool? CpuThrottling { get; init; }
+    public ThermalLimit? GpuLimit { get; init; }
+    public bool? GpuThrottling { get; init; }
+    public IReadOnlyList<DriveTemperature> Drives { get; init; } = [];
     public string? GpuName { get; init; }
     public double? GpuPercent { get; init; }
     public double? GpuTemperature { get; init; }

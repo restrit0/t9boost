@@ -21,6 +21,8 @@ public sealed partial class SettingsViewModel(AppServices services, IUserInterfa
 {
     private AppSettings S => Services.Settings.Current;
 
+    public OverlaySettingsViewModel Overlay { get; } = new(services, ui);
+
     public bool LightTheme { get => S.LightTheme; set => Set(s => s with { LightTheme = value }); }
     public bool MinimizeToTray { get => S.MinimizeToTray; set => Set(s => s with { MinimizeToTray = value }); }
     public bool SimulationMode { get => S.SimulationMode; set => Set(s => s with { SimulationMode = value }); }
@@ -72,7 +74,10 @@ public sealed partial class SettingsViewModel(AppServices services, IUserInterfa
     {
         OnPropertyChanged(string.Empty);
         LoadExclusions();
+        Overlay.OnShown();
     }
+
+    public override void OnHidden() => Overlay.OnHidden();
 
     [RelayCommand]
     private void ChooseQuarantine()
@@ -268,7 +273,7 @@ public sealed partial class AboutViewModel(AppServices services, IUserInterface 
 
     public IReadOnlyList<DialogLine> Components { get; } =
     [
-        new(".NET e WPF", "Microsoft, licença MIT"), new("LibreHardwareMonitor", "MPL 2.0"), new("SQLite", "Domínio público"), new("SQLitePCLRaw", "Apache 2.0"), new("CommunityToolkit.Mvvm", "MIT"), new("Inno Setup", "Licença própria, uso livre"),
+        new(".NET e WPF", "Microsoft, licença MIT"), new("LibreHardwareMonitor", "MPL 2.0"), new("PresentMon", "Intel, licença MIT"), new("SQLite", "Domínio público"), new("SQLitePCLRaw", "Apache 2.0"), new("CommunityToolkit.Mvvm", "MIT"), new("Inno Setup", "Licença própria, uso livre"),
     ];
 
     public IReadOnlyList<DialogLine> Planned { get; } =

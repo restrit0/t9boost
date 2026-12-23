@@ -2,18 +2,24 @@ using LibreHardwareMonitor.Hardware;
 using Microsoft.Win32;
 using T9Boost.Core.Common;
 using T9Boost.Core.Diagnostics;
+using T9Boost.Core.Performance;
 
 namespace T9Boost.Windows;
 
 /// <summary>
 /// Leituras em tempo real sob demanda: quem chama define o ritmo e, sem chamadas, nada é executado.
 /// CPU e memória vêm da API do Windows. GPU vem do LibreHardwareMonitor pelas bibliotecas oficiais de NVIDIA, AMD e Intel.
-/// A temperatura da CPU exige um driver de acesso ao hardware, que o T9Boost não instala; por isso é informada como indisponível.
+/// A temperatura da CPU exige um driver de acesso ao hardware, que o T9Boost não instala: só aparece quando o usuário tem o PawnIO
+/// e autoriza o leitor administrativo (<see cref="CpuSensor"/>).
 /// </summary>
 public sealed unsafe class LiveMonitor : IDisposable
 {
     private readonly Lock _gate = new();
     private readonly double? _baseMhz = Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "~MHz", null) as int?;
+    private readonly string? _cpuName = Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString", null) as string;
+    private NvidiaThermals? _nvidia;
+    private IReadOnlyList<DriveTemperature> _drives = [];
+    private long _drivesStamp;
     private Computer? _computer;
     private IHardware? _gpu;
     private bool _gpuTried;
@@ -21,8 +27,11 @@ public sealed unsafe class LiveMonitor : IDisposable
     private long[] _idle = [], _busy = [];
     private bool _disposed;
 
+    /// <summary>Origem da temperatura do processador, quando houver.</summary>
+    public Func<CpuReading?>? CpuSensor { get; set; }
+
     /// <param name="includeGpu">Falso reduz o custo quando só CPU e memória interessam.</param>
-    public LiveSample Read(bool includeGpu = true)
+    public LiveSample Read(bool includeGpu = true, bool includeDrives = false)
     {
         lock (_gate)
         {
@@ -38,9 +47,25 @@ public sealed unsafe class LiveMonitor : IDisposable
                 CpuMhz = _baseMhz * performance / 100,
                 Memory = ReadMemory(),
                 PagesInputPerSecond = collected ? Counter(_pagesInput) : null,
+                Drives = includeDrives ? ReadDrives() : [],
             };
+            if (CpuSensor?.Invoke() is { } cpu)
+            {
+                var limit = Thermals.ForProcessor(_cpuName, cpu);
+                // No próprio limite o processador reduz a frequência por projeto; sem um limite confiável, nada é afirmado.
+                sample = sample with { CpuTemperature = cpu.Temperature, CpuWatts = cpu.Watts, CpuLimit = limit, CpuThrottling = limit is null ? null : cpu.Temperature >= limit.Celsius - 0.5 };
+            }
+
             return includeGpu ? WithGpu(sample) : sample;
         }
+    }
+
+    /// <summary>A temperatura das unidades muda devagar: uma consulta por minuto basta.</summary>
+    private IReadOnlyList<DriveTemperature> ReadDrives()
+    {
+        if (_drivesStamp != 0 && System.Diagnostics.Stopwatch.GetElapsedTime(_drivesStamp) < TimeSpan.FromMinutes(1)) return _drives;
+        _drivesStamp = System.Diagnostics.Stopwatch.GetTimestamp();
+        return _drives = DriveTemperatureReader.Read();
     }
 
     public static MemorySample? ReadMemory()
@@ -60,6 +85,7 @@ public sealed unsafe class LiveMonitor : IDisposable
             if (_query != 0) _ = Native.PdhCloseQuery(_query);
             try
             {
+                _nvidia?.Dispose();
                 _computer?.Close();
             }
             catch (Exception e)
@@ -119,6 +145,7 @@ public sealed unsafe class LiveMonitor : IDisposable
                 _computer.Open();
                 var gpus = _computer.Hardware.Where(h => h.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel).ToList();
                 _gpu = gpus.FirstOrDefault(g => !HardwareProbe.IsIntegrated(g.Name)) ?? gpus.FirstOrDefault();
+                if (_gpu?.HardwareType == HardwareType.GpuNvidia) _nvidia = NvidiaThermals.Open(_gpu.Name);
             }
 
             if (_gpu is null) return sample;
@@ -127,9 +154,12 @@ public sealed unsafe class LiveMonitor : IDisposable
                 names.Select(n => _gpu.Sensors.FirstOrDefault(s => s.SensorType == type && s.Name.Equals(n, StringComparison.OrdinalIgnoreCase))?.Value)
                     .FirstOrDefault(v => v is { } f && float.IsFinite(f));
             const double mb = 1024 * 1024;
+            var (gpuLimit, gpuThrottling) = _nvidia?.Read() ?? (null, null);
             return sample with
             {
                 GpuName = _gpu.Name,
+                GpuLimit = gpuLimit,
+                GpuThrottling = gpuThrottling,
                 GpuPercent = Sensor(SensorType.Load, "GPU Core", "D3D 3D"),
                 GpuTemperature = Sensor(SensorType.Temperature, "GPU Core", "GPU Hot Spot") is > 0 and var t ? t : null,
                 GpuMhz = Sensor(SensorType.Clock, "GPU Core"),

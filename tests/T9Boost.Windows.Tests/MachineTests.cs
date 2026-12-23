@@ -156,7 +156,7 @@ public sealed class MachineTests
     [Fact]
     public void Abertura_de_ferramentas_recusa_destinos_fora_da_lista()
     {
-        foreach (var target in new[] { "cmd.exe", "powershell.exe", @"C:\Windows\System32\cmd.exe", "https://exemplo.com", "https://github.com.exemplo.com/restrit0/t9boost", "file:///c:/", "..\\cmd.exe", "" })
+        foreach (var target in new[] { "cmd.exe", "powershell.exe", @"C:\Windows\System32\cmd.exe", "https://exemplo.com", "https://pawnio.eu/outra", "https://pawnio.eu.exemplo.com/", "https://github.com.exemplo.com/restrit0/t9boost", "file:///c:/", "..\\cmd.exe", "" })
             Assert.False(Shell.OpenTool(target), target);
     }
 

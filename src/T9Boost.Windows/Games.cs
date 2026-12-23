@@ -33,6 +33,8 @@ public sealed class ActivityGuard(ProcessProbe processes) : IDisposable
 
     public PauseGate Gate => _gate;
     public string? RunningGame { get; private set; }
+    public GameActivity? Activity { get; private set; }
+    public event Action<GameActivity?>? ActivityChanged;
     public event Action<string?>? Changed;
 
     public void Start(IReadOnlyList<InstalledGame> games, TimeSpan interval)
@@ -43,12 +45,10 @@ public sealed class ActivityGuard(ProcessProbe processes) : IDisposable
 
     internal void Check()
     {
-        string? running;
+        GameActivity? activity;
         try
         {
-            var paths = processes.RunningPaths();
-            running = _games.FirstOrDefault(g => paths.Any(p => PathGuard.IsInside(p, g.Directory)))?.Name
-                ?? (Native.SHQueryUserNotificationState(out var state) == 0 && state == 3 ? "Aplicativo 3D em tela cheia" : null);
+            activity = Detect();
         }
         catch (Exception e)
         {
@@ -56,11 +56,42 @@ public sealed class ActivityGuard(ProcessProbe processes) : IDisposable
             return;
         }
 
-        if (running == RunningGame) return;
-        RunningGame = running;
-        if (running is null) _gate.Resume();
+        if (activity == Activity) return;
+        Activity = activity;
+        ActivityChanged?.Invoke(activity);
+        if (activity?.Name == RunningGame) return;
+        RunningGame = activity?.Name;
+        if (RunningGame is null) _gate.Resume();
         else _gate.Pause();
-        Changed?.Invoke(running);
+        Changed?.Invoke(RunningGame);
+    }
+
+    private GameActivity? Detect()
+    {
+        var running = processes.RunningProcesses();
+        var exclusive = Native.SHQueryUserNotificationState(out var state) == 0 && state == 3; // Direct3D em tela cheia exclusiva.
+        foreach (var game in _games)
+            if (running.Where(p => p.Path is not null && PathGuard.IsInside(p.Path, game.Directory)).ToList() is { Count: > 0 } own)
+                return new(game.Name, Renderer(own), exclusive);
+
+        // Exige janela: alguns jogos continuam na bandeja depois de fechados.
+        var known = running.Where(p => KnownGames.Find(p.Image) is not null).ToList();
+        if (known.Count > 0)
+        {
+            var windows = ProcessProbe.WindowOwners();
+            if (known.Where(p => windows.Contains(p.Id)).ToList() is { Count: > 0 } visible) return new(KnownGames.Find(visible[0].Image)!, Renderer(visible), exclusive);
+        }
+
+        if (!exclusive) return null;
+        return new("Aplicativo 3D em tela cheia", Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out var id) != 0 ? (int)id : null, true);
+    }
+
+    /// <summary>Entre os processos do jogo, o que tem janela e ocupa mais memória é o que desenha a imagem.</summary>
+    private static int Renderer(IReadOnlyList<ProcessProbe.Running> own)
+    {
+        if (own.Count == 1) return (int)own[0].Id;
+        var windows = ProcessProbe.WindowOwners();
+        return (int)own.OrderByDescending(p => windows.Contains(p.Id)).ThenByDescending(p => p.WorkingSet).First().Id;
     }
 
     public void Dispose()
