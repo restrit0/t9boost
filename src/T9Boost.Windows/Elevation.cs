@@ -1,0 +1,122 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO.Pipes;
+using System.Security.Principal;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+using T9Boost.Core.Cleaning;
+using T9Boost.Core.Common;
+
+namespace T9Boost.Windows;
+
+/// <summary>Única lista de operações que o processo administrativo aceita. Não existe operação que receba caminho ou comando.</summary>
+public enum ElevatedOperation
+{
+    /// <summary>Executa regras do catálogo compilado, identificadas somente por nome.</summary>
+    Clean,
+
+    /// <summary>Lê desgaste, temperatura e horas de uso das unidades. Não altera nada.</summary>
+    DriveHealth,
+}
+
+public sealed record ElevatedRequest(ElevatedOperation Operation, IReadOnlyList<string> Rules, bool Simulate, string Pipe);
+
+public sealed record DriveHealth(string Name, string? Serial, int? WearPercent, int? TemperatureCelsius, long? PowerOnHours);
+
+public sealed record ElevatedMessage
+{
+    public string? Progress { get; init; }
+    public RuleResult? Rule { get; init; }
+    public IReadOnlyList<DriveHealth>? Drives { get; init; }
+    public string? Error { get; init; }
+    public bool Finished { get; init; }
+}
+
+[JsonSerializable(typeof(ElevatedMessage))]
+public sealed partial class ElevatedJson : JsonSerializerContext;
+
+public static partial class ElevatedProtocol
+{
+    public const string ExecutableName = "T9Boost.Elevado.exe";
+
+    public static string Format(ElevatedRequest r) =>
+        $"--operacao {r.Operation} --regras {(r.Rules.Count == 0 ? "-" : string.Join(',', r.Rules))} --simular {r.Simulate} --canal {r.Pipe}";
+
+    /// <summary>Aceita somente o formato exato acima, com regras existentes que de fato exijam elevação.</summary>
+    public static ElevatedRequest? Parse(string[] args)
+    {
+        if (args is not ["--operacao", var operationText, "--regras", var rulesText, "--simular", var simulateText, "--canal", var pipe]) return null;
+        if (!Enum.GetNames<ElevatedOperation>().Contains(operationText) || !bool.TryParse(simulateText, out var simulate) || !PipeName().IsMatch(pipe)) return null;
+        var operation = Enum.Parse<ElevatedOperation>(operationText);
+        string[] rules = rulesText == "-" ? [] : rulesText.Split(',');
+        if (rules.Any(r => CleaningCatalog.Find(r) is not { RequiresElevation: true })) return null;
+        if (operation == ElevatedOperation.Clean != rules.Length > 0) return null;
+        return new(operation, rules, simulate, pipe);
+    }
+
+    [GeneratedRegex(@"\AT9Boost-[0-9a-f]{32}\z")]
+    private static partial Regex PipeName();
+}
+
+public sealed class ElevationDeclinedException() : Exception("A autorização de administrador não foi concedida.");
+
+/// <summary>
+/// Inicia o processo administrativo sob demanda, com o aviso do Controle de Conta de Usuário, e recebe os resultados por um canal local.
+/// O processo existe apenas durante a operação; o aplicativo principal nunca é executado como administrador.
+/// </summary>
+public sealed class ElevatedRunner(string directory)
+{
+    public string ExecutablePath => Path.Combine(directory, ElevatedProtocol.ExecutableName);
+
+    public static bool IsAdministrator
+    {
+        get
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        }
+    }
+
+    public async Task<IReadOnlyList<ElevatedMessage>> RunAsync(ElevatedOperation operation, IReadOnlyList<string> rules, bool simulate, IProgress<string>? progress, CancellationToken cancellation)
+    {
+        var pipeName = "T9Boost-" + Guid.NewGuid().ToString("N");
+        // CurrentUserOnly recusaria o caso de um administrador diferente aprovar a elevação; a identidade é conferida pelo processo.
+        await using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance);
+        Process process;
+        try
+        {
+            process = Process.Start(new ProcessStartInfo(ExecutablePath, ElevatedProtocol.Format(new(operation, rules, simulate, pipeName)))
+            {
+                UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden, WorkingDirectory = directory,
+            }) ?? throw new InvalidOperationException("O processo administrativo não iniciou.");
+        }
+        catch (Win32Exception e) when (e.NativeErrorCode == 1223)
+        {
+            throw new ElevationDeclinedException();
+        }
+
+        using (process)
+        {
+            using var connect = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            connect.CancelAfter(TimeSpan.FromSeconds(30));
+            await pipe.WaitForConnectionAsync(connect.Token).ConfigureAwait(false);
+            if (!Native.GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var client) || client != process.Id)
+                throw new InvalidOperationException("Um processo desconhecido tentou se conectar ao canal administrativo.");
+
+            var messages = new List<ElevatedMessage>();
+            using var reader = new StreamReader(pipe);
+            while (await reader.ReadLineAsync(cancellation).ConfigureAwait(false) is { } line)
+            {
+                var message = JsonSerializer.Deserialize(line, ElevatedJson.Default.ElevatedMessage)!;
+                if (message.Progress is not null) progress?.Report(message.Progress);
+                else messages.Add(message);
+                if (message.Finished) return messages;
+            }
+
+            LocalLog.Error("O processo administrativo terminou sem confirmar a conclusão.");
+            messages.Add(new() { Error = "O processo administrativo foi interrompido antes de terminar." });
+            return messages;
+        }
+    }
+}

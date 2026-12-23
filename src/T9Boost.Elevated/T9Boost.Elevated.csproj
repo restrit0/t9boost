@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>T9Boost.Elevado</AssemblyName>
+    <RootNamespace>T9Boost.Elevated</RootNamespace>
+    <AssemblyTitle>T9Boost - operações administrativas</AssemblyTitle>
+    <Description>T9Boost - operações administrativas</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\t9boost.ico</ApplicationIcon>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\T9Boost.Windows\T9Boost.Windows.csproj" />
+  </ItemGroup>
+</Project>

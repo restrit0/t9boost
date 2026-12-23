@@ -53,7 +53,7 @@ public sealed class FileOperationService(Journal journal, SafeFileMover mover, I
             return Run(OperationKind.Quarantine, "Envio para a quarentena", items, simulate, progress, cancellation, (item, session, copied) =>
             {
                 if (Authorize(item.File, policy, authorizedRoots) is { } refused) return refused;
-                if (used + item.File.Size > limitBytes) return new(MoveStatus.NotEnoughSpace, "O limite de armazenamento da quarentena foi atingido.");
+                if (limitBytes > 0 && used + item.File.Size > limitBytes) return new(MoveStatus.NotEnoughSpace, "O limite de armazenamento da quarentena foi atingido.");
                 var id = Guid.NewGuid().ToString("N");
                 var destination = item.File.IsDirectory ? "" : Path.Combine(quarantineRoot, now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), id + ContentSuffix);
                 var entry = new JournalItem(id, session, OperationKind.Quarantine, item.File.Path, destination, item.File.Size, item.File.ModifiedUtc, null,

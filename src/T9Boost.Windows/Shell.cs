@@ -1,0 +1,91 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+using T9Boost.Core.Common;
+using T9Boost.Core.Files;
+
+namespace T9Boost.Windows;
+
+/// <summary>Integração com o Windows: abrir arquivos e páginas de configuração, inicialização automática e fechamento de aplicativos.</summary>
+public static partial class Shell
+{
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string RunName = "T9Boost";
+
+    private static readonly string[] SystemTools = ["devmgmt.msc", "eventvwr.msc", "cleanmgr.exe", "dfrgui.exe", "perfmon.exe", "taskmgr.exe"];
+
+    public static bool OpenFile(string path) => Path.Exists(path) && Start(new ProcessStartInfo(path) { UseShellExecute = true });
+
+    public static bool ShowInFolder(string path) =>
+        Path.Exists(path) && !path.Contains('"') && Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"/select,\"{path}\""));
+
+    /// <summary>Abre uma página de Configurações, uma ferramenta oficial da lista ou o repositório do T9Boost. Qualquer outro destino é recusado.</summary>
+    public static bool OpenTool(string target)
+    {
+        if (target.StartsWith("ms-settings:", StringComparison.Ordinal) || target.StartsWith("https://github.com/restrit0/t9boost", StringComparison.Ordinal))
+            return Start(new ProcessStartInfo(target) { UseShellExecute = true });
+        return SystemTools.Contains(target) && Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, target)) { UseShellExecute = true });
+    }
+
+    public static bool StartsWithWindows
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+            return key?.GetValue(RunName) is string;
+        }
+        set
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (value) key.SetValue(RunName, $"\"{Environment.ProcessPath}\" --bandeja");
+            else key.DeleteValue(RunName, throwOnMissingValue: false);
+        }
+    }
+
+    /// <summary>
+    /// Pede que as janelas de um aplicativo se fechem, como clicar no X. O aplicativo pode perguntar sobre trabalhos não salvos
+    /// e até recusar. Nunca encerra processos à força. Retorna quantas janelas receberam o pedido.
+    /// </summary>
+    public static int RequestClose(string executablePath)
+    {
+        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        if (PathGuard.IsInside(executablePath, windows)) return 0;
+        var requested = 0;
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executablePath)))
+            using (process)
+            {
+                try
+                {
+                    if (process.MainWindowHandle != 0 && process.CloseMainWindow()) requested++;
+                }
+                catch (InvalidOperationException)
+                {
+                    // Terminou por conta própria.
+                }
+            }
+
+        return requested;
+    }
+
+    public static bool IsProcessRunning(string name)
+    {
+        var processes = Process.GetProcessesByName(name);
+        foreach (var process in processes) process.Dispose();
+        return processes.Length > 0;
+    }
+
+    private static bool Start(ProcessStartInfo info)
+    {
+        try
+        {
+            using var process = Process.Start(info);
+            return true;
+        }
+        catch (Exception e) when (e is Win32Exception or FileNotFoundException or COMException)
+        {
+            LocalLog.Warn($"Não foi possível abrir {info.FileName}: {e.Message}");
+            return false;
+        }
+    }
+}
