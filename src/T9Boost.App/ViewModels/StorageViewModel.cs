@@ -28,11 +28,11 @@ public sealed partial class LargeFileRow(LargeFile file, ProtectionVerdict verdi
     public string CategoryLabel => FileKinds.Classify(File.Path).Label();
     public bool IsProtected => verdict.IsProtected;
     public bool CanSelect => !IsProtected;
-    public string Protection => IsProtected ? $"Protegido: {verdict.Detail}" : "Pode ser transferido após confirmação";
+    public string Protection => IsProtected ? $"Protegido: {verdict.Detail}" : "Pode ser movido ou excluído após confirmação";
     partial void OnIsSelectedChanged(bool value) => changed();
 }
 
-public sealed record UsageRow(string Name, string Detail, string Size, double Percent);
+public sealed record UsageRow(string Name, string Detail, string Size, double Percent, string? Path = null);
 
 public sealed partial class DuplicateRow(DuplicateFile file, DuplicateSet set) : ObservableObject
 {
@@ -64,13 +64,28 @@ public sealed class DuplicateSet
     public string Detail => $"{Format.Count(Files.Count)} cópias idênticas de {Format.Bytes(Group.Size)}. Recuperável: {Format.Bytes(Group.RecoverableBytes)}";
 }
 
-public sealed partial class StorageViewModel(AppServices services, IUserInterface ui) : PageViewModel(services, ui)
+public sealed partial class StorageViewModel : PageViewModel
 {
     private StorageScanResult? _result;
 
+    public StorageViewModel(AppServices services, IUserInterface ui, CleaningViewModel cleaning, OldFilesViewModel oldFiles) : base(services, ui)
+    {
+        (Cleaning, OldFiles) = (cleaning, oldFiles);
+        // Uma limpeza ou exclusão muda o espaço livre mostrado no topo.
+        cleaning.PropertyChanged += (_, e) => RefreshAfter(e.PropertyName, cleaning);
+        oldFiles.PropertyChanged += (_, e) => RefreshAfter(e.PropertyName, oldFiles);
+        void RefreshAfter(string? property, PageViewModel page)
+        {
+            if (property == nameof(IsBusy) && !page.IsBusy && !IsBusy) RefreshVolumes();
+        }
+    }
+
+    public CleaningViewModel Cleaning { get; }
+    public OldFilesViewModel OldFiles { get; }
+
     [ObservableProperty] private IReadOnlyList<VolumeRow> _volumes = [];
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ScanCommand))] private VolumeRow? _selectedVolume;
-    [ObservableProperty] private string _tab = "Map";
+    [ObservableProperty] private string _tab = "Free";
     [ObservableProperty] private bool _hasScan;
     [ObservableProperty] private string _scanSummary = "";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(UpCommand)), NotifyPropertyChangedFor(nameof(NodePath))] private FolderNode? _node;
@@ -85,12 +100,18 @@ public sealed partial class StorageViewModel(AppServices services, IUserInterfac
     [ObservableProperty] private IReadOnlyList<double> _history = [];
     [ObservableProperty] private string _historyText = "";
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(TransferLargeCommand))] private bool _hasLargeSelection;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(TransferLargeCommand)), NotifyCanExecuteChangedFor(nameof(QuarantineLargeCommand)), NotifyCanExecuteChangedFor(nameof(DeleteLargeCommand))] private bool _hasLargeSelection;
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(QuarantineDuplicatesCommand))] private bool _hasDuplicateSelection;
 
     public string NodePath => Node is null ? "" : $"{Node.FullPath}  ·  {Format.Bytes(Node.Size)}";
 
     public override void OnShown()
+    {
+        RefreshVolumes();
+        Cleaning.OnShown();
+    }
+
+    private void RefreshVolumes()
     {
         var selected = SelectedVolume?.Volume.Root;
         Volumes = [.. HardwareProbe.Volumes().Select(v => new VolumeRow(v))];
@@ -108,9 +129,41 @@ public sealed partial class StorageViewModel(AppServices services, IUserInterfac
     }
 
     partial void OnNodeChanged(FolderNode? value) =>
-        Folders = value is null ? [] : [.. value.Children.OrderByDescending(c => c.Size).Take(200).Select(c => new UsageRow(c.Name, Format.Plural(c.FileCount, "arquivo", "arquivos"), Format.Bytes(c.Size), Percent(c.Size, value.Size)))];
+        Folders = value is null ? [] : [.. value.Children.OrderByDescending(c => c.Size).Take(200).Select(c => new UsageRow(c.Name, Format.Plural(c.FileCount, "arquivo", "arquivos"), Format.Bytes(c.Size), Percent(c.Size, value.Size), c.FullPath))];
 
     [RelayCommand] private void ShowTab(string tab) => Tab = tab;
+    [RelayCommand] private void ChooseCleaning() => Ui.Navigate("Cleaning");
+    [RelayCommand] private void OpenInstalledApps() => _ = Shell.OpenTool("ms-settings:appsfeatures");
+
+    /// <summary>Abre Arquivos antigos na categoria escolhida, onde ficam a seleção, a quarentena e a exclusão.</summary>
+    [RelayCommand]
+    private void ReviewUnused(CategoryFilter? category)
+    {
+        if (OldFiles.HasResults) OldFiles.ShowCategory(category?.Category);
+        Ui.Navigate("OldFiles");
+    }
+
+    /// <summary>Procura arquivos sem uso em uma pasta do mapa e leva à lista para decidir o que fazer.</summary>
+    [RelayCommand]
+    private async Task FindUnused(string folder)
+    {
+        if (OldFiles.IsBusy)
+        {
+            Ui.Notify("Aguarde o fim da análise de arquivos antigos.", NoticeKind.Warning);
+            return;
+        }
+
+        var verdict = await Task.Run(() => Services.CreatePolicy().BeginRevalidation().Check(folder));
+        if (verdict.IsProtected)
+        {
+            await Ui.ConfirmAsync(new("Pasta protegida", $"{folder}\n{verdict.Detail}. O T9Boost não remove arquivos daqui, para não estragar o Windows, um programa ou um projeto.", [], "Entendi",
+                Footnote: "Para programas e jogos que você não usa, desinstale em Liberar espaço > Ver programas instalados. Temporários são tratados em Limpeza.", Cancel: null));
+            return;
+        }
+
+        Ui.Navigate("OldFiles");
+        await OldFiles.ScanFolderAsync(folder);
+    }
 
     private bool CanScan => SelectedVolume is not null;
 
@@ -130,6 +183,8 @@ public sealed partial class StorageViewModel(AppServices services, IUserInterfac
             + (_result.HardLinkedBytesIgnored > 0 ? $" {Format.Bytes(_result.HardLinkedBytesIgnored)} em hard links não foram contados duas vezes." : "");
         HasScan = true;
         RefreshLarge();
+        // A análise do disco já entrega o que pode ser liberado, sem exigir outro clique. Uma lista existente não é trocada.
+        if (!OldFiles.HasResults && !OldFiles.IsBusy && OldFiles.Folders.Any(f => f.IsSelected)) _ = OldFiles.ScanCommand.ExecuteAsync(null);
     });
 
     [RelayCommand]
@@ -156,18 +211,48 @@ public sealed partial class StorageViewModel(AppServices services, IUserInterfac
         if (!await Ui.ConfirmAsync(new(simulate ? "Simular transferência" : "Transferir arquivos", $"{Format.Plural(selected.Count, "arquivo", "arquivos")}, {Format.Bytes(selected.Sum(f => f.File.Size))}, para {destination}.",
                 [.. selected.Take(12).Select(f => new DialogLine(f.Name, f.Size))], simulate ? "Simular" : "Transferir",
                 Footnote: "Cada cópia é verificada antes de o original ser removido. Aplicativos que apontam para o caminho antigo não encontrarão o arquivo; a transferência pode ser desfeita em T9Recovery."))) return;
+        await OperateLargeAsync(simulate ? "Simulando" : "Transferindo", "Transferidos:", selected, (items, roots, progress, cancellation) =>
+            Services.Files.TransferAsync(items, Services.CreatePolicy(), roots, destination, simulate, progress, cancellation));
+    }
+
+    [RelayCommand(CanExecute = nameof(HasLargeSelection))]
+    private async Task QuarantineLarge()
+    {
+        var selected = LargeFiles.Where(f => f.IsSelected).ToList();
+        var settings = Services.Settings.Current;
+        var simulate = settings.SimulationMode;
+        if (!await Ui.ConfirmAsync(new(simulate ? "Simular envio para a quarentena" : "Mover para a quarentena", $"{Format.Plural(selected.Count, "arquivo", "arquivos")}, {Format.Bytes(selected.Sum(f => f.File.Size))}.",
+                [.. selected.Take(12).Select(f => new DialogLine(f.Name, f.Size))], simulate ? "Simular" : "Mover para a quarentena", Footnote: OldFiles.QuarantineHint))) return;
+        await OperateLargeAsync(simulate ? "Simulando" : "Movendo para a quarentena", "Movidos para a quarentena:", selected, (items, roots, progress, cancellation) =>
+            Services.Files.QuarantineAsync(items, Services.CreatePolicy(), roots, Services.QuarantineRoot, settings.QuarantineRetentionDays, settings.QuarantineLimitGb * (1L << 30), simulate, progress, cancellation));
+    }
+
+    [RelayCommand(CanExecute = nameof(HasLargeSelection))]
+    private async Task DeleteLarge()
+    {
+        var selected = LargeFiles.Where(f => f.IsSelected).ToList();
+        var simulate = Services.Settings.Current.SimulationMode;
+        if (!await Ui.ConfirmAsync(new(simulate ? "Simular exclusão definitiva" : "Excluir definitivamente?", $"{Format.Plural(selected.Count, "arquivo", "arquivos")}, {Format.Bytes(selected.Sum(f => f.File.Size))}.",
+                [.. selected.Take(12).Select(f => new DialogLine(f.Name, f.Size))], simulate ? "Simular" : "Excluir definitivamente", Danger: true,
+                Footnote: "Esta lista mostra os maiores arquivos, inclusive os que você usa. Eles serão apagados sem passar pela quarentena nem pela Lixeira e não poderão ser recuperados."))) return;
+        await OperateLargeAsync(simulate ? "Simulando" : "Excluindo definitivamente", "Excluídos definitivamente:", selected, (items, roots, progress, cancellation) =>
+            Services.Files.DeleteAsync(items, Services.CreatePolicy(), roots, simulate, progress, cancellation));
+    }
+
+    private async Task OperateLargeAsync(string text, string success, List<LargeFileRow> selected,
+        Func<IReadOnlyList<OperationItem>, IReadOnlyList<string>, IProgress<OperationProgress>, CancellationToken, Task<OperationReport>> operation)
+    {
         OperationReport? report = null;
-        await RunAsync(simulate ? "Simulando" : "Transferindo", async cancellation =>
+        await RunAsync(text, async cancellation =>
         {
             using var progress = new UiProgress<OperationProgress>(ShowOperation);
-            report = await Services.Files.TransferAsync([.. selected.Select(f => new OperationItem(new(f.File.Path, f.File.Size, f.File.ModifiedUtc), f.CategoryLabel))], Services.CreatePolicy(),
-                [SelectedVolume!.Volume.Root], destination, simulate, progress, cancellation);
+            report = await operation([.. selected.Select(f => new OperationItem(new(f.File.Path, f.File.Size, f.File.ModifiedUtc), f.CategoryLabel))], [_result!.Root.FullPath], progress, cancellation);
         });
         if (report is null) return;
-        if (!simulate) LargeFiles = [.. LargeFiles.Where(f => File.Exists(f.File.Path))];
+        if (!report.Simulated) LargeFiles = [.. LargeFiles.Where(f => File.Exists(f.File.Path))];
         RefreshLarge();
-        OnShown();
-        await ReportAsync(report, "Transferidos:");
+        RefreshVolumes();
+        await ReportAsync(report, success);
     }
 
     [RelayCommand]

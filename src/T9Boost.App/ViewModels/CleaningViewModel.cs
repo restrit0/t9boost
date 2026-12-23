@@ -62,6 +62,9 @@ public sealed partial class CleaningViewModel : PageViewModel
     [ObservableProperty] private string _totalDetail = "Analise para ver o que pode ser limpo.";
     [ObservableProperty] private string? _resultTitle;
 
+    /// <summary>Regras com algo a limpar neste computador, das maiores para as menores.</summary>
+    [ObservableProperty] private IReadOnlyList<RuleRow> _available = [];
+
     public override void OnShown()
     {
         if (!IsAnalyzed && !IsBusy) _ = Analyze();
@@ -75,6 +78,7 @@ public sealed partial class CleaningViewModel : PageViewModel
         foreach (var analysis in await Services.Cleaning.AnalyzeAsync(Services.Guard.Gate, progress, cancellation))
             _rows.First(r => r.Rule.Id == analysis.Rule.Id).Analysis = analysis;
         IsAnalyzed = true;
+        Available = [.. _rows.Where(r => r.Analysis is { } a && (a.Files > 0 || a.SizeUnknown)).OrderByDescending(r => r.Analysis!.Bytes)];
         UpdateTotal();
     });
 

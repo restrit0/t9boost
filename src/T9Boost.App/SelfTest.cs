@@ -147,7 +147,12 @@ internal sealed class SelfTest(App app, AppServices services, string output)
         storage.SelectedVolume = storage.Volumes.FirstOrDefault(v => !v.Volume.IsSystem) ?? storage.SelectedVolume;
         await storage.ScanCommand.ExecuteAsync(null);
         await Task.Delay(500);
+        Capture("ciclo-5-liberar-espaco");
+        Expect(storage.Cleaning.IsAnalyzed && storage.OldFiles.TopCategories.Count > 0, "O Armazenamento não mostrou o que pode ser liberado.");
+        storage.Tab = "Map";
+        await Task.Delay(400);
         Capture("ciclo-5-mapa");
+        await FindUnusedAsync(storage, personal, before.Count);
         storage.Tab = "Large";
         await Task.Delay(400);
         Capture("ciclo-6-maiores");
@@ -159,6 +164,25 @@ internal sealed class SelfTest(App app, AppServices services, string output)
         storage.Tab = "Map";
         await DeleteAsync(old, personal, before.Count);
         Expect(storage.Duplicates.Count == 0 || storage.Duplicates.All(d => d.Files.Any(f => !f.IsSelected)), "Todas as cópias de um grupo ficaram selecionadas.");
+    }
+
+    /// <summary>Do Armazenamento até a lista: a análise avulsa cobre só a pasta pedida e uma pasta do Windows é recusada.</summary>
+    private async Task FindUnusedAsync(StorageViewModel storage, string personal, int total)
+    {
+        var authorized = services.Settings.Current.AuthorizedFolders;
+        await storage.FindUnusedCommand.ExecuteAsync(personal);
+        Expect(app.Model.Page == storage.OldFiles && storage.OldFiles.Rows.Count == total, "A busca a partir do mapa não listou os arquivos da pasta.");
+        Expect(services.Settings.Current.AuthorizedFolders.SequenceEqual(authorized), "A busca avulsa alterou as pastas autorizadas.");
+        app.Model.Navigate("Storage");
+        var refused = storage.FindUnusedCommand.ExecuteAsync(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
+        await Task.Delay(500);
+        Expect(app.Model.Dialog?.Title == "Pasta protegida", "A busca aceitou uma pasta protegida.");
+        app.Model.AnswerCommand.Execute("true");
+        await refused;
+        storage.ReviewUnusedCommand.Execute(storage.OldFiles.TopCategories[0]);
+        Expect(app.Model.Page == storage.OldFiles && storage.OldFiles.Category == storage.OldFiles.TopCategories[0], "Revisar não abriu a categoria escolhida.");
+        storage.OldFiles.ShowCategory(null);
+        app.Model.Navigate("Storage");
     }
 
     /// <summary>A exclusão definitiva precisa atingir somente o item escolhido, e cancelar não pode alterar nada.</summary>

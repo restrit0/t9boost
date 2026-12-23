@@ -42,13 +42,16 @@ public sealed record CleaningRule
     /// <summary>Processos que precisam estar fechados. O T9Boost nunca os encerra: a regra apenas é pulada.</summary>
     public IReadOnlyList<string> BlockingProcesses { get; init; } = [];
 
+    /// <summary>Como chamar esses processos na mensagem ao usuário. Sem valor, usa o nome da regra.</summary>
+    public string? BlockingName { get; init; }
+
     /// <summary>Pastas-alvo. "*" em um segmento significa "qualquer pasta", usado para perfis de navegador.</summary>
     public Func<CleaningEnvironment, IEnumerable<CleaningTarget>> Targets { get; init; } = _ => [];
 
     public bool EnabledByDefault => Risk == CleaningRisk.Safe;
 }
 
-public sealed record CleaningEnvironment(string WindowsDirectory, string ProgramData, string LocalAppData, string RoamingAppData, string TempDirectory);
+public sealed record CleaningEnvironment(string WindowsDirectory, string ProgramData, string LocalAppData, string RoamingAppData, string TempDirectory, string SystemDrive);
 
 /// <summary>
 /// Lista fechada de regras. Não existe limpeza "genérica": cada pasta está aqui por um motivo documentado em docs/REGRAS-DE-LIMPEZA.md.
@@ -153,6 +156,7 @@ public static class CleaningCatalog
         new()
         {
             Id = "app.adobe.media", Group = CleaningGroup.Applications, Name = "Cache de mídia da Adobe", Risk = CleaningRisk.Optional,
+            BlockingName = "Premiere, o After Effects, o Media Encoder e o Audition",
             BlockingProcesses = ["Adobe Premiere Pro", "AfterFX", "Adobe Media Encoder", "Adobe Audition"],
             Description = "Arquivos de aceleração do Premiere, After Effects e Media Encoder criados há mais de 30 dias. Projetos não são alterados; mídias antigas serão reprocessadas ao abrir.",
             Targets = e =>
@@ -160,6 +164,13 @@ public static class CleaningCatalog
                 new(Path.Combine(e.RoamingAppData, "Adobe", "Common", "Media Cache Files"), Month),
                 new(Path.Combine(e.RoamingAppData, "Adobe", "Common", "Peak Files"), Month),
             ],
+        },
+        new()
+        {
+            Id = "app.adobe.installers", Group = CleaningGroup.Applications, Name = "Instaladores temporários da Adobe", Risk = CleaningRisk.Optional,
+            BlockingProcesses = ["Adobe Installer", "Set-up"], BlockingName = "instalador da Adobe",
+            Description = "Pasta adobeTemp, na raiz do disco do Windows: sobras de instalações e atualizações da Creative Cloud com mais de 7 dias. Os programas instalados não são alterados; a Creative Cloud pode pedir login novamente.",
+            Targets = e => [new(Path.Combine(e.SystemDrive, "adobeTemp"), Week)],
         },
         new()
         {

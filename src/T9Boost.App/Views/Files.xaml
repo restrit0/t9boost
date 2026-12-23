@@ -184,7 +184,7 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
             <StackPanel>
                 <TextBlock Style="{StaticResource PageTitle}" Text="Armazenamento" />
-                <TextBlock Style="{StaticResource PageSubtitle}" Text="Mostra o que ocupa cada disco. A análise só lê; mover arquivos depende da sua confirmação." />
+                <TextBlock Style="{StaticResource PageSubtitle}" Text="Mostra o que ocupa cada disco e o que dá para liberar. Nada é removido sem a sua confirmação." />
             </StackPanel>
             <DockPanel Grid.Row="1" Margin="0,16,0,0">
                 <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Analisar disco" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}" VerticalAlignment="Center" Margin="14,0,0,0" />
@@ -204,6 +204,7 @@
             <ContentPresenter Grid.Row="2" Content="{Binding}" ContentTemplate="{StaticResource Busy}" />
             <Border Grid.Row="3" Style="{StaticResource SegmentBar}" Margin="0,14,0,0">
                 <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource Segment}" GroupName="Storage" Content="Liberar espaço" Command="{Binding ShowTabCommand}" CommandParameter="Free" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Free'}" />
                     <RadioButton Style="{StaticResource Segment}" GroupName="Storage" Content="Mapa" Command="{Binding ShowTabCommand}" CommandParameter="Map" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Map'}" />
                     <RadioButton Style="{StaticResource Segment}" GroupName="Storage" Content="Maiores arquivos" Command="{Binding ShowTabCommand}" CommandParameter="Large" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Large'}" />
                     <RadioButton Style="{StaticResource Segment}" GroupName="Storage" Content="Tipos" Command="{Binding ShowTabCommand}" CommandParameter="Types" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Types'}" />
@@ -211,6 +212,78 @@
                     <RadioButton Style="{StaticResource Segment}" GroupName="Storage" Content="Histórico" Command="{Binding ShowTabCommand}" CommandParameter="History" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=History'}" />
                 </StackPanel>
             </Border>
+            <!-- Liberar espaço -->
+            <Grid Grid.Row="4" Margin="0,14,0,0" Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Free'}">
+                <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Card}" DataContext="{Binding Cleaning}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top">
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Temporários e caches" />
+                            <TextBlock Style="{StaticResource Figure}" Text="{Binding Total}" Margin="0,4,0,0" />
+                            <TextBlock Style="{StaticResource Caption}" Text="{Binding TotalDetail}" />
+                            <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource Text}" Text="{Binding ResultTitle}" Margin="0,6,0,0" Visibility="{Binding ResultTitle, Converter={StaticResource Show}}" />
+                            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Busy}" />
+                        </StackPanel>
+                        <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,12,0,0" IsEnabled="{Binding IsIdle}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Limpar agora" Command="{Binding ExecuteCommand}" ToolTip="Mostra o total e pede confirmação antes de limpar" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Ver detalhes" Command="{Binding DataContext.ChooseCleaningCommand, RelativeSource={RelativeSource AncestorType=Grid}}" Margin="0,0,8,0" />
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,-10,0" Padding="0,0,10,0">
+                            <ItemsControl ItemsSource="{Binding Available}" Focusable="False" AutomationProperties.Name="Itens que podem ser limpos">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,6" ToolTip="{Binding Rule.Description}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.Name="{Binding Rule.Name}" />
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Style="{StaticResource Body}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding Rule.Name}" />
+                                                <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource Warn}" Text="{Binding Note}" Visibility="{Binding IsBlocked, Converter={StaticResource Show}}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource Body}" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Size}" Margin="12,0,0,0" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource Card}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" DataContext="{Binding OldFiles}">
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Arquivos que você não usa" />
+                            <TextBlock Style="{StaticResource Figure}" Text="{Binding Total}" Margin="0,4,0,0" />
+                            <TextBlock Style="{StaticResource Caption}" Text="{Binding TotalDetail}" />
+                            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Busy}" />
+                        </StackPanel>
+                        <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,12,0,0" IsEnabled="{Binding OldFiles.IsIdle}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Escolher o que apagar" Command="{Binding ReviewUnusedCommand}" Visibility="{Binding OldFiles.HasResults, Converter={StaticResource Show}}" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Procurar agora" Command="{Binding OldFiles.ScanCommand}" Visibility="{Binding OldFiles.HasResults, Converter={StaticResource Show}, ConverterParameter=not}" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Mudar pastas e período" Command="{Binding ReviewUnusedCommand}" Margin="0,0,8,0" />
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,-10,0" Padding="0,0,10,0">
+                            <ItemsControl ItemsSource="{Binding OldFiles.TopCategories}" Focusable="False" AutomationProperties.Name="Categorias sem uso">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,3">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="Revisar" Command="{Binding DataContext.ReviewUnusedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Margin="12,0,0,0" />
+                                            <StackPanel VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding Label}" /><TextBlock Style="{StaticResource Caption}" Text="{Binding Detail}" /></StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource Card}" Padding="18,10" Margin="0,14,0,0">
+                    <WrapPanel>
+                        <TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" VerticalAlignment="Center" Text="Mais espaço" Margin="0,0,10,0" />
+                        <Button Style="{StaticResource Link}" Content="Maiores arquivos" Command="{Binding ShowTabCommand}" CommandParameter="Large" />
+                        <Button Style="{StaticResource Link}" Content="Arquivos repetidos" Command="{Binding ShowTabCommand}" CommandParameter="Duplicates" />
+                        <Button Style="{StaticResource Link}" Content="Ver programas instalados" Command="{Binding OpenInstalledAppsCommand}" ToolTip="Abre as Configurações do Windows para desinstalar o que você não usa" />
+                    </WrapPanel>
+                </Border>
+            </Grid>
             <!-- Mapa -->
             <Grid Grid.Row="4" Margin="0,14,0,0" Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Map'}">
                 <TextBlock Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" Text="Escolha um disco e clique em Analisar disco para montar o mapa." Visibility="{Binding HasScan, Converter={StaticResource Show}, ConverterParameter=not}" />
@@ -231,6 +304,8 @@
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE81C;" ToolTip="Procurar arquivos sem uso nesta pasta" AutomationProperties.Name="Procurar arquivos sem uso nesta pasta" Command="{Binding DataContext.FindUnusedCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding Path}" Margin="0,0,-6,0" />
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE838;" ToolTip="Mostrar no Explorador" AutomationProperties.Name="Mostrar no Explorador" Command="{Binding DataContext.ShowInFolderCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding Path}" Margin="0" />
                                         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE76C;" ToolTip="Abrir no mapa" AutomationProperties.Name="Abrir no mapa" Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Margin="6,0,-6,0" />
                                         <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Usage}" />
                                     </DockPanel>
@@ -244,7 +319,11 @@
             <Border Grid.Row="4" Margin="0,14,0,0" Style="{StaticResource Card}" Padding="8,10" Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Large'}">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Bottom" Margin="10,10,10,2">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Transferir para outro disco" Command="{Binding TransferLargeCommand}" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding IsIdle}">
+                            <Button Style="{StaticResource Danger}" Content="Excluir definitivamente" Command="{Binding DeleteLargeCommand}" ToolTip="Apaga do computador agora. Não pode ser desfeito." Margin="0,0,8,0" />
+                            <Button Style="{StaticResource Secondary}" Content="Transferir" Command="{Binding TransferLargeCommand}" ToolTip="Move para uma pasta em outro disco" Margin="0,0,8,0" />
+                            <Button Style="{StaticResource Primary}" Content="Mover para a quarentena" Command="{Binding QuarantineLargeCommand}" ToolTip="Guarda por um prazo e permite restaurar" />
+                        </StackPanel>
                         <StackPanel><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="{Binding LargeSelection}" /><TextBlock Style="{StaticResource Caption}" Text="Itens com cadeado são protegidos. Para jogos, use a migração da Steam ou do launcher." /></StackPanel>
                     </DockPanel>
                     <Grid>

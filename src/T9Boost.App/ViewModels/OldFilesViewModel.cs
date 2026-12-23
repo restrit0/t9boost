@@ -109,6 +109,11 @@ public sealed partial class OldFilesViewModel : PageViewModel
     [ObservableProperty] private IReadOnlyList<FileRow> _rows = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFocused))] private FileRow? _focused;
     [ObservableProperty] private bool _hasResults;
+    [ObservableProperty] private string _total = "—";
+    [ObservableProperty] private string _totalDetail = "Ainda não analisado.";
+
+    /// <summary>Categorias que mais ocupam espaço, para o resumo do Armazenamento.</summary>
+    [ObservableProperty] private IReadOnlyList<CategoryFilter> _topCategories = [];
     [ObservableProperty] private string _scanSummary = "";
     [ObservableProperty] private string _protectedSummary = "";
     [ObservableProperty] private bool? _allVisibleSelected = false;
@@ -172,16 +177,30 @@ public sealed partial class OldFilesViewModel : PageViewModel
     }
 
     [RelayCommand]
-    private Task Scan() => RunAsync("Preparando a análise", async cancellation =>
+    private Task Scan()
     {
         var roots = Folders.Where(f => f.IsSelected).Select(f => f.Path).ToList();
         if (roots.Count == 0)
         {
             Ui.Notify("Marque ao menos uma pasta para analisar.", NoticeKind.Warning);
-            return;
+            return Task.CompletedTask;
         }
 
         SaveFolders();
+        return ScanAsync(roots, "");
+    }
+
+    /// <summary>Análise avulsa de uma pasta escolhida no Armazenamento. Não altera as pastas autorizadas.</summary>
+    public Task ScanFolderAsync(string folder) => ScanAsync([folder], $"Somente em {folder}. ");
+
+    public void ShowCategory(FileCategory? category)
+    {
+        (MinimumSize, Search) = (Sizes[0], "");
+        Category = Categories.FirstOrDefault(c => c.Category == category) ?? Categories.FirstOrDefault();
+    }
+
+    private Task ScanAsync(IReadOnlyList<string> roots, string scope) => RunAsync("Preparando a análise", async cancellation =>
+    {
         if (IsCustomPeriod && (!int.TryParse(CustomDays, out var custom) || custom is < 1 or > 36500))
         {
             Ui.Notify("Informe o período personalizado em dias, a partir de 1.", NoticeKind.Warning);
@@ -201,7 +220,7 @@ public sealed partial class OldFilesViewModel : PageViewModel
         _scannedRoots = roots;
         _all = [.. result.Candidates.Select(c => new FileRow(c, this))];
         HasResults = true;
-        ScanSummary = $"{Format.Plural(_all.Count, "candidato", "candidatos")} entre {Format.Plural(result.FilesAnalyzed, "arquivo analisado", "arquivos analisados")} em {Format.Duration(result.Duration)}."
+        ScanSummary = $"{scope}{Format.Plural(_all.Count, "candidato", "candidatos")} entre {Format.Plural(result.FilesAnalyzed, "arquivo analisado", "arquivos analisados")} em {Format.Duration(result.Duration)}."
             + (result.UnreadableDirectories > 0 ? $" {Format.Plural(result.UnreadableDirectories, "pasta não pôde", "pastas não puderam")} ser lida(s)." : "")
             + (reliable ? "" : " O Windows não registra o último acesso neste computador; por isso a confiança é menor.");
         ProtectedSummary = result.ProtectedItems.Count == 0 ? "" : "Protegidos e fora da lista: " + string.Join(", ", result.ProtectedItems.OrderByDescending(p => p.Value).Select(p => $"{Label(p.Key)} ({Format.Count(p.Value)})")) + ".";
@@ -330,6 +349,10 @@ public sealed partial class OldFilesViewModel : PageViewModel
         Categories = [new(null, "Todos", _all.Count, _all.Sum(r => r.File.Size)),
             .. _all.GroupBy(r => r.File.Category).Select(g => new CategoryFilter(g.Key, g.Key.Label(), g.Count(), g.Sum(r => r.File.Size))).OrderByDescending(c => c.Bytes)];
         Category = Categories.FirstOrDefault(c => c.Category == previous) ?? Categories[0];
+        TopCategories = [.. Categories.Skip(1).Take(5)];
+        Total = Format.Bytes(Categories[0].Bytes);
+        TotalDetail = _all.Count == 0 ? "Nenhum arquivo sem uso no período escolhido."
+            : $"{Format.Plural(_all.Count, "arquivo", "arquivos")} sem uso há {(IsCustomPeriod ? $"{CustomDays} dias" : Period.Label)} em {(_scannedRoots.Count == 1 ? _scannedRoots[0] : $"{_scannedRoots.Count} pastas")}.";
         _updatingFilters = false;
         RebuildExtensions();
         ApplyFilter();

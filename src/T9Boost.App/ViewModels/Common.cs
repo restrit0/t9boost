@@ -106,7 +106,7 @@ public abstract partial class PageViewModel(AppServices services, IUserInterface
     protected async Task ReportAsync(OperationReport report, string success)
     {
         var kind = report.Status switch { SessionStatus.Completed => NoticeKind.Success, SessionStatus.Failed => NoticeKind.Error, _ => NoticeKind.Warning };
-        var summary = report.Completed == 0 ? "Nenhum arquivo foi movido." : $"{(report.Simulated ? "Simulação: " : "")}{success} {Format.Plural(report.Completed, "item", "itens")}, {Format.Bytes(report.Bytes)}.";
+        var summary = report.Completed == 0 ? "Nenhum arquivo foi alterado." : $"{(report.Simulated ? "Simulação: " : "")}{success} {Format.Plural(report.Completed, "item", "itens")}, {Format.Bytes(report.Bytes)}.";
         if (!report.HasFailures)
         {
             Ui.Notify(summary, kind);

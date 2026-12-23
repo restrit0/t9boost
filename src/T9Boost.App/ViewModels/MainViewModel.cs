@@ -76,7 +76,7 @@ public sealed partial class MainViewModel : ObservableObject, IUserInterface
             new("OTIMIZAÇÕES",
             [
                 new("Cleaning", "Limpeza", "\uEA99", () => new CleaningViewModel(services, this)), new("OldFiles", "Arquivos antigos", "\uE81C", () => new OldFilesViewModel(services, this)),
-                new("Storage", "Armazenamento", "\uEDA2", () => new StorageViewModel(services, this)), new("Memory", "Memória RAM", "\uE964", () => new MemoryViewModel(services, this)),
+                new("Storage", "Armazenamento", "\uEDA2", () => new StorageViewModel(services, this, (CleaningViewModel)PageOf("Cleaning"), (OldFilesViewModel)PageOf("OldFiles"))), new("Memory", "Memória RAM", "\uE964", () => new MemoryViewModel(services, this)),
                 new("Hardware", "Hardware", "\uE950", () => new HardwareViewModel(services, this)),
             ]),
             new("SEGURANÇA",
@@ -106,6 +106,9 @@ public sealed partial class MainViewModel : ObservableObject, IUserInterface
 
     public IReadOnlyList<NavGroup> Groups { get; }
     public IReadOnlyList<NavItem> Items { get; }
+
+    /// <summary>A página é criada no primeiro uso, depois da primeira configuração, e é sempre a mesma instância do menu.</summary>
+    private PageViewModel PageOf(string key) => Items.First(i => i.Key == key).Page;
 
     [ObservableProperty] private PageViewModel _page;
     [ObservableProperty] private bool _isSidebarCollapsed;

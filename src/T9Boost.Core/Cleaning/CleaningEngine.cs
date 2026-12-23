@@ -68,7 +68,7 @@ public sealed class CleaningEngine(CleaningEnvironment environment, IFilePlatfor
     }
 
     private string? BlockedBy(CleaningRule rule) =>
-        rule.BlockingProcesses.Any(isProcessRunning) ? $"Feche o {rule.Name} para limpar este item" : null;
+        rule.BlockingProcesses.Any(isProcessRunning) ? $"Feche o {rule.BlockingName ?? rule.Name} para limpar este item" : null;
 
     private readonly record struct Candidate(string Path, long Length, DateTime ModifiedUtc, TimeSpan MinimumAge);
 

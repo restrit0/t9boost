@@ -1,5 +1,5 @@
 ﻿; Instalador do T9Boost. Compilado pelo GitHub Actions:
-;   ISCC /DVersao=0.1.0-beta.2 /DVersaoNumerica=0.1.0.0 /DOrigem=..\publish /DSaida=..\dist T9Boost.iss
+;   ISCC /DVersao=0.1.0-beta.3 /DVersaoNumerica=0.1.0.0 /DOrigem=..\publish /DSaida=..\dist T9Boost.iss
 #ifndef Versao
   #error Informe /DVersao
 #endif

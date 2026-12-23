@@ -63,7 +63,7 @@ public static class WindowsLocations
         };
     }
 
-    public static CleaningEnvironment CleaningEnvironment(SystemLocations l) => new(l.WindowsDirectory, l.ProgramData, l.LocalAppData, l.RoamingAppData, l.TempDirectory);
+    public static CleaningEnvironment CleaningEnvironment(SystemLocations l) => new(l.WindowsDirectory, l.ProgramData, l.LocalAppData, l.RoamingAppData, l.TempDirectory, Path.GetPathRoot(l.WindowsDirectory)!);
 
     /// <summary>
     /// Informa se o NTFS está atualizando a data de último acesso. Por padrão o Windows 11 a desativa em volumes de sistema grandes.

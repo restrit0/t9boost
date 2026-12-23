@@ -29,6 +29,7 @@ Em navegadores e aplicativos baseados em Chromium, somente `Cache\Cache_Data`, `
 | `app.discord`, `app.claude` | Discord e Claude | Segura |
 | `app.spotify` | Cache da interface; músicas offline ficam | Segura |
 | `app.adobe.media` | Cache de mídia do Premiere e After Effects, criado há mais de 30 dias | Opcional |
+| `app.adobe.installers` | Sobras de instalação da Creative Cloud em `C:\adobeTemp`, com mais de 7 dias | Opcional |
 | `dev.vscode`, `dev.githubdesktop` | Visual Studio Code e GitHub Desktop | Segura |
 | `dev.npm` | Pacotes baixados pelo npm há mais de 30 dias | Opcional |
 
@@ -45,6 +46,10 @@ Em navegadores e aplicativos baseados em Chromium, somente `Cache\Cache_Data`, `
 - **Caches de shaders** (DirectX, NVIDIA, AMD e Steam): apagá-los causa travamentos em jogos até a reconstrução.
 - **Prefetch**: o Windows o usa para abrir programas mais rápido.
 - **Registro**: remover entradas antigas não melhora o desempenho.
+
+## Origem da regra `app.adobe.installers`
+
+Um funcionário da Adobe confirma, no [fórum oficial](https://community.adobe.com/t5/creative-cloud-desktop-discussions/adobetemp-folder-in-c-drive/td-p/13338819), que a `adobeTemp` guarda temporários criados ao baixar atualizações e pode ser apagada. Há relato de que a Creative Cloud pede login uma vez depois disso; por isso a regra é opcional.
 
 ## Ainda sem regra
 

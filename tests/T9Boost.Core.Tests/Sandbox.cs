@@ -44,7 +44,7 @@ public sealed class Sandbox : IDisposable
     public Database Database { get; }
     public Journal Journal { get; }
     public ProtectionPolicy Policy => new(Locations);
-    public CleaningEnvironment CleaningEnvironment => new(Locations.WindowsDirectory, Locations.ProgramData, Locations.LocalAppData, Locations.RoamingAppData, Locations.TempDirectory);
+    public CleaningEnvironment CleaningEnvironment => new(Locations.WindowsDirectory, Locations.ProgramData, Locations.LocalAppData, Locations.RoamingAppData, Locations.TempDirectory, Root);
 
     public static DateTime Old => DateTime.UtcNow.AddMonths(-8);
 

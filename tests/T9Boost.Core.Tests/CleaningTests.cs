@@ -49,6 +49,22 @@ public class CleaningTests
     }
 
     [Fact]
+    public void AdobeInstallerLeftoversRespectAgeAndRunningInstaller()
+    {
+        using var box = new Sandbox();
+        var old = Sandbox.Write(Path.Combine(box.Root, "adobeTemp", "ETR1", "pacote.pimx"));
+        var recent = Sandbox.Write(Path.Combine(box.Root, "adobeTemp", "ETR2", "baixando.zip"), date: DateTime.UtcNow.AddDays(-2));
+        var sibling = Sandbox.Write(Path.Combine(box.Root, "outra", "pacote.pimx"));
+
+        Assert.Contains("instalador da Adobe", Run(box, "app.adobe.installers", running: "Set-up").Message);
+        Assert.True(File.Exists(old));
+        // A data de criação só pode ser retroagida em todos os sistemas no Windows; fora dele, o arquivo conta como recente.
+        Assert.Equal(OperatingSystem.IsWindows() ? 1 : Run(box, "app.adobe.installers", simulate: true).Removed, Run(box, "app.adobe.installers").Removed);
+        if (OperatingSystem.IsWindows()) Assert.False(File.Exists(old));
+        Assert.True(File.Exists(recent) && File.Exists(sibling));
+    }
+
+    [Fact]
     public void RunningApplicationBlocksTheRule()
     {
         using var box = new Sandbox();
@@ -93,7 +109,7 @@ public class CleaningTests
     public void CatalogStaysInsideDisposableFolders()
     {
         using var box = new Sandbox();
-        string[] disposable = ["Temp", "CrashDumps", "WER", "Minidump", "LiveKernelReports", "INetCache", "Explorer", "Cache_Data", "Code Cache", "GPUCache", "cache2", "Media Cache Files", "Peak Files", "_cacache"];
+        string[] disposable = ["Temp", "CrashDumps", "WER", "Minidump", "LiveKernelReports", "INetCache", "Explorer", "Cache_Data", "Code Cache", "GPUCache", "cache2", "Media Cache Files", "Peak Files", "_cacache", "adobeTemp"];
         Assert.Equal(CleaningCatalog.All.Count, CleaningCatalog.All.Select(r => r.Id).Distinct().Count());
         foreach (var rule in CleaningCatalog.All)
         {

@@ -2,6 +2,14 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.3
+
+- Armazenamento agora abre em **Liberar espaço**: mostra os temporários e caches, com o botão **Limpar agora**, e os arquivos sem uso por categoria, com acesso direto à lista para apagar.
+- No mapa, cada pasta tem **Procurar arquivos sem uso** e **Mostrar no Explorador**.
+- Em **Maiores arquivos**, além de transferir, é possível mover para a quarentena ou excluir definitivamente.
+- Nova regra de limpeza, opcional: instaladores temporários da Adobe (`C:\adobeTemp`).
+- Atalho para desinstalar programas pelas Configurações do Windows.
+
 ## 0.1.0-beta.2
 
 - Arquivos antigos agora tem **Excluir definitivamente**, que apaga do computador sem passar pela quarentena. Pede confirmação, mostra o que será apagado e avisa se houver itens selecionados escondidos por um filtro.
