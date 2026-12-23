@@ -81,7 +81,7 @@
                     </DockPanel>
                 </Border>
                 <Border CornerRadius="12" Padding="16,10" Margin="0,0,0,10" Background="{DynamicResource AccentSoft}" Visibility="{Binding RunningGame, Converter={StaticResource Show}}">
-                    <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource Text}"><Run Text="{Binding RunningGame, Mode=OneWay}" /><Run Text="em execução. Análises do T9Boost estão pausadas até o jogo fechar." /></TextBlock>
+                    <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource Text}"><Run Text="{Binding RunningGame, Mode=OneWay}" /><Run Text=" em execução. Análises do T9Boost estão pausadas até o jogo fechar." /></TextBlock>
                 </Border>
             </StackPanel>
             <ContentControl Grid.Row="2" x:Name="PageHost" Content="{Binding Page}" Focusable="False" />

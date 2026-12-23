@@ -52,18 +52,20 @@ public static partial class Shell
         var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         if (PathGuard.IsInside(executablePath, windows)) return 0;
         var requested = 0;
-        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executablePath)))
-            using (process)
+        foreach (var id in ProcessProbe.WindowOwners())
+        {
+            // O nome não basta: outro programa pode ter um executável com o mesmo nome.
+            if (!PathGuard.Comparer.Equals(ProcessProbe.PathOf(id), executablePath)) continue;
+            try
             {
-                try
-                {
-                    if (process.MainWindowHandle != 0 && process.CloseMainWindow()) requested++;
-                }
-                catch (InvalidOperationException)
-                {
-                    // Terminou por conta própria.
-                }
+                using var process = Process.GetProcessById((int)id);
+                if (process.CloseMainWindow()) requested++;
             }
+            catch (Exception e) when (e is InvalidOperationException or ArgumentException)
+            {
+                // Terminou por conta própria.
+            }
+        }
 
         return requested;
     }

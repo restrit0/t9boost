@@ -65,7 +65,11 @@ public sealed record MemorySample(long Total, long Available, long Cached, long 
 }
 
 /// <summary>Consumo somado de todos os processos de um mesmo aplicativo.</summary>
-public sealed record AppUsage(string Name, string? Path, int Processes, long PrivateBytes, double CpuPercent);
+public sealed record AppUsage(string Name, string? Path, int Processes, long PrivateBytes, double CpuPercent)
+{
+    /// <summary>Tem janela aberta e, portanto, pode receber um pedido para fechar. Serviços e antivírus não têm.</summary>
+    public bool HasWindow { get; init; }
+}
 
 public sealed record DeviceProblem(string Name, int ErrorCode);
 

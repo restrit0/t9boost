@@ -24,9 +24,14 @@ function Conferir([bool] $condicao, [string] $descricao) {
     }
     Write-Host "ok  $descricao"
 }
-function Instalar([string[]] $argumentos) {
-    (Start-Process $Instalador -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$registroDeInstalacao") + $argumentos) -Wait -PassThru).ExitCode
+# Start-Process -Wait esperaria também o T9Boost aberto pelo instalador; aqui só interessa o próprio processo.
+function Executar([string] $programa, [string[]] $argumentos) {
+    $processo = Start-Process $programa -ArgumentList $argumentos -PassThru
+    [void] $processo.Handle
+    if (-not $processo.WaitForExit(120000)) { $processo.Kill($true); throw "FALHOU: $programa não terminou em 2 minutos" }
+    $processo.ExitCode
 }
+function Instalar([string[]] $argumentos) { Executar $Instalador (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$registroDeInstalacao") + $argumentos) }
 function EmExecucao { $null -ne (Get-Process T9Boost -ErrorAction SilentlyContinue) }
 function Aguardar([scriptblock] $condicao) { foreach ($i in 1..60) { if (& $condicao) { return $true }; Start-Sleep -Milliseconds 500 }; return $false }
 function Inicializacao { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).T9Boost }
@@ -53,7 +58,7 @@ Set-Content (Join-Path $quarentena 'pessoal.t9q') 'arquivo pessoal'
 Start-Process $executavel '--bandeja'
 Conferir (Aguardar { (EmExecucao) -and (Test-Path (Join-Path $dados 't9boost.db')) }) 'abre na bandeja e cria os dados locais'
 Start-Sleep 3
-Start-Process $executavel '--bandeja' -Wait
+[void](Executar $executavel '--bandeja')
 Conferir (@(Get-Process T9Boost).Count -eq 1) 'não abre um segundo processo'
 $criado = (Get-Item (Join-Path $dados 't9boost.db')).CreationTimeUtc
 Remove-Item $atalhos[0]
@@ -66,13 +71,13 @@ Conferir ($null -ne (Inicializacao)) 'preserva a escolha de iniciar com o Window
 Conferir (-not (Select-String -Path (Join-Path $dados 'logs\*') -Pattern ' ERRO ' -Quiet)) 'nenhum erro no registro local'
 
 Write-Host '== Atualização iniciada pelo próprio T9Boost'
-Conferir ((Start-Process $Instalador -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/T9UPDATE=1' -Wait -PassThru).ExitCode -eq 0) 'instala em modo silencioso'
+Conferir ((Executar $Instalador '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/T9UPDATE=1') -eq 0) 'instala em modo silencioso'
 Conferir (Aguardar { EmExecucao }) 'reabre o T9Boost ao terminar'
 Start-Sleep 5
 Conferir (EmExecucao) 'continua aberto'
 
 Write-Host '== Desinstalação com o aplicativo aberto'
-Conferir ((Start-Process (Join-Path $pasta 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru).ExitCode -eq 0) 'desinstala'
+Conferir ((Executar (Join-Path $pasta 'unins000.exe') '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -eq 0) 'desinstala'
 Conferir (Aguardar { -not (Test-Path $executavel) }) 'remove o programa'
 Conferir (-not (Test-Path $registro)) 'remove da lista de aplicativos'
 Conferir (-not (Test-Path $atalhos[1])) 'remove o atalho do Menu Iniciar'

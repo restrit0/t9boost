@@ -147,6 +147,9 @@ public sealed partial class MainViewModel : ObservableObject, IUserInterface
         _services.Settings.Update(s => s with { SidebarCollapsed = IsSidebarCollapsed });
     }
 
+    /// <summary>Em janelas estreitas o menu se recolhe para dar espaço ao conteúdo, sem mudar a preferência salva.</summary>
+    public void AdaptSidebar(bool narrow) => IsSidebarCollapsed = narrow || _services.Settings.Current.SidebarCollapsed;
+
     [RelayCommand] private void StopSimulation() => _services.Settings.Update(s => s with { SimulationMode = false });
     [RelayCommand] private void Answer(string confirmed) => _answer?.TrySetResult(confirmed == "true");
 

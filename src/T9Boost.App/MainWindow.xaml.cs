@@ -20,6 +20,11 @@ public partial class MainWindow : Window
         main.PropertyChanged += OnMainChanged;
         Closed += (_, _) => main.PropertyChanged -= OnMainChanged;
         StateChanged += (_, _) => ApplyState();
+        SizeChanged += (_, e) =>
+        {
+            const double narrow = 1200;
+            if (e.PreviousSize.Width == 0 || e.PreviousSize.Width < narrow != e.NewSize.Width < narrow) main.AdaptSidebar(e.NewSize.Width < narrow);
+        };
         SourceInitialized += (_, _) =>
         {
             // Cantos arredondados do Windows 11, mesmo com a barra de título própria.

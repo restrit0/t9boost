@@ -104,7 +104,7 @@
                                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate><DataTemplate><Border Style="{StaticResource Pill}" Margin="0,0,6,6" Padding="11,5" ToolTip="{Binding Launcher}"><TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource Text}" Text="{Binding Name}" /></Border></DataTemplate></ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="Com um jogo aberto, o T9Boost suspende as próprias análises. A otimização por jogo, começando pelo CS2, chega na versão 1.0." />
+                                    <TextBlock Style="{StaticResource Caption}" Margin="0,8,90,0" Text="Com um jogo aberto, o T9Boost suspende as próprias análises. A otimização por jogo, começando pelo CS2, chega na versão 1.0." />
                                 </StackPanel>
                             </Grid>
                         </Border>

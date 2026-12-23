@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using T9Boost.Core.Diagnostics;
 
 namespace T9Boost.Windows;
@@ -19,14 +20,15 @@ public sealed unsafe class ProcessProbe
         var samples = Snapshot();
         var now = Stopwatch.GetTimestamp();
         var elapsed = _previousStamp == 0 ? 0 : Stopwatch.GetElapsedTime(_previousStamp, now).Ticks * (double)Environment.ProcessorCount;
+        var withWindow = WindowOwners();
         var current = samples.ToDictionary(s => (s.Id, s.Created), s => s.CpuTime);
         var result = samples.Where(s => s.Id > 4).Select(s =>
         {
             var identity = _identities.GetOrAdd((s.Id, s.Created), _ => Identify(s));
             var cpu = elapsed > 0 && _previous.TryGetValue((s.Id, s.Created), out var before) ? 100.0 * (s.CpuTime - before) / elapsed : 0;
-            return (identity.Name, identity.Path, s.PrivateWorkingSet, Cpu: cpu);
+            return (identity.Name, identity.Path, s.PrivateWorkingSet, Cpu: cpu, Window: withWindow.Contains(s.Id));
         }).GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new AppUsage(g.Key, g.Select(p => p.Path).FirstOrDefault(p => p is not null), g.Count(), g.Sum(p => p.PrivateWorkingSet), Math.Clamp(g.Sum(p => p.Cpu), 0, 100)))
+            .Select(g => new AppUsage(g.Key, g.Select(p => p.Path).FirstOrDefault(p => p is not null), g.Count(), g.Sum(p => p.PrivateWorkingSet), Math.Clamp(g.Sum(p => p.Cpu), 0, 100)) { HasWindow = g.Any(p => p.Window) })
             .OrderByDescending(a => a.PrivateBytes).ToList();
 
         foreach (var gone in _identities.Keys.Where(k => !current.ContainsKey(k)).ToList()) _identities.TryRemove(gone, out _);
@@ -56,7 +58,32 @@ public sealed unsafe class ProcessProbe
         }
     }
 
-    private static string? PathOf(uint id)
+    /// <summary>Processos com uma janela principal visível.</summary>
+    internal static HashSet<uint> WindowOwners()
+    {
+        var owners = new HashSet<uint>();
+        var handle = GCHandle.Alloc(owners);
+        try
+        {
+            Native.EnumWindows(&Visit, GCHandle.ToIntPtr(handle));
+        }
+        finally
+        {
+            handle.Free();
+        }
+
+        return owners;
+
+        [UnmanagedCallersOnly]
+        static int Visit(nint window, nint state)
+        {
+            if (Native.IsWindowVisible(window) && Native.GetWindow(window, 4 /* GW_OWNER */) == 0 && Native.GetWindowThreadProcessId(window, out var id) != 0)
+                ((HashSet<uint>)GCHandle.FromIntPtr(state).Target!).Add(id);
+            return 1;
+        }
+    }
+
+    internal static string? PathOf(uint id)
     {
         using var process = Native.OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, id);
         if (process.IsInvalid) return null;

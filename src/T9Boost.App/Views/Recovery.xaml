@@ -35,12 +35,12 @@
                     </DockPanel>
                     <DataGrid ItemsSource="{Binding Rows}" CanUserSortColumns="False" AutomationProperties.Name="Itens em quarentena">
                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Width="42"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Name}" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="42" MinWidth="42"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Name}" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
                             <DataGridTemplateColumn Header="Nome e local original" Width="*"><DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel VerticalAlignment="Center"><TextBlock Style="{StaticResource PathText}" Foreground="{DynamicResource Text}" Text="{Binding Name}" /><TextBlock Style="{StaticResource PathText}" FontSize="11.5" Text="{Binding Item.Source}" ToolTip="{Binding Item.Source}" /></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Tamanho" Width="96" Binding="{Binding Size, Mode=OneWay}" />
-                            <DataGridTextColumn Header="Categoria" Width="150" Binding="{Binding Item.Category, Mode=OneWay}" />
-                            <DataGridTextColumn Header="Movido em" Width="100" Binding="{Binding Moved, Mode=OneWay}" />
-                            <DataGridTextColumn Header="Guardado até" Width="130" Binding="{Binding Expires, Mode=OneWay}" />
+                            <DataGridTextColumn Header="Tamanho" Width="96" MinWidth="96" Binding="{Binding Size, Mode=OneWay}" />
+                            <DataGridTextColumn Header="Categoria" Width="184" MinWidth="184" Binding="{Binding Item.Category, Mode=OneWay}" />
+                            <DataGridTextColumn Header="Movido em" Width="100" MinWidth="100" Binding="{Binding Moved, Mode=OneWay}" />
+                            <DataGridTextColumn Header="Guardado até" Width="130" MinWidth="130" Binding="{Binding Expires, Mode=OneWay}" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
@@ -69,10 +69,10 @@
                         </StackPanel>
                         <DataGrid ItemsSource="{Binding Items}" CanUserSortColumns="False" AutomationProperties.Name="Itens da operação">
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Width="42"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding CanRestore, Converter={StaticResource Show}}" AutomationProperties.Name="{Binding Name}" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="42" MinWidth="42"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding CanRestore, Converter={StaticResource Show}}" AutomationProperties.Name="{Binding Name}" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
                                 <DataGridTemplateColumn Header="Item" Width="*"><DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel VerticalAlignment="Center"><TextBlock Style="{StaticResource PathText}" Foreground="{DynamicResource Text}" Text="{Binding Name}" /><TextBlock Style="{StaticResource PathText}" FontSize="11.5" ToolTip="{Binding Item.Destination}" Text="{Binding Item.Source}" /></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Tamanho" Width="92" Binding="{Binding Size, Mode=OneWay}" />
-                                <DataGridTextColumn Header="Situação" Width="150" Binding="{Binding State, Mode=OneWay}" />
+                                <DataGridTextColumn Header="Tamanho" Width="92" MinWidth="92" Binding="{Binding Size, Mode=OneWay}" />
+                                <DataGridTextColumn Header="Situação" Width="150" MinWidth="150" Binding="{Binding State, Mode=OneWay}" />
                             </DataGrid.Columns>
                         </DataGrid>
                     </DockPanel>

@@ -165,6 +165,7 @@ public sealed class MachineTests
     {
         Assert.Equal(0, Shell.RequestClose(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")));
         Assert.True(Shell.IsProcessRunning("svchost"));
+        Assert.All(new ProcessProbe().Read().Where(a => a.Path?.Contains("Windows Defender", StringComparison.OrdinalIgnoreCase) == true), a => Assert.False(a.HasWindow));
     }
 
     private static async Task Until(Func<bool> condition)

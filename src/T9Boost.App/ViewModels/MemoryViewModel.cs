@@ -88,7 +88,7 @@ public sealed partial class MemoryViewModel(AppServices services, IUserInterface
             var usage = await Task.Run(Services.Processes.Read);
             var top = usage.OrderByDescending(a => a.PrivateBytes).Take(25).ToList();
             var maximum = Math.Max(1, top.FirstOrDefault()?.PrivateBytes ?? 1);
-            Applications = [.. top.Select(a => new AppRow(a, 100.0 * a.PrivateBytes / maximum, a.Path is { } p && !PathGuard.IsInside(p, Services.Locations.WindowsDirectory) && !PathGuard.Comparer.Equals(p, Environment.ProcessPath)))];
+            Applications = [.. top.Select(a => new AppRow(a, 100.0 * a.PrivateBytes / maximum, a.HasWindow && a.Path is { } p && !PathGuard.IsInside(p, Services.Locations.WindowsDirectory) && !PathGuard.Comparer.Equals(p, Environment.ProcessPath)))];
         }
         catch (Exception error)
         {
