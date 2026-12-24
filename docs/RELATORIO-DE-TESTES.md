@@ -2,7 +2,7 @@
 
 ## 0.1.0-beta.8
 
-GitHub Actions, em 24/12/2026: Windows Server 2025 x64 e Windows 11 25H2 ARM, os dois sem placa de vídeo real.
+GitHub Actions, em 24/12/2026: Windows Server 2025 x64 e Windows 11 25H2 ARM, os dois sem placa de vídeo real. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
 
 - Testes automatizados aprovados: 215 do núcleo e 73 do Windows, nenhum reprovado ou ignorado. Autoteste da interface aprovado.
 - Ciclo real do Windows Glass nas duas máquinas, com o Windhawk 1.7.3 baixado do endereço oficial: primeira ativação em 30 s no x64 e 39 s no ARM, ligar e desligar em 7 a 8 s.
