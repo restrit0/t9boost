@@ -32,6 +32,7 @@ T9Boost.Core  (regras, sem dependência do Windows)
 - **Limpeza** (`Cleaning`): catálogo fechado de regras e lista de nomes que nunca são removidos.
 - **Diagnóstico** (`Diagnostics/DiagnosticEngine.cs`): função pura sobre uma fotografia do computador, o que a torna testável sem hardware.
 - **Desempenho** (`Performance`): estatísticas de quadros, limites térmicos, posição do painel e histórico de partidas, tudo testável sem hardware. `GameMonitor` captura e registra; `PerformanceHub` distribui as leituras do monitoramento existente ao painel e à página. Detalhes em [docs/PAINEL-FLUTUANTE.md](docs/PAINEL-FLUTUANTE.md).
+- **Windows Glass** (`Glass`): no Core, o catálogo fechado de módulos com hashes, os estilos de cada nível e as regras de jogo e de travamento. No Windows, `GlassManager` baixa, liga, confirma e desfaz pelo Windhawk; `GlassService` liga isso a jogos, tema e T9Recovery. Detalhes em [docs/WINDOWS-GLASS.md](docs/WINDOWS-GLASS.md).
 - **Atualizações** (`Updates`): verificação Sigstore e retorno à versão anterior.
 
 ## Dados locais

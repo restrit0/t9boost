@@ -75,7 +75,7 @@ public sealed class PcAnalyzer(SystemLocations locations, IFilePlatform platform
         if (Wants(AnalysisCategory.Programs)) steps.Add(("Verificando programas instalados...", _ => Programs()));
         if (Wants(AnalysisCategory.Startup)) steps.Add(("Verificando o que abre com o Windows...", _ =>
         {
-            foreach (var entry in SystemProbe.Startup().Where(e => e.Enabled && e.Name != "T9Boost")) 
+            foreach (var entry in SystemProbe.Startup().Where(e => e.Enabled && e.Name is not ("T9Boost" or Glass.WindowsInterface.RunName))) 
             {
                 var executable = CommandLine.TrySplit(entry.Command, File.Exists, out var file, out var _) ? file : File.Exists(entry.Command) ? entry.Command : null;
                 var name = executable is null || !executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(executable).Equals("Update.exe", StringComparison.OrdinalIgnoreCase) ? entry.Name : GameSignals.NameOf(executable);

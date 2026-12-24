@@ -25,6 +25,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 Pedido de 24/12/2026, entregue por etapas. Cada etapa sai em uma versão testada.
 
 - [x] **beta.7** Central de análise: resultados item por item, seleção em massa, uma confirmação, exclusão, transferência, desinstalação, resíduos de desenvolvimento, inicialização reversível e resumo com espaço medido
+- [x] **beta.8** Personalização com o Windows Glass: transparência na interface do Windows pelo Windhawk, reversível e suspensa durante jogos ([detalhes](docs/WINDOWS-GLASS.md))
 - [ ] Limpeza completa: Windows.old e drivers antigos por mecanismos oficiais, mais regras por aplicativo, relatório por aplicativo
 - [ ] Armazenamento: filtros por tamanho, jogos, distribuição e sobras de programas desinstalados
 - [ ] Programas desatualizados com WinGet
@@ -66,6 +67,7 @@ Pedido de 24/12/2026, entregue por etapas. Cada etapa sai em uma versão testada
 - Limites térmicos da AMD só para modelos confirmados; ampliar a tabela quando houver acesso às especificações.
 - O painel não aparece em tela cheia exclusiva.
 - Em muitos computadores o Windows não atualiza a data de último acesso. Nesse caso a confiança do item é menor e a interface informa.
+- Windows Glass: impacto na placa de vídeo e convivência com anticheats não foram medidos. O menu de contexto novo do Windows 11 não é alterado.
 - A quarentena no mesmo disco do Windows não libera espaço até a exclusão definitiva.
 
 ## Decisões técnicas
@@ -77,5 +79,7 @@ Pedido de 24/12/2026, entregue por etapas. Cada etapa sai em uma versão testada
 | Processo administrativo separado e de vida curta | O aplicativo principal nunca roda como administrador |
 | Diário SQLite gravado antes de cada movimento | Uma queda de energia nunca deixa um arquivo sem registro |
 | Recibo JSON ao lado de cada item da quarentena | A quarentena pode ser reconstruída mesmo sem o banco de dados |
+| Windhawk baixado sob demanda, em modo portátil e com hashes fixos | GPL-3.0 sem redistribuição, sem serviço, sem administrador e sem aceitar um arquivo trocado |
+| Parar o motor do Windows Glass durante jogos | Nenhum código dele fica em execução ao lado do anticheat |
 | Caches de shaders fora do catálogo | Apagá-los causa travamentos em jogos até a reconstrução |
 | Prioridade de disco de fundo somente nas análises | Movimentos pedidos pelo usuário precisam terminar rápido |

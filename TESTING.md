@@ -23,6 +23,7 @@ Rodam em Windows Server 2025 x64, uma máquina virtual descartável. Um teste re
 | Análise do PC | Nenhum arquivo contado duas vezes, sempre resta uma cópia, projetos ativos protegidos, links dentro de dependências não seguidos, remoção interrompida concluída | `T9Boost.Core.Tests` |
 | Programas e inicialização | Lista real do Windows, desinstalador que continua em outro processo, desinstalador fechado sem concluir, inicialização desativada e devolvida ao valor original, com chaves descartáveis | `T9Boost.Windows.Tests` |
 | Central de análise | Análise real, pausa, seleção, confirmação única, exclusão, transferência e desfazer com arquivos descartáveis | autoteste do aplicativo |
+| Windows Glass | Ciclo com o Windhawk verdadeiro, em Windows Server 2025 x64 e Windows 11 ARM: instalação, níveis, componentes, jogo, religação, queda do Explorador, incompatibilidade, sem internet, usuário comum, Windhawk já existente, remoção, processos alcançados e consumo | `tests/glass` e testes de unidade |
 | Interface | Todas as páginas nos dois temas e em dois tamanhos, falhas de vinculação, ciclo de quarentena e restauração | autoteste do aplicativo |
 | Consumo | Menos de 100 MB e menos de 1% de CPU na bandeja | autoteste do aplicativo |
 | Instalador | Instalação interrompida, instalação, atualização com o aplicativo aberto, atualização com um jogo aberto e sendo medido, e desinstalação | `tests/instalador` |
@@ -38,6 +39,7 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Última abertura e classificação dos seus programas, e uma desinstalação de verdade
 - [ ] `node_modules` de um projeto parado apagado e recriado
 - [ ] Um programa que deixa de abrir com o Windows depois de reiniciar, e volta ao desfazer
+- [ ] Windows Glass: roteiro em [docs/WINDOWS-GLASS.md](docs/WINDOWS-GLASS.md#conferir-no-seu-computador)
 - [ ] Placa de vídeo: uso, temperatura, frequência, memória e consumo
 - [ ] Temperatura da CPU com o PawnIO e limites térmicos do seu processador e da sua placa
 - [ ] Painel sobre o CS2 em janela sem bordas, FPS comparado ao contador do jogo e impacto no FPS com e sem painel

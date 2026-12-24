@@ -34,6 +34,7 @@ Leia antes de alterar qualquer coisa. Situação e próximas etapas em [ROADMAP.
 - Nunca desative Defender, firewall, Windows Update, Secure Boot ou qualquer proteção. Nunca toque em anticheats, memória ou executáveis de jogos. Nunca use prioridade de tempo real.
 - Nunca grave tokens, segredos ou chaves no repositório ou no executável.
 - Sem ajustes de registro genéricos, limpeza agressiva de RAM, placebo ou promessa de FPS.
+- Windows Glass: o Windhawk é a única exceção a carregar código em outros processos, só nos da lista `GlassCatalog.Processes` e nunca em jogos, Steam ou anticheats. Vem desligado, para durante jogos e nunca é redistribuído. Trocar versão exige novos hashes, a revisão do código-fonte dos módulos e o ciclo de `tests/glass`. Regras em [docs/WINDOWS-GLASS.md](docs/WINDOWS-GLASS.md).
 - Nada de dados fictícios: uma leitura que falha aparece como não disponível.
 
 ## Proteção de arquivos

@@ -1,0 +1,84 @@
+# Windows Glass
+
+Transparência e desfoque na interface do Windows 11, controlados pelo T9Boost e feitos pelo [Windhawk](https://windhawk.net/), gratuito e de código aberto. Vem desligado.
+
+## O que muda
+
+| Componente | Módulo do Windhawk | Processos |
+| --- | --- | --- |
+| Explorador de Arquivos | Windows 11 File Explorer Styler 1.7.2 | `explorer.exe` |
+| Barra de tarefas | Windows 11 Taskbar Styler 1.11.2 | `explorer.exe` |
+| Menu Iniciar e pesquisa | Windows 11 Start Menu Styler 1.8 | `StartMenuExperienceHost.exe`, `SearchHost.exe`, `SearchApp.exe` |
+| Notificações e configurações rápidas | Windows 11 Notification Center Styler 1.8 | `ShellExperienceHost.exe`, `ShellHost.exe` |
+| Menus clássicos ("Mostrar mais opções") | Explorer Translucent Menus 1.4.1 | `explorer.exe` |
+
+Os estilos são do T9Boost e só mudam fundos. O tema WindowGlass foi avaliado, mas altera também tamanhos, margens e botões, o que vai além da transparência.
+
+## Níveis
+
+| Nível | Explorador | Demais componentes |
+| --- | --- | --- |
+| Leve (padrão) | Mica: cores do papel de parede, sem desfoque ao vivo | Desfoque 6, cor a 75% |
+| Equilibrado | Acrílico do Windows | Desfoque 15, cor a 55% |
+| Intenso | Desfoque acrílico mais transparente no tema escuro; acrílico no claro, por legibilidade | Desfoque 30, cor a 30% |
+
+Nos menus clássicos, a cor fica a 70%, 50% e 30%. O Mica é a opção mais barata do Windows: ele desfoca o papel de parede uma vez, em vez de desfocar continuamente o que está atrás da janela.
+
+## Como funciona
+
+1. Confere a versão do Windows (22H2 ou mais nova), a arquitetura e se já existe um Windhawk.
+2. Baixa o Windhawk 1.7.3 do GitHub oficial. O arquivo só é usado se o SHA-256 e a assinatura digital do autor conferirem.
+3. Extrai o modo portátil em `%LocalAppData%\T9Boost\Glass`. Não há serviço nem administrador. O compilador e a interface do Windhawk são removidos.
+4. Baixa os módulos de `mods.windhawk.net`, com versão e SHA-256 fixos em `GlassCatalog.cs`.
+5. Liga o motor com uma lista fechada de processos: todo o resto é excluído.
+6. Espera o motor informar que cada módulo foi carregado e que o Explorador continua de pé. Só então avisa que ativou.
+
+O painel de notificações e o de configurações rápidas ficam suspensos pelo Windows até serem abertos. Por isso podem aparecer como "Aparece ao abrir".
+
+Enquanto o efeito está ligado, um processo `windhawk.exe` fica aberto. O T9Boost não precisa ficar aberto, exceto para a suspensão durante jogos. Ao entrar no Windows, uma tarefa curta religa o efeito e termina.
+
+## Jogos
+
+Quando um jogo reconhecido fica aberto por 3 segundos, o motor é encerrado por completo. Ele volta 15 segundos depois que o jogo fecha, para não oscilar quando o jogo troca de processo. O Explorador não é reiniciado em nenhum momento.
+
+O motor nunca entra em jogos, na Steam ou em anticheats. Ainda assim, um anticheat restritivo pode não aceitar programas que modificam a interface do Windows. Isso não foi testado com o VAC, o FACEIT ou outros. Para não correr nenhum risco, desative o Windows Glass antes de jogar.
+
+## Se você já usa o Windhawk
+
+O T9Boost usa o seu em vez de instalar outro. Módulos que você já tinha nunca são alterados: o componente aparece como "Já personalizado por você no Windhawk".
+
+No Windhawk instalado como programa, cada mudança pede administrador. Por isso a suspensão durante jogos e a troca automática entre tema claro e escuro não estão disponíveis nele. Funciona com o Windhawk 1.7.3 até antes do 2.0.
+
+## Desfazer
+
+- **Desativar**, **Restaurar aparência original** e **T9Recovery** fazem o mesmo: encerram o motor, retiram a religação e devolvem a opção de transparência do Windows ao valor original. Os arquivos ficam prontos para religar.
+- **Remover componentes** também apaga o que foi baixado. Desinstalar o T9Boost faz isso sozinho.
+- Um arquivo que o Windows ainda esteja usando é apagado na próxima abertura do T9Boost.
+
+## Quando algo falha
+
+| Situação | O que acontece |
+| --- | --- |
+| Sem internet, arquivo trocado ou cancelamento | Nada é alterado e os restos são removidos |
+| Um módulo não é confirmado | Só ele é desligado, e fica indisponível até o Windows ser atualizado ou você ligá-lo de novo |
+| Nenhum módulo é confirmado | Volta ao ajuste anterior ou à aparência original |
+| O Explorador trava logo depois de uma mudança, ou duas vezes em pouco tempo | Os módulos que atuam nele são desligados |
+| Queda de energia no meio de uma mudança | A próxima entrada no Windows conclui ou desfaz |
+| Atualização do Windows | O efeito é conferido de novo na próxima entrada |
+
+## Limites
+
+- O menu de contexto novo do Windows 11 não é alterado: já é translúcido, e nenhum dos módulos usados o controla.
+- O efeito usa a composição do Windows e, portanto, a placa de vídeo. O custo nela não foi medido, porque as máquinas de teste não têm uma.
+- Com a economia de bateria ou os efeitos de transparência do Windows desligados, o próprio Windows usa cores sólidas.
+
+## Conferir no seu computador
+
+1. Em **Personalização > Windows Glass**, clique em **Ativar** e confirme o download.
+2. Abra uma pasta, o Menu Iniciar, `Win+A` e `Win+N`. Confira se os textos estão legíveis nos temas claro e escuro.
+3. Passe pelos três níveis e desligue e ligue um componente.
+4. Reinicie o computador. O efeito deve voltar sozinho.
+5. Com o T9Boost na bandeja, abra o CS2. Em alguns segundos aparece "Efeitos suspensos durante o jogo.", e `windhawk.exe` some do Gerenciador de Tarefas. Feche o jogo e espere 15 segundos.
+6. Clique em **Restaurar aparência original** e confira se tudo voltou.
+
+Para comparar o consumo, abra o Gerenciador de Tarefas em **Processos** e anote CPU, memória e GPU de **Gerenciador de Janelas da Área de Trabalho**, **Windows Explorer** e `windhawk.exe`. Repita com o efeito desligado e em cada nível, sempre com a mesma pasta aberta e a janela em movimento.

@@ -10,7 +10,8 @@ Use [Security > Report a vulnerability](https://github.com/restrit0/t9boost/secu
 - **Escopo restrito.** Só pastas autorizadas são analisadas. Links simbólicos, junctions e pontos de montagem não são seguidos, e o caminho real é conferido antes de cada operação.
 - **Sem perda silenciosa.** Arquivos do usuário vão para a quarentena com registro prévio. A restauração nunca sobrescreve.
 - **Quarentena privada.** A pasta dá acesso somente ao usuário, ao sistema e aos administradores.
-- **Sem telemetria.** A única conexão é com o GitHub, por HTTPS, para consultar e baixar versões.
+- **Sem telemetria.** As conexões são com o GitHub, por HTTPS, para consultar e baixar versões e, só se você ativar o Windows Glass, com o GitHub e `mods.windhawk.net` para baixar o Windhawk e os módulos.
+- **Downloads fixados.** O Windhawk e cada módulo só são usados se o SHA-256 for o que está no código do T9Boost; o instalador também precisa ter a assinatura digital do autor.
 - **Registros sem dados sensíveis.** O nome do perfil é ocultado nos logs locais.
 
 ## Atualizações
@@ -21,6 +22,7 @@ A autenticidade vem de uma atestação do Sigstore emitida para o workflow `rele
 
 - O instalador e os executáveis não têm assinatura Authenticode, que exige um certificado pago. Por isso o SmartScreen avisa, e o aviso de administrador mostra "Editor desconhecido".
 - Quem já controla a sua conta do Windows, ou é administrador do computador, pode alterar o T9Boost instalado. Isso vale para qualquer aplicativo.
+- O Windows Glass funciona carregando módulos do Windhawk dentro do Explorador, do Menu Iniciar, da pesquisa e da central de notificações. Nenhum outro processo é alcançado, e o motor é encerrado durante jogos. Mesmo assim, um anticheat restritivo pode não aceitar programas desse tipo no computador; a decisão é sua, e ele vem desligado.
 - A segurança das atualizações depende da conta do GitHub que publica. Mantenha a verificação em duas etapas ativa.
 
 ## Pipeline

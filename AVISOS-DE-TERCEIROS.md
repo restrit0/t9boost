@@ -13,6 +13,18 @@ O T9Boost distribui, sem modificações, os componentes abaixo.
 | PresentMon 2.3.1 (Intel Corporation) | MIT | https://github.com/GameTechDev/PresentMon |
 | Raiz de confiança do Sigstore | Apache 2.0 | https://github.com/sigstore/root-signing |
 
+## Baixados somente se você ativar o Windows Glass
+
+O T9Boost não distribui estes programas. Ele os baixa sem modificações, do endereço oficial, para o seu computador.
+
+| Componente | Autor | Licença | Código-fonte |
+| --- | --- | --- | --- |
+| Windhawk 1.7.3 | Michael Maltsev (ramensoftware) | GPL 3.0 | https://github.com/ramensoftware/windhawk |
+| Windows 11 File Explorer Styler, Taskbar Styler, Start Menu Styler e Notification Center Styler | Michael Maltsev (m417z) | GPL 3.0 | https://github.com/ramensoftware/windhawk-mods |
+| Explorer Translucent Menus | alkali210 | GPL 3.0 ou posterior | https://github.com/ramensoftware/windhawk-mods |
+
+## Geração do instalador
+
 O instalador é gerado com o Inno Setup (https://jrsoftware.org/isinfo.php).
 
 Os componentes sob a MPL 2.0 permanecem sob essa licença, e o código-fonte deles está disponível nos endereços acima.
