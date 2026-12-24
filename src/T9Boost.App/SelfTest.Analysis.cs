@@ -18,8 +18,8 @@ internal sealed partial class SelfTest
         var project = Path.Combine(root, "projetos", "site-parado");
         var random = new byte[3_000_000];
         new Random(7).NextBytes(random);
-        var copyA = Make(Path.Combine(personal, "Backup.zip"), random);
-        var copyB = Make(Path.Combine(personal, "Backup (1).zip"), random);
+        var copyA = Make(Path.Combine(personal, "Fotos da viagem.zip"), random);
+        var copyB = Make(Path.Combine(personal, "Fotos da viagem (1).zip"), random);
         var image = Make(Path.Combine(personal, "Windows11.iso"), new byte[4_000_000]);
         var move = Make(Path.Combine(personal, "gravacao antiga.mp4"), [.. random.Reverse()]);
         var large = Make(Path.Combine(personal, "captura grande.bin"), new byte[110 << 20], recent: true);

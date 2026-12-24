@@ -14,7 +14,7 @@ public static class AnalysisComposer
 
     public static AnalysisItem? Cleaning(RuleAnalysis a, CleaningEnvironment environment, bool selected)
     {
-        if (a.Files == 0 && !a.SizeUnknown) return null;
+        if ((a.Files == 0 || a.Bytes == 0) && !a.SizeUnknown) return null;
         var rule = a.Rule;
         var folders = rule.Targets(environment).Select(t => t.Directory).Distinct(PathGuard.Comparer).ToList();
         return new(() => new(null, rule.Description,

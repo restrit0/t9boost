@@ -16,6 +16,8 @@ public static class InstalledPrograms
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
     private const string LaunchKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist";
 
+    private static readonly long EarliestLaunch = new DateTime(2006, 1, 1, 0, 0, 0, DateTimeKind.Utc).ToFileTimeUtc();
+
     private static readonly (string Id, RegistryHive Hive, RegistryView View)[] Sources =
     [
         ("Computador64", RegistryHive.LocalMachine, RegistryView.Registry64), ("Computador32", RegistryHive.LocalMachine, RegistryView.Registry32), ("Usuario", RegistryHive.CurrentUser, RegistryView.Registry64),
@@ -119,10 +121,12 @@ public static class InstalledPrograms
             using var count = root!.OpenSubKey(id + @"\Count");
             foreach (var encoded in count?.GetValueNames() ?? [])
             {
-                if (count!.GetValue(encoded) is not byte[] { Length: >= 68 } data || BitConverter.ToInt64(data, 60) is <= 0 and var stamp) continue;
-                stamp = BitConverter.ToInt64(data, 60);
-                var target = Resolve(Decode(encoded));
-                if (stamp > DateTime.MaxValue.ToFileTimeUtc()) continue;
+                var name = Decode(encoded);
+                // Entradas "UEME_" são controles internos do Windows, não aberturas, e o campo da data pode conter outra coisa.
+                if (name.StartsWith("UEME_", StringComparison.Ordinal) || count!.GetValue(encoded) is not byte[] { Length: >= 68 } data) continue;
+                var stamp = BitConverter.ToInt64(data, 60);
+                if (stamp < EarliestLaunch || stamp > DateTime.UtcNow.AddDays(1).ToFileTimeUtc()) continue;
+                var target = Resolve(name);
                 result.Add(new(target, DateTime.FromFileTimeUtc(stamp)));
                 if (target.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) && File.Exists(target) && RecentFiles.Target(target) is { Length: > 0 } program)
                     result.Add(new(program, DateTime.FromFileTimeUtc(stamp)));

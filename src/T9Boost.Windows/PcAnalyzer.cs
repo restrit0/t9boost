@@ -116,6 +116,7 @@ public sealed class PcAnalyzer(SystemLocations locations, IFilePlatform platform
             recoverable = Build().Totals.Recoverable;
         }
 
+        gate.Wait(cancellation);
         progress?.Report(new("Preparando suas recomendações...", steps.Count, steps.Count, null, files, recoverable, items.Count));
         return new(Build(), snapshot, [.. OldFileScanner.Deduplicate(request.Folders.Concat(request.Volumes))], files, unavailable, watch.Elapsed);
 
