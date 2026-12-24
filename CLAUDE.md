@@ -56,5 +56,6 @@ Leia antes de alterar qualquer coisa. Situação e próximas etapas em [ROADMAP.
 2. Descreva a versão em `CHANGELOG.md`, com o título `## <versão>`.
 3. Com a CI aprovada, leve a mudança para a `main`. O workflow `versionar.yml` cria a tag `v<versão>` e o `release.yml` testa, assina, verifica e publica.
 4. Confirme que o instalador existe no release antes de dizer que a versão foi publicada.
+5. Não pergunte se pode publicar: o dono do projeto autorizou de forma permanente em 24/12/2026. Com os testes aprovados, publique, confira o instalador e só então avise que já dá para atualizar.
 
 Versões com sufixo, como `-beta.1`, saem como preliminares. Não renomeie `release.yml`, o repositório nem os arquivos do release: a identidade verificada pelo aplicativo depende deles.
