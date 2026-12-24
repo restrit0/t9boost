@@ -1,5 +1,16 @@
 # Relatório de testes
 
+## 0.1.0-beta.7
+
+GitHub Actions (Windows Server 2025, sem placa de vídeo real), em 24/12/2026. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
+
+- Testes automatizados aprovados: 186 do núcleo e 59 do Windows, nenhum reprovado ou ignorado. Autoteste da interface aprovado.
+- Central de análise no aplicativo publicado, com arquivos descartáveis: pausa, seleção, exclusão definitiva, cópia mantida, `node_modules` removido sem tocar no código, transferência e desfazer.
+- Desinstalador que continua em outro processo é esperado; desinstalador fechado sem concluir não é informado como sucesso. Chaves descartáveis do registro.
+- Inicialização desativada e devolvida ao valor original.
+
+**Não verificado**: análise de discos inteiros com centenas de milhares de arquivos, transferência entre discos físicos pela central, desinstalação de um programa real e a precisão da última abertura em um computador de uso diário.
+
 ## 0.1.0-beta.6
 
 GitHub Actions (Windows Server 2025, sem placa de vídeo real), em 24/12/2026.
