@@ -205,6 +205,9 @@ public sealed partial class AnalysisViewModel : PageViewModel
     /// <summary>Refaz os totais do resumo e os tipos disponíveis; necessário quando itens entram ou saem.</summary>
     private void Rebuild()
     {
+        // Quando sobra uma só, porque as outras saíram ou foram ignoradas, ela deixa de ser cópia.
+        var single = Copies(_all).Where(g => g.Count == 1).Select(g => g[0]).ToHashSet();
+        _all.RemoveAll(single.Contains);
         var totals = AnalysisResult.Sum([.. _all.Select(r => r.Item)], _all.Any(r => r.CanTransfer) ? System : null);
         Headline = totals.HasAnything ? "Encontramos oportunidades para melhorar seu PC!" : "Seu PC está em ordem.";
         Recoverable = Format.Bytes(totals.Recoverable);
@@ -509,9 +512,6 @@ public sealed partial class AnalysisViewModel : PageViewModel
     {
         var gone = rows.ToHashSet();
         _all.RemoveAll(gone.Contains);
-        // Quando sobra uma só, ela deixa de ser cópia.
-        var single = Copies(_all).Where(g => g.Count == 1).Select(g => g[0]).ToHashSet();
-        _all.RemoveAll(single.Contains);
         Rebuild();
     }
 
