@@ -1,5 +1,16 @@
 # Relatório de testes
 
+## 0.1.0-beta.9
+
+GitHub Actions, em 24/12/2026, nas mesmas máquinas da versão anterior. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
+
+- Testes automatizados aprovados: 216 do núcleo e 74 do Windows, nenhum reprovado ou ignorado. Autoteste da interface e ciclo do Windows Glass aprovados.
+- O comando exato que o Windows executa ao entrar abre o painel sozinho, sem a janela principal, e o painel volta mesmo depois de fechado.
+- Preferências de uma versão anterior recebem a opção ligada uma única vez. Desligada, ela não volta ao reabrir nem ao atualizar.
+- Marca de desativado do Gerenciador de Tarefas reconhecida e desfeita ao ligar a opção.
+
+**Não verificado**: ligar um computador de verdade e o tempo que o Windows leva para abrir os programas de inicialização.
+
 ## 0.1.0-beta.8
 
 GitHub Actions, em 24/12/2026: Windows Server 2025 x64 e Windows 11 25H2 ARM, os dois sem placa de vídeo real. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
