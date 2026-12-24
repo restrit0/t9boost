@@ -65,6 +65,8 @@ Filename: "{app}\T9Boost.exe"; Flags: nowait skipifnotsilent runasoriginaluser; 
 Filename: "{app}\T9Boost.exe"; Parameters: "--bandeja"; Flags: nowait skipifnotsilent runasoriginaluser; Check: IniciadoPeloT9Boost and ComJogoAberto
 
 [UninstallRun]
+; Devolve a aparência original do Windows e apaga o Windhawk baixado pelo T9Boost. O do usuário não é tocado.
+Filename: "{app}\T9Boost.exe"; Parameters: "--remover-glass"; Flags: runhidden; RunOnceId: "WindowsGlass"
 Filename: "{app}\T9Boost.exe"; Parameters: "--desativar-inicializacao"; Flags: runhidden; RunOnceId: "Inicializacao"
 
 [UninstallDelete]
@@ -102,15 +104,15 @@ function FecharT9Boost(const Pasta: String): Boolean;
 var
   Codigo, Tentativa: Integer;
 begin
-  if CheckForMutexes('T9Boost') and FileExists(Pasta + '\T9Boost.exe') then
+  if CheckForMutexes('T9Boost,T9BoostGlass') and FileExists(Pasta + '\T9Boost.exe') then
     Exec(Pasta + '\T9Boost.exe', '--encerrar', '', SW_HIDE, ewWaitUntilTerminated, Codigo);
   Tentativa := 0;
-  while CheckForMutexes('T9Boost') and (Tentativa < 60) do
+  while CheckForMutexes('T9Boost,T9BoostGlass') and (Tentativa < 60) do
   begin
     Sleep(500);
     Tentativa := Tentativa + 1;
   end;
-  Result := not CheckForMutexes('T9Boost');
+  Result := not CheckForMutexes('T9Boost,T9BoostGlass');
   { Versões até a 0.1.0-beta.5 podiam deixar o medidor de FPS aberto, o que impediria trocar o arquivo dele. }
   if Result and FileExists(Pasta + '\PresentMon.exe') then
     Exec(Pasta + '\PresentMon.exe', '--terminate_existing_session --session_name T9Boost-FPS', '', SW_HIDE, ewWaitUntilTerminated, Codigo);

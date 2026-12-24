@@ -156,6 +156,12 @@ public sealed partial class QuarantineViewModel(AppServices services, IUserInter
     }
 }
 
+/// <summary>Um ajuste em vigor, descrito pelo efeito que ele tem.</summary>
+public sealed record ChangeRow(SettingChange Change)
+{
+    public string Title => Change.Kind == ChangeKind.Glass ? "Windows Glass: aparência do Windows alterada" : $"{Change.Name}: não abre mais com o Windows";
+}
+
 public sealed partial class RecoveryViewModel(AppServices services, IUserInterface ui) : RestoringViewModel(services, ui)
 {
     [ObservableProperty] private IReadOnlyList<HistoryRow> _sessions = [];
@@ -168,13 +174,25 @@ public sealed partial class RecoveryViewModel(AppServices services, IUserInterfa
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RestoreSelectedCommand))] private bool _canRestoreSelected;
 
     /// <summary>Ajustes em vigor que podem voltar ao valor original.</summary>
-    [ObservableProperty] private IReadOnlyList<SettingChange> _changes = [];
+    [ObservableProperty] private IReadOnlyList<ChangeRow> _changes = [];
 
     public override void OnShown() => Reload();
 
     [RelayCommand]
-    private void Revert(SettingChange change)
+    private async Task Revert(ChangeRow row)
     {
+        var change = row.Change;
+        if (change.Kind == ChangeKind.Glass)
+        {
+            await RunAsync("Restaurando a aparência original...", async _ =>
+            {
+                await Services.Glass.DisableAsync();
+                Ui.Notify("Aparência original restaurada.", NoticeKind.Success);
+            });
+            Reload();
+            return;
+        }
+
         if (new StartupManager(Services.Changes).Revert(change)) Ui.Notify($"{change.Name} volta a abrir com o Windows.", NoticeKind.Success);
         else Ui.Notify("Não foi possível desfazer. Ajuste em Configurações do Windows > Aplicativos > Inicialização.", NoticeKind.Error);
         Reload();
@@ -182,7 +200,7 @@ public sealed partial class RecoveryViewModel(AppServices services, IUserInterfa
 
     protected override void Reload()
     {
-        Changes = Services.Changes.Active();
+        Changes = [.. Services.Changes.Active().Select(c => new ChangeRow(c))];
         var previous = Selected?.Session.Id;
         // As linhas são comparadas por valor: sem limpar, reselecionar a mesma operação não atualizaria a situação dos itens.
         Selected = null;

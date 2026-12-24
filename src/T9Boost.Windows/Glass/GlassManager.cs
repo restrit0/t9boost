@@ -1,0 +1,507 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text;
+using T9Boost.Core.Common;
+using T9Boost.Core.Glass;
+
+namespace T9Boost.Windows.Glass;
+
+public enum GlassCondition
+{
+    Off,
+    Active,
+    Suspended,
+
+    /// <summary>Deveria estar ativo, mas o motor não confirma nenhum efeito agora.</summary>
+    Interrupted,
+}
+
+/// <summary>Situação lida do motor, nunca presumida a partir das preferências.</summary>
+public sealed record GlassReading(GlassCondition Condition, GlassHostKind Host, IReadOnlyDictionary<GlassPart, GlassPartStatus> Parts)
+{
+    public IReadOnlyList<GlassPart> Unavailable => [.. Parts.Where(p => p.Value is GlassPartStatus.Failed or GlassPartStatus.Incompatible).Select(p => p.Key)];
+}
+
+/// <summary>
+/// Liga, muda, suspende e desfaz o Windows Glass. Toda mudança é registrada antes de começar, confirmada pelo motor antes de ser
+/// anunciada e desfeita se falhar.
+/// </summary>
+/// <param name="executable">Programa que religa o efeito ao entrar no Windows; nulo para não registrar nada.</param>
+public sealed class GlassManager(string directory, HttpClient http, ElevatedRunner elevated, string? executable)
+{
+    private const string NotApplied = "Não foi possível aplicar o efeito. Suas configurações foram preservadas.";
+    private static readonly TimeSpan ConfirmLimit = TimeSpan.FromSeconds(60), Stability = TimeSpan.FromSeconds(6);
+
+    private readonly SemaphoreSlim _one = new(1, 1);
+    private readonly GlassStateStore _state = new(directory);
+    private readonly GlassFiles _files = new(http);
+    private readonly OwnWindhawk _own = new(directory, new GlassFiles(http));
+
+    public GlassState State => _state.Load();
+    public bool HasOwnComponents => _own.IsInstalled;
+
+    /// <summary>Falso no Windhawk instalado do usuário: cada mudança nele pede administrador, o que tiraria o jogo da tela.</summary>
+    public bool CanSuspend => State.Host != GlassHostKind.Installed;
+
+    /// <summary>Qual motor seria usado agora. Dois ao mesmo tempo disputariam os mesmos processos, por isso o do usuário tem preferência.</summary>
+    public (GlassHostKind Kind, WindhawkInstall? Install) FindHost()
+    {
+        var (kind, install) = WindhawkLocator.FindInstalled() is { } installed ? (GlassHostKind.Installed, installed)
+            : WindhawkLocator.FindPortable(directory) is { } portable ? (GlassHostKind.Portable, portable) : (GlassHostKind.Own, null);
+        return install is null || GlassCatalog.Supports(install.Version) ? (kind, install)
+            : throw new GlassException($"Você já usa o Windhawk {install.Version}, que o T9Boost ainda não sabe controlar. Nada foi alterado.");
+    }
+
+    public GlassReading Read(GlassSettings settings)
+    {
+        var state = State;
+        var (kind, install) = Current(state);
+        var store = install?.Store ?? _own.Store;
+        var created = CreatedIn(kind, state, store);
+        var reports = state is { Active: true, Suspended: false } ? Reports(store.EngineData) : [];
+        var running = reports.Count == 0 ? [] : WindowsInterface.RunningProcesses();
+        var parts = new Dictionary<GlassPart, GlassPartStatus>();
+        foreach (var part in Enum.GetValues<GlassPart>())
+        {
+            var module = GlassCatalog.For(part);
+            parts[part] = install is not null && !created.Contains(module.Id) && store.Exists(module.Id) ? GlassPartStatus.UserOwned
+                : !state.Active || !settings.Parts.Contains(part) ? GlassPartStatus.Off
+                : state.Blocked.Contains(module.Id) ? GlassPartStatus.Incompatible
+                : state.Suspended ? GlassPartStatus.Off
+                : reports.Count == 0 ? GlassPartStatus.Failed : GlassStatus.Of(module, reports, running);
+        }
+
+        var condition = !state.Active ? GlassCondition.Off : state.Suspended ? GlassCondition.Suspended : parts.ContainsValue(GlassPartStatus.Applied) ? GlassCondition.Active
+            : reports.Count > 0 && parts.ContainsValue(GlassPartStatus.WhenOpened) ? GlassCondition.Active : GlassCondition.Interrupted;
+        return new(condition, kind, parts);
+    }
+
+    /// <summary>Liga o efeito ou aplica uma mudança. Só retorna depois de o motor confirmar.</summary>
+    public async Task<GlassReading> ApplyAsync(GlassSettings settings, IProgress<string>? progress, CancellationToken cancellation)
+    {
+        using var turn = await EnterAsync(cancellation).ConfigureAwait(false);
+        return await ApplyInsideAsync(settings, progress, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>Baixa e prepara o motor próprio, sem ligar nada.</summary>
+    public async Task PrepareAsync(IProgress<string>? progress, CancellationToken cancellation)
+    {
+        using var turn = await EnterAsync(cancellation).ConfigureAwait(false);
+        if (!_own.IsComplete) await _own.InstallAsync(progress, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>Devolve a aparência original. Os arquivos ficam prontos para religar.</summary>
+    public async Task DisableAsync(CancellationToken cancellation = default)
+    {
+        using var turn = await EnterAsync(cancellation).ConfigureAwait(false);
+        await UndoAsync(State).ConfigureAwait(false);
+    }
+
+    /// <summary>Desfaz tudo e remove o que o T9Boost instalou. O Windhawk do usuário e os módulos dele ficam como estão.</summary>
+    /// <returns>Falso quando restaram arquivos em uso, apagados na próxima abertura.</returns>
+    public async Task<bool> RemoveAsync(CancellationToken cancellation = default)
+    {
+        bool clean;
+        using (await EnterAsync(cancellation).ConfigureAwait(false))
+        {
+            await UndoAsync(State).ConfigureAwait(false);
+            clean = _own.Remove();
+            File.Delete(_state.FilePath);
+        }
+
+        if (clean && Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any()) Directory.Delete(directory);
+        return clean;
+    }
+
+    /// <summary>Desliga os efeitos enquanto um jogo está aberto. No motor próprio, nada do Windhawk continua em execução.</summary>
+    public async Task<bool> SuspendAsync(CancellationToken cancellation = default)
+    {
+        using var turn = await EnterAsync(cancellation).ConfigureAwait(false);
+        var state = State;
+        if (state is not { Active: true, Suspended: false } || state.Host == GlassHostKind.Installed) return false;
+        _state.Update(s => s with { Suspended = true });
+        if (state.Host == GlassHostKind.Own) return await _own.StopAsync().ConfigureAwait(false);
+        if (WindhawkLocator.Read(state.PortableRoot) is not { } install) return false;
+        foreach (var id in state.Created.Where(install.Store.IsOurs)) install.Store.SetDisabled(id, true);
+        return await UnloadedAsync(install.EngineData, state.Created).ConfigureAwait(false);
+    }
+
+    /// <summary>Uma nova tentativa pedida pelo usuário para uma parte que falhou.</summary>
+    public void Retry(GlassPart part) => _state.Update(s => s with { Blocked = [.. s.Blocked.Where(b => b != GlassCatalog.For(part).Id)] });
+
+    /// <summary>
+    /// Ao entrar no Windows e ao abrir o T9Boost: resolve mudanças interrompidas, confere se uma atualização do Windows quebrou algo e
+    /// religa o efeito. Não pede administrador.
+    /// </summary>
+    public async Task<GlassReading> ResumeAsync(GlassSettings settings, CancellationToken cancellation)
+    {
+        using var turn = await EnterAsync(cancellation).ConfigureAwait(false);
+        _own.CleanLeftovers();
+        var state = State;
+        if (state.Host == GlassHostKind.Installed)
+        {
+            // Mudar este exigiria administrador: o próprio serviço dele já manteve o efeito.
+            if (state.Changing) _state.Update(s => s with { Changing = false });
+            return Read(settings);
+        }
+
+        if (!settings.Enabled || (state.Changing && !state.Active))
+        {
+            if (state.Active || state.Changing || _own.IsRunning) await UndoAsync(state).ConfigureAwait(false);
+            return Read(settings);
+        }
+
+        if (!state.Active) return Read(settings);
+        if (state.Host == GlassHostKind.Own && FindHost().Kind != GlassHostKind.Own)
+        {
+            await UndoAsync(state).ConfigureAwait(false);
+            throw new GlassException("O Windows Glass foi desligado porque agora há outro Windhawk no computador. Ligue de novo para usar os dois juntos.");
+        }
+
+        if (state.CheckedUtc != default && WindowsInterface.ExplorerCrashes(state.CheckedUtc) >= 2) BlockExplorerInside();
+        var healthy = state is { Changing: false, Suspended: false } && state.Build == WindowsInterface.BuildWithRevision && state.Applied.SequenceEqual(TokensFor(settings, state.Host)) && Read(settings).Condition == GlassCondition.Active;
+        return healthy ? Read(settings) : await ApplyInsideAsync(settings, null, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>O Explorador travou com o efeito ligado: desliga o que atua nele e mantém o restante.</summary>
+    public async Task<GlassReading> BlockExplorerAsync(GlassSettings settings)
+    {
+        using var turn = await EnterAsync(default).ConfigureAwait(false);
+        BlockExplorerInside();
+        return Read(settings);
+    }
+
+    /// <summary>O tema do Windows mudou para um que pede outro material?</summary>
+    public bool NeedsReapply(GlassSettings settings) => State is { Active: true, Suspended: false, Host: not GlassHostKind.Installed } state && !state.Applied.SequenceEqual(TokensFor(settings, state.Host));
+
+    private async Task<GlassReading> ApplyInsideAsync(GlassSettings settings, IProgress<string>? progress, CancellationToken cancellation)
+    {
+        if (WindowsInterface.Build < GlassCatalog.MinimumBuild) throw new GlassException("Este efeito não é compatível com sua versão do Windows.");
+        if (settings.Parts.Count == 0) throw new GlassException("Escolha pelo menos um componente.");
+        var previous = State;
+        var (kind, install) = FindHost();
+        if (previous.Active && previous.Host != kind)
+        {
+            await UndoAsync(previous).ConfigureAwait(false);
+            previous = State;
+        }
+
+        var current = _state.Update(s => s.ForBuild(WindowsInterface.BuildWithRevision) with { Host = kind, PortableRoot = kind == GlassHostKind.Portable ? install!.Root : null, Changing = true });
+        var tokens = TokensFor(settings, kind);
+        try
+        {
+            if (kind == GlassHostKind.Own && !_own.IsComplete)
+            {
+                await _own.StopAsync().ConfigureAwait(false);
+                await _own.InstallAsync(progress, cancellation).ConfigureAwait(false);
+            }
+
+            progress?.Report("Aplicando os efeitos...");
+            var store = install?.Store ?? _own.Store;
+            var created = CreatedIn(kind, current, store);
+            var requested = GlassPlan.FromTokens(tokens)!;
+            var available = requested.Where(p => install is null || created.Contains(p.Module.Id) || !store.Exists(p.Module.Id)).ToList();
+            if (available.Count == 0) throw new GlassException("Você já personaliza esses componentes no Windhawk. Nada foi alterado.");
+            var wanted = available.Where(p => !current.Blocked.Contains(p.Module.Id)).ToList();
+            if (wanted.Count == 0) throw new GlassException("O efeito está temporariamente indisponível nesta versão do Windows.");
+            if (WindowsInterface.Transparency == 0)
+            {
+                _state.Update(s => s with { OriginalTransparency = 0 });
+                WindowsInterface.Transparency = 1;
+            }
+
+            using var explorer = ExplorerWatch.Start();
+            await WriteAsync(kind, install, settings, wanted, progress, cancellation).ConfigureAwait(false);
+            progress?.Report("Confirmando com o Windows...");
+            var failed = await ConfirmAsync(store.EngineData, wanted, explorer, cancellation).ConfigureAwait(false);
+            if (failed.Count > 0)
+            {
+                LocalLog.Error($"Windows Glass: sem confirmação de {string.Join(", ", failed.Select(f => f.Id))} no Windows {current.Build}; Explorador travou: {explorer.Crashed}.");
+                _state.Update(s => s.Block(failed.Select(f => f.Id)));
+                var remaining = wanted.Where(p => !failed.Contains(p.Module)).ToList();
+                if (remaining.Count == 0) throw new GlassException(NotApplied);
+                await WriteAsync(kind, install, settings, remaining, progress, cancellation).ConfigureAwait(false);
+            }
+
+            _state.Update(s => s with { Active = true, Suspended = false, Changing = false, Applied = [.. tokens], CheckedUtc = DateTime.UtcNow });
+            if (kind == GlassHostKind.Own) WindowsInterface.SetStartWithSession(executable);
+            return Read(settings);
+        }
+        catch (Exception e)
+        {
+            await RollBackAsync(previous, tokens).ConfigureAwait(false);
+            if (e is GlassException or ElevationDeclinedException or OperationCanceledException) throw;
+            LocalLog.Error("Windows Glass.", e);
+            throw new GlassException(NotApplied, e);
+        }
+    }
+
+    /// <summary>Volta ao que estava em vigor antes: o ajuste anterior ou a aparência original.</summary>
+    private async Task RollBackAsync(GlassState previous, IReadOnlyList<string> failedTokens)
+    {
+        try
+        {
+            if (previous.Active && previous.Applied.SequenceEqual(failedTokens) && State.Blocked.SequenceEqual(previous.Blocked))
+            {
+                // Interrompido ou sem resposta ao religar o mesmo ajuste: não é incompatibilidade. Fica para a próxima abertura.
+                _state.Update(s => s with { Changing = false, Suspended = previous.Suspended });
+                return;
+            }
+
+            if (previous.Active && previous.Host != GlassHostKind.Installed && !previous.Applied.SequenceEqual(failedTokens) && GlassPlan.FromTokens(previous.Applied) is { } plans)
+            {
+                var blocked = State.Blocked;
+                var usable = plans.Where(p => !blocked.Contains(p.Module.Id)).ToList();
+                if (usable.Count > 0)
+                {
+                    Write(previous.Host == GlassHostKind.Portable ? WindhawkLocator.Read(previous.PortableRoot)!.Store : _own.Store, usable);
+                    if (previous.Host == GlassHostKind.Own && !previous.Suspended) _own.Start();
+                    _state.Update(s => s with { Active = true, Changing = false, Suspended = previous.Suspended, Applied = previous.Applied });
+                    return;
+                }
+            }
+
+            if (previous.Active && previous.Host == GlassHostKind.Installed)
+            {
+                // Nada mudou se o administrador recusou; o que já estava aplicado continua.
+                _state.Update(s => s with { Changing = false, Active = true, Applied = previous.Applied });
+                return;
+            }
+
+            await UndoAsync(State).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            // Continua marcado como interrompido: a próxima abertura tenta de novo.
+            LocalLog.Error("Windows Glass: a volta à aparência anterior não terminou.", e);
+        }
+    }
+
+    private async Task WriteAsync(GlassHostKind kind, WindhawkInstall? install, GlassSettings settings, IReadOnlyList<GlassModulePlan> plans, IProgress<string>? progress, CancellationToken cancellation)
+    {
+        switch (kind)
+        {
+            case GlassHostKind.Installed:
+                var parts = settings.Parts.Where(p => plans.Any(x => x.Module.Parts.Contains(p)));
+                await RunElevatedAsync(ElevatedOperation.GlassApply, GlassPlan.ToTokens(settings.Level, parts, dark: false), progress, cancellation).ConfigureAwait(false);
+                break;
+            case GlassHostKind.Portable:
+                await _files.PrepareModulesAsync(install!.EngineData, install.CompilerPath, plans.Select(p => p.Module), cancellation).ConfigureAwait(false);
+                Write(install.Store, plans);
+                break;
+            default:
+                await _files.PrepareModulesAsync(_own.Store.EngineData, _own.CompilerPath, plans.Select(p => p.Module), cancellation).ConfigureAwait(false);
+                Write(_own.Store, plans);
+                _own.Start();
+                break;
+        }
+    }
+
+    /// <summary>Grava os módulos pedidos e retira os que o T9Boost criou e não são mais desejados.</summary>
+    private void Write(IGlassModuleStore store, IReadOnlyList<GlassModulePlan> plans)
+    {
+        var before = State.Created;
+        var wanted = plans.Select(p => p.Module.Id).ToList();
+        _state.Update(s => s with { Created = [.. before.Union(wanted)] }); // Antes de criar: uma interrupção nunca deixa um módulo sem dono.
+        foreach (var plan in plans) store.Write(plan);
+        foreach (var id in before.Except(wanted).Where(store.IsOurs)) store.Delete(id);
+        _state.Update(s => s with { Created = wanted });
+    }
+
+    private async Task UndoAsync(GlassState state)
+    {
+        _state.Update(s => s with { Changing = true });
+        switch (state.Host)
+        {
+            case GlassHostKind.Installed when InstalledGlass.Created.Count > 0:
+                if (ElevatedRunner.IsAdministrator) InstalledGlass.Remove();
+                else await RunElevatedAsync(ElevatedOperation.GlassRemove, [], null, default).ConfigureAwait(false);
+                break;
+            case GlassHostKind.Portable when WindhawkLocator.Read(state.PortableRoot) is { } install:
+                foreach (var id in state.Created.Where(install.Store.IsOurs)) install.Store.Delete(id);
+                if (WindhawkLocator.RunningPaths().Contains(install.Executable, StringComparer.OrdinalIgnoreCase) && !await UnloadedAsync(install.EngineData, state.Created).ConfigureAwait(false)) LocalLog.Error("Windows Glass: o Windhawk do usuário ainda não retirou os módulos.");
+                foreach (var id in state.Created) GlassFiles.DeleteModule(install.EngineData, GlassCatalog.Find(id)!);
+                break;
+        }
+
+        WindowsInterface.SetStartWithSession(null);
+        if (!await _own.StopAsync().ConfigureAwait(false)) throw new GlassException("O Windhawk não encerrou. Reinicie o computador e tente de novo.");
+        // Só devolve se ainda estiver como o T9Boost deixou.
+        if (state.OriginalTransparency == 0 && WindowsInterface.Transparency == 1) WindowsInterface.Transparency = 0;
+        _state.Update(s => s with { Active = false, Suspended = false, Changing = false, Created = [], Applied = [], OriginalTransparency = null });
+    }
+
+    private void BlockExplorerInside()
+    {
+        var modules = GlassCatalog.Modules.Where(m => m.Processes.Contains("explorer.exe")).Select(m => m.Id).ToList();
+        var state = _state.Update(s => s.Block(modules) with { CheckedUtc = DateTime.UtcNow });
+        if (state.Host == GlassHostKind.Installed) return; // O aviso orienta o usuário: retirar agora exigiria administrador.
+        var store = state.Host == GlassHostKind.Portable ? WindhawkLocator.Read(state.PortableRoot)?.Store : _own.Store;
+        if (store is not null)
+            foreach (var id in state.Created.Intersect(modules).Where(store.IsOurs)) store.Delete(id);
+        _state.Update(s => s with { Created = [.. s.Created.Except(modules)] });
+    }
+
+    private async Task<IReadOnlyList<GlassModule>> ConfirmAsync(string engineData, IReadOnlyList<GlassModulePlan> plans, ExplorerWatch explorer, CancellationToken cancellation)
+    {
+        var modules = plans.Select(p => p.Module).ToList();
+        var inExplorer = modules.Where(m => m.Processes.Contains("explorer.exe")).ToList();
+        var limit = Stopwatch.StartNew();
+        List<GlassModule> missing;
+        do
+        {
+            await Task.Delay(400, cancellation).ConfigureAwait(false);
+            var reports = Reports(engineData);
+            var running = WindowsInterface.RunningProcesses();
+            missing = [.. modules.Where(m => reports.Count == 0 || GlassStatus.Of(m, reports, running) == GlassPartStatus.Failed)];
+        }
+        while (missing.Count > 0 && !explorer.Crashed && limit.Elapsed < ConfirmLimit);
+
+        // Nenhuma notícia do motor é um problema dele, e não uma incompatibilidade dos módulos.
+        if (!explorer.Crashed && Reports(engineData).Count == 0) throw new GlassException(NotApplied);
+
+        // Um estilo incompatível costuma derrubar o Explorador nos primeiros segundos, e não na hora em que é carregado.
+        var steady = Stopwatch.StartNew();
+        while (inExplorer.Count > 0 && !explorer.Crashed && steady.Elapsed < Stability) await Task.Delay(400, cancellation).ConfigureAwait(false);
+        return explorer.Crashed ? [.. missing.Union(inExplorer)] : missing;
+    }
+
+    private async Task<bool> UnloadedAsync(string engineData, IReadOnlyList<string> modules)
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            if (!Reports(engineData).Any(r => r.IsLoaded && modules.Contains(r.ModuleId))) return true;
+            await Task.Delay(400).ConfigureAwait(false);
+        }
+
+        return false;
+    }
+
+    private async Task RunElevatedAsync(ElevatedOperation operation, IReadOnlyList<string> tokens, IProgress<string>? progress, CancellationToken cancellation)
+    {
+        var messages = await elevated.RunAsync(operation, tokens, simulate: false, progress, cancellation).ConfigureAwait(false);
+        if (messages.Select(m => m.Error).FirstOrDefault(e => e is not null) is { } error) throw new GlassException(error);
+    }
+
+    // O Windhawk instalado não acompanha a troca de tema sem administrador: usa o material que serve para os dois.
+    private static IReadOnlyList<string> TokensFor(GlassSettings settings, GlassHostKind kind) => GlassPlan.ToTokens(settings.Level, settings.Parts, kind != GlassHostKind.Installed && WindowsInterface.IsDark);
+
+    private static IReadOnlyList<string> CreatedIn(GlassHostKind kind, GlassState state, IGlassModuleStore store) =>
+        [.. (kind == GlassHostKind.Installed ? InstalledGlass.Created : state.Host == kind ? state.Created : []).Where(id => !store.Exists(id) || store.IsOurs(id))];
+
+    private (GlassHostKind Kind, WindhawkInstall? Install) Current(GlassState state)
+    {
+        if (state is { Active: true, Host: GlassHostKind.Own }) return (GlassHostKind.Own, null);
+        if (state is { Active: true, Host: GlassHostKind.Portable } && WindhawkLocator.Read(state.PortableRoot) is { } portable) return (GlassHostKind.Portable, portable);
+        try
+        {
+            return FindHost();
+        }
+        catch (GlassException)
+        {
+            return (GlassHostKind.Own, null);
+        }
+    }
+
+    /// <summary>Situação que o motor mantém em arquivos abertos por ele. Ignora sobras de um motor que já saiu.</summary>
+    private static IReadOnlyList<GlassModuleReport> Reports(string engineData)
+    {
+        var folder = Path.Combine(engineData, "ModsWritable", "mod-status");
+        if (!Directory.Exists(folder)) return [];
+        var engines = WindhawkLocator.RunningIds();
+        var reports = new List<GlassModuleReport>();
+        foreach (var file in Directory.GetFiles(folder))
+        {
+            try
+            {
+                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream, Encoding.Unicode);
+                if (GlassModuleReport.Parse(Path.GetFileName(file), reader.ReadToEnd()) is { } report && engines.Contains(report.Engine)) reports.Add(report);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // O arquivo some no instante em que o módulo é retirado.
+            }
+        }
+
+        return reports;
+    }
+
+    private async Task<IDisposable> EnterAsync(CancellationToken cancellation)
+    {
+        await _one.WaitAsync(cancellation).ConfigureAwait(false);
+        try
+        {
+            Directory.CreateDirectory(directory);
+            // A entrada no Windows e o T9Boost aberto são processos diferentes e usam os mesmos arquivos.
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    var file = new FileStream(Path.Combine(directory, "trava"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+                    return new Ending(() =>
+                    {
+                        file.Dispose();
+                        _one.Release();
+                    });
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < 480)
+                {
+                    await Task.Delay(250, cancellation).ConfigureAwait(false);
+                }
+            }
+        }
+        catch
+        {
+            _one.Release();
+            throw;
+        }
+    }
+}
+
+/// <summary>Percebe, por evento do Windows e sem consultas repetidas, se o Explorador travou.</summary>
+public sealed class ExplorerWatch : IDisposable
+{
+    private readonly Process? _process;
+
+    private ExplorerWatch(Process? process, Action<int>? exited)
+    {
+        _process = process;
+        if (process is null) return;
+        process.Exited += (_, _) => Finished(exited);
+        process.EnableRaisingEvents = true;
+    }
+
+    /// <summary>Verdadeiro quando o processo terminou com um código de falha do Windows.</summary>
+    public bool Crashed { get; private set; }
+
+    public static ExplorerWatch Start(Action<int>? exited = null)
+    {
+        try
+        {
+            return new(WindowsInterface.ExplorerProcess is { } id ? Process.GetProcessById(id) : null, exited);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+            return new(null, null); // O Explorador fechou neste instante.
+        }
+    }
+
+    public bool IsWatching => _process is not null;
+
+    private void Finished(Action<int>? exited)
+    {
+        try
+        {
+            var code = _process!.ExitCode;
+            Crashed = (uint)code >= 0xC0000000;
+            exited?.Invoke(code);
+        }
+        catch (Exception e) when (e is InvalidOperationException or Win32Exception)
+        {
+            LocalLog.Error("Término do Explorador.", e);
+        }
+    }
+
+    public void Dispose() => _process?.Dispose();
+}

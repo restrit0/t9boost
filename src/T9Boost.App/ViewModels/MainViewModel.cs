@@ -80,6 +80,7 @@ public sealed partial class MainViewModel : ObservableObject, IUserInterface
                 new("Storage", "Armazenamento", "\uEDA2", () => new StorageViewModel(services, this, (CleaningViewModel)PageOf("Cleaning"), (OldFilesViewModel)PageOf("OldFiles"))), new("Memory", "Memória RAM", "\uE964", () => new MemoryViewModel(services, this)),
                 new("Performance", "Desempenho", "\uEC4A", () => new PerformanceViewModel(services, this)), new("Hardware", "Hardware", "\uE950", () => new HardwareViewModel(services, this)),
             ]),
+            new("PERSONALIZAÇÃO", [new("Glass", "Windows Glass", "\uE771", () => new GlassViewModel(services, this))]),
             new("SEGURANÇA",
             [
                 new("Quarantine", "Quarentena", "\uE7B8", () => new QuarantineViewModel(services, this)), new("Recovery", "T9Recovery", "\uE7A7", () => new RecoveryViewModel(services, this)),
@@ -100,6 +101,7 @@ public sealed partial class MainViewModel : ObservableObject, IUserInterface
         services.Settings.Changed += s => IsSimulating = s.SimulationMode;
         var dispatcher = Dispatcher.CurrentDispatcher;
         services.Guard.Changed += game => dispatcher.BeginInvoke(() => RunningGame = game);
+        services.Glass.Announced += (message, kind) => dispatcher.BeginInvoke(() => Notify(message, kind));
         _runningGame = services.Guard.RunningGame;
         _noticeTimer.Tick += (_, _) => DismissNotice();
         if (!services.Settings.Current.OnboardingCompleted) _onboarding = new OnboardingViewModel(services, this, () => Onboarding = null);

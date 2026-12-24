@@ -269,7 +269,7 @@ public sealed partial class AboutViewModel(AppServices services, IUserInterface 
 
     public IReadOnlyList<DialogLine> Components { get; } =
     [
-        new(".NET e WPF", "Microsoft, licença MIT"), new("LibreHardwareMonitor", "MPL 2.0"), new("PresentMon", "Intel, licença MIT"), new("SQLite", "Domínio público"), new("SQLitePCLRaw", "Apache 2.0"), new("CommunityToolkit.Mvvm", "MIT"), new("Inno Setup", "Licença própria, uso livre"),
+        new(".NET e WPF", "Microsoft, licença MIT"), new("LibreHardwareMonitor", "MPL 2.0"), new("PresentMon", "Intel, licença MIT"), new("Windhawk e módulos", "GPL-3.0, baixados somente ao ativar o Windows Glass"), new("SQLite", "Domínio público"), new("SQLitePCLRaw", "Apache 2.0"), new("CommunityToolkit.Mvvm", "MIT"), new("Inno Setup", "Licença própria, uso livre"),
     ];
 
     public IReadOnlyList<DialogLine> Planned { get; } =

@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using T9Boost.Core.Cleaning;
 using T9Boost.Core.Common;
 using T9Boost.Windows;
+using T9Boost.Windows.Glass;
 
 namespace T9Boost.Elevated;
 
@@ -40,6 +41,9 @@ internal static partial class Program
                     case ElevatedOperation.CpuSensors: CpuSensors.Stream(reading => Send(new() { Cpu = reading })); break;
                     case ElevatedOperation.MeasureFrames: FrameServer.Run(pipe, Send); break;
                     case ElevatedOperation.RevokeFrameCapture: FrameCapturePermission.Set(pipe.SafePipeHandle, allowed: false); break;
+                    case ElevatedOperation.GlassApply: ApplyGlass(request, Send); break;
+                    case ElevatedOperation.GlassRemove: InstalledGlass.Remove(); break;
+                    case ElevatedOperation.RestorePoint: Send(new() { RestorePoint = RestorePoint.Create("T9Boost: antes do Windows Glass") }); break;
                 }
             }
             catch (Exception e) when (e is not IOException)
@@ -75,6 +79,12 @@ internal static partial class Program
 
             send(new() { Rule = result });
         }
+    }
+
+    private static void ApplyGlass(ElevatedRequest request, Action<ElevatedMessage> send)
+    {
+        using var http = new HttpClient();
+        InstalledGlass.ApplyAsync(request.Rules, http, new Relay(text => send(new() { Progress = text })), default).GetAwaiter().GetResult();
     }
 
     private static RuleResult ComponentStore(CleaningRule rule, bool simulate, IProgress<string> progress)

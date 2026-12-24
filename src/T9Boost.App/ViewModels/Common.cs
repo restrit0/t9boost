@@ -21,10 +21,11 @@ public sealed record DialogLine(string Label, string Value);
 public sealed record DialogRequest(string Title, string Message, IReadOnlyList<DialogLine> Lines, string Confirm, bool Danger = false, string? Footnote = null, string? Cancel = "Cancelar", DialogOption? Option = null);
 
 /// <summary>Uma escolha dentro da confirmação, com a consequência de cada lado sempre à vista.</summary>
-public sealed partial class DialogOption(string label, bool isOn, string onNote, string offNote) : ObservableObject
+public sealed partial class DialogOption(string label, bool isOn, string onNote, string offNote, bool offIsDanger = true) : ObservableObject
 {
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Note))] private bool _isOn = isOn;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Note)), NotifyPropertyChangedFor(nameof(IsDanger))] private bool _isOn = isOn;
     public string Label { get; } = label;
+    public bool IsDanger => offIsDanger && !IsOn;
     public string Note => IsOn ? onNote : offNote;
 }
 
@@ -91,7 +92,7 @@ public abstract partial class PageViewModel(AppServices services, IUserInterface
         catch (Exception e)
         {
             LocalLog.Error($"{GetType().Name}: {text}", e);
-            Ui.Notify(e is Core.Updates.UpdateException or ArgumentException or Windows.ElevationDeclinedException ? e.Message : $"Não foi possível concluir: {e.Message}", NoticeKind.Error);
+            Ui.Notify(e is Core.Updates.UpdateException or ArgumentException or Windows.ElevationDeclinedException or Windows.Glass.GlassException ? e.Message : $"Não foi possível concluir: {e.Message}", NoticeKind.Error);
             return false;
         }
         finally

@@ -188,6 +188,7 @@ public partial class App : Application
 
             await CheckQuarantineAsync();
             await _services.DetectGamesAsync();
+            await _services.Glass.StartAsync();
             await Task.Delay(TimeSpan.FromSeconds(20), _stop.Token);
             while (true)
             {

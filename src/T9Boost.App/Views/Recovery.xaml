@@ -59,14 +59,14 @@
                 <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Busy}" />
                 <Border Style="{StaticResource Card}" Padding="18,12" Margin="0,16,0,0" Visibility="{Binding Changes.Count, Converter={StaticResource Show}}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource CardTitle}" Text="Não abrem mais com o Windows" Margin="0,0,0,4" />
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Ajustes em vigor" Margin="0,0,0,4" />
                         <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto" Focusable="False">
                             <ItemsControl ItemsSource="{Binding Changes}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <DockPanel Margin="0,1,10,1">
-                                            <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Desfazer" Command="{Binding DataContext.RevertCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
-                                            <TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding Name}" />
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Desfazer" IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Command="{Binding DataContext.RevertCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                            <TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding Title}" />
                                         </DockPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

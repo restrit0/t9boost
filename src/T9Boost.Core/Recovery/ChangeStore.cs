@@ -6,6 +6,9 @@ public enum ChangeKind
 {
     /// <summary>Programa que deixou de abrir com o Windows.</summary>
     Startup,
+
+    /// <summary>Aparência do Windows alterada pelo Windows Glass.</summary>
+    Glass,
 }
 
 /// <summary>Ajuste de configuração, com o valor anterior para que possa ser desfeito.</summary>

@@ -138,7 +138,7 @@
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
                         <Button x:Name="CancelButton" Style="{StaticResource Secondary}" Content="{Binding Dialog.Cancel}" Command="{Binding AnswerCommand}" CommandParameter="false" Visibility="{Binding Dialog.Cancel, Converter={StaticResource Show}}" />
                         <Button x:Name="ConfirmButton" Content="{Binding Dialog.Confirm}" Command="{Binding AnswerCommand}" CommandParameter="true" Margin="10,0,0,0">
-                            <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Primary}"><Style.Triggers><DataTrigger Binding="{Binding Dialog.Danger}" Value="True"><Setter Property="Background" Value="#D63A3A" /></DataTrigger><DataTrigger Binding="{Binding Dialog.Option.IsOn}" Value="False"><Setter Property="Background" Value="#D63A3A" /></DataTrigger></Style.Triggers></Style></Button.Style>
+                            <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Primary}"><Style.Triggers><DataTrigger Binding="{Binding Dialog.Danger}" Value="True"><Setter Property="Background" Value="#D63A3A" /></DataTrigger><DataTrigger Binding="{Binding Dialog.Option.IsDanger}" Value="True"><Setter Property="Background" Value="#D63A3A" /></DataTrigger></Style.Triggers></Style></Button.Style>
                         </Button>
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" Visibility="{Binding Dialog.Option, Converter={StaticResource Show}}">

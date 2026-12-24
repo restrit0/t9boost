@@ -37,10 +37,15 @@ public static partial class Program
         if (args is ["--encerrar"])
         {
             // Usado pelo instalador: pede à instância aberta que feche da forma normal.
-            if (EventWaitHandle.TryOpenExisting(QuitEventName, out var running))
-                using (running) running.Set();
+            foreach (var name in new[] { QuitEventName, GlassCommands.QuitEventName })
+                if (EventWaitHandle.TryOpenExisting(name, out var running))
+                    using (running) running.Set();
             return 0;
         }
+
+        if (args is [Windows.Glass.WindowsInterface.RunArgument]) return GlassCommands.Run(remove: false);
+        if (args is ["--remover-glass"]) return GlassCommands.Run(remove: true);
+        if (args is ["--autoteste-glass", var results, var stage]) return GlassSelfTest.Run(results, stage);
 
         using var mutex = new Mutex(initiallyOwned: true, MutexName, out var first);
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);

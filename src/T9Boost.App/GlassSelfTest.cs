@@ -1,0 +1,359 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using T9Boost.App.Services;
+using T9Boost.Core.Common;
+using T9Boost.Core.Glass;
+using T9Boost.Windows;
+using T9Boost.Windows.Glass;
+
+namespace T9Boost.App;
+
+/// <summary>
+/// Ciclo real do Windows Glass, com o Windhawk verdadeiro e o Explorador da máquina de testes. Altera a aparência do Windows e derruba o
+/// Explorador de propósito: só roda em máquinas descartáveis (CI=true) e com pasta de dados isolada.
+/// </summary>
+internal sealed partial class GlassSelfTest(string output)
+{
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private readonly List<string> _passed = [], _problems = [];
+    private readonly Dictionary<string, object> _measures = [];
+    private readonly AppPaths _paths = AppPaths.Default;
+    private readonly GlassSettings _settings = new() { Enabled = true };
+    private GlassManager _manager = null!;
+
+    public static int Run(string output, string stage)
+    {
+        if (Environment.GetEnvironmentVariable("CI") != "true" || Environment.GetEnvironmentVariable("T9BOOST_DATA") is not { Length: > 0 }) return 87;
+        Directory.CreateDirectory(output);
+        var paths = AppPaths.Default;
+        LocalLog.Initialize(paths.LogDirectory);
+        return new GlassSelfTest(output).RunAsync(stage).GetAwaiter().GetResult();
+    }
+
+    private async Task<int> RunAsync(string stage)
+    {
+        try
+        {
+            _manager = Create();
+            switch (stage)
+            {
+                case "completo": await FullAsync().ConfigureAwait(false); break;
+                case "usuario": await PrepareAsync().ConfigureAwait(false); break;
+                case "existente": await ExistingAsync().ConfigureAwait(false); break;
+                default: _problems.Add("Etapa desconhecida: " + stage); break;
+            }
+        }
+        catch (Exception e)
+        {
+            _problems.Add(e.ToString());
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(output, $"glass-{stage}.json"), JsonSerializer.Serialize(new { aprovado = _problems.Count == 0, problemas = _problems, conferidos = _passed, medidas = _measures }, Indented)).ConfigureAwait(false);
+        return _problems.Count == 0 ? 0 : 2;
+    }
+
+    private GlassManager Create(HttpClient? http = null) => GlassService.CreateManager(_paths, new ElevatedRunner(AppContext.BaseDirectory), http);
+
+    /// <summary>Instalação por um usuário comum, sem interface: nenhuma etapa pode exigir administrador.</summary>
+    private async Task PrepareAsync()
+    {
+        Check(!ElevatedRunner.IsAdministrator, "roda como usuário comum");
+        await _manager.PrepareAsync(null, default).ConfigureAwait(false);
+        Check(_manager.HasOwnComponents, "usuário comum instala sem administrador");
+        Check(await _manager.RemoveAsync().ConfigureAwait(false), "usuário comum remove tudo");
+    }
+
+    private async Task FullAsync()
+    {
+        var original = WindowsInterface.Transparency;
+        WindowsInterface.Transparency = 0;
+        var explorer = WindowsInterface.ExplorerProcess;
+        await MeasureAsync("windows_original").ConfigureAwait(false);
+
+        using (var offline = new HttpClient(new Offline()))
+        {
+            await ExpectFailureAsync(Create(offline), _settings, "falha de conexão").ConfigureAwait(false);
+            Check(_manager.Read(_settings).Condition == GlassCondition.Off && !_manager.HasOwnComponents && WindowsInterface.Transparency == 0 && !WindowsInterface.StartsWithSession, "falha de conexão não altera nada");
+        }
+
+        using (var cancelled = new CancellationTokenSource(TimeSpan.FromSeconds(6)))
+        {
+            try
+            {
+                await _manager.ApplyAsync(_settings, null, cancelled.Token).ConfigureAwait(false);
+                _problems.Add("O cancelamento não interrompeu a instalação.");
+            }
+            catch (OperationCanceledException)
+            {
+                Check(!_manager.HasOwnComponents && _manager.State is { Active: false, Changing: false } && Directory.GetDirectories(Path.Combine(_paths.DataDirectory, "Glass")).Length == 0, "instalação cancelada não deixa restos");
+            }
+        }
+
+        var clock = Stopwatch.StartNew();
+        var reading = await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false);
+        _measures["primeira_ativacao_s"] = Math.Round(clock.Elapsed.TotalSeconds, 1);
+        ExpectActive(reading, "primeira instalação no nível Leve");
+        Check(WindowsInterface.ExplorerProcess == explorer, "o Explorador não foi reiniciado");
+        Check(WindowsInterface.Transparency == 1 && WindowsInterface.StartsWithSession, "efeitos de transparência e religação registrados");
+        Check(Directory.EnumerateFiles(Path.Combine(_paths.DataDirectory, "Glass"), "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length) < 20_000_000, "ocupa menos de 20 MB");
+        CheckReach();
+        await PhotoAsync("leve").ConfigureAwait(false);
+        await MeasureAsync("glass_leve").ConfigureAwait(false);
+
+        foreach (var level in new[] { GlassLevel.Balanced, GlassLevel.Intense })
+        {
+            ExpectActive(await _manager.ApplyAsync(_settings with { Level = level }, null, default).ConfigureAwait(false), $"nível {level}");
+            await PhotoAsync(level == GlassLevel.Balanced ? "equilibrado" : "intenso").ConfigureAwait(false);
+            await MeasureAsync(level == GlassLevel.Balanced ? "glass_equilibrado" : "glass_intenso").ConfigureAwait(false);
+        }
+
+        foreach (var part in Enum.GetValues<GlassPart>())
+        {
+            reading = await _manager.ApplyAsync(_settings with { Parts = [part] }, null, default).ConfigureAwait(false);
+            Check(reading.Parts.All(p => p.Key == part ? p.Value is GlassPartStatus.Applied or GlassPartStatus.WhenOpened : p.Value == GlassPartStatus.Off), $"componente sozinho: {part} ({reading.Parts[part]})");
+            Check(LoadedModules() <= 1, $"só um módulo carregado com {part}");
+        }
+
+        ExpectActive(await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false), "todos os componentes de volta");
+        Check(await _manager.SuspendAsync().ConfigureAwait(false) && _manager.Read(_settings).Condition == GlassCondition.Suspended, "suspende para o jogo");
+        Check(!IsEngineRunning() && !InExplorer(), "durante o jogo nada do Windhawk fica em execução nem dentro do Explorador");
+        await MeasureAsync("modo_gamer").ConfigureAwait(false);
+        ExpectActive(await _manager.ResumeAsync(_settings, default).ConfigureAwait(false), "restaura depois do jogo");
+        ExpectActive(Create().Read(_settings), "T9Boost fechado e reaberto lê a situação real");
+
+        // Reinício do computador: o motor não existe mais e só a entrada registrada no Windows o traz de volta.
+        await KillEngineAsync().ConfigureAwait(false);
+        Check(_manager.Read(_settings).Condition == GlassCondition.Interrupted, "motor encerrado não é mostrado como ativo");
+        SaveSettings(_settings);
+        using (var session = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, WindowsInterface.RunArgument) { UseShellExecute = false })!) await session.WaitForExitAsync().ConfigureAwait(false);
+        ExpectActive(_manager.Read(_settings), "religa ao entrar no Windows e sai");
+
+        new GlassStateStore(Path.Combine(_paths.DataDirectory, "Glass")).Update(s => s with { Changing = true });
+        Directory.CreateDirectory(Path.Combine(_paths.DataDirectory, "Glass", "instalando", "resto"));
+        ExpectActive(await _manager.ResumeAsync(_settings, default).ConfigureAwait(false), "recupera uma mudança interrompida");
+        Check(!Directory.Exists(Path.Combine(_paths.DataDirectory, "Glass", "instalando")), "remove restos de instalação interrompida");
+
+        await CrashAsync().ConfigureAwait(false);
+
+        await _manager.DisableAsync().ConfigureAwait(false);
+        ExpectOriginal("desativar");
+        await PhotoAsync("desativado").ConfigureAwait(false);
+        await MeasureAsync("glass_desativado").ConfigureAwait(false);
+        clock.Restart();
+        for (var i = 0; i < 3; i++)
+        {
+            ExpectActive(await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false), $"ativação consecutiva {i + 1}");
+            await _manager.DisableAsync().ConfigureAwait(false);
+            ExpectOriginal($"desativação consecutiva {i + 1}");
+        }
+
+        _measures["ciclo_ligar_desligar_s"] = Math.Round(clock.Elapsed.TotalSeconds / 3, 1);
+        await IncompatibleAsync().ConfigureAwait(false);
+        var clean = await _manager.RemoveAsync().ConfigureAwait(false);
+        Check(!_manager.HasOwnComponents && !IsEngineRunning(), clean ? "remove os componentes" : "remove os componentes, com restos em uso para depois");
+        _measures["restos_em_uso"] = !clean;
+        WindowsInterface.Transparency = original;
+    }
+
+    /// <summary>Derruba o Explorador com um código de falha, como um módulo incompatível faria.</summary>
+    private async Task CrashAsync()
+    {
+        var ended = new TaskCompletionSource<int>();
+        using (ExplorerWatch.Start(ended.SetResult))
+        {
+            using var explorer = Process.GetProcessById(WindowsInterface.ExplorerProcess!.Value);
+            TerminateProcess(explorer.Handle, 0xC0000005);
+            var rule = new ExplorerCrashRule();
+            rule.Applied(DateTime.UtcNow);
+            Check(rule.Exited(await ended.Task.WaitAsync(TimeSpan.FromSeconds(20)).ConfigureAwait(false), DateTime.UtcNow), "o travamento do Explorador é percebido por evento");
+        }
+
+        for (var i = 0; i < 60 && WindowsInterface.ExplorerProcess is null; i++) await Task.Delay(500).ConfigureAwait(false);
+        if (WindowsInterface.ExplorerProcess is null) Process.Start("explorer.exe").Dispose();
+        await Task.Delay(8000).ConfigureAwait(false);
+        var reading = await _manager.BlockExplorerAsync(_settings).ConfigureAwait(false);
+        await Task.Delay(3000).ConfigureAwait(false);
+        reading = _manager.Read(_settings);
+        Check(reading.Parts[GlassPart.Explorer] == GlassPartStatus.Incompatible && reading.Parts[GlassPart.Taskbar] == GlassPartStatus.Incompatible && reading.Parts[GlassPart.StartMenu] is GlassPartStatus.Applied or GlassPartStatus.WhenOpened, "desliga só o que atua no Explorador e mantém o restante");
+        foreach (var part in Enum.GetValues<GlassPart>()) _manager.Retry(part);
+        ExpectActive(await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false), "nova tentativa pedida pelo usuário");
+    }
+
+    /// <summary>Uma biblioteca inválida impede todos os módulos de carregar, como ocorreria em um Windows incompatível.</summary>
+    private async Task IncompatibleAsync()
+    {
+        var library = Directory.GetFiles(Path.Combine(_paths.DataDirectory, "Glass", "Windhawk", "AppData", "Engine", "Mods"), "libc++.whl", SearchOption.AllDirectories).Single();
+        var bytes = await File.ReadAllBytesAsync(library).ConfigureAwait(false);
+        var aside = library + "." + Guid.NewGuid().ToString("N");
+        File.Move(library, aside);
+        await File.WriteAllTextAsync(library, "inválida").ConfigureAwait(false);
+        await ExpectFailureAsync(_manager, _settings, "módulos incompatíveis").ConfigureAwait(false);
+        ExpectOriginal("módulos incompatíveis: volta à aparência original");
+        Check(_manager.State.Blocked.Count > 0, "não insiste na mesma versão do Windows");
+        File.Delete(library);
+        await File.WriteAllBytesAsync(library, bytes).ConfigureAwait(false);
+        foreach (var part in Enum.GetValues<GlassPart>()) _manager.Retry(part);
+    }
+
+    /// <summary>Com um Windhawk do usuário já instalado ou aberto, preparado pelo roteiro de teste com um módulo próprio.</summary>
+    private async Task ExistingAsync()
+    {
+        var (kind, install) = _manager.FindHost();
+        Check(kind != GlassHostKind.Own && install is not null, $"encontra o Windhawk do usuário ({kind} {install?.Version})");
+        var parts = _settings with { Parts = [GlassPart.Explorer, GlassPart.Taskbar, GlassPart.StartMenu] };
+        Check(_manager.Read(parts).Parts[GlassPart.Taskbar] == GlassPartStatus.UserOwned, "reconhece o módulo que já era do usuário");
+        var reading = await _manager.ApplyAsync(parts, null, default).ConfigureAwait(false);
+        Check(!_manager.HasOwnComponents, "não instala um segundo Windhawk");
+        Check(reading.Parts[GlassPart.Explorer] == GlassPartStatus.Applied && reading.Parts[GlassPart.Taskbar] == GlassPartStatus.UserOwned && reading.Parts[GlassPart.StartMenu] is GlassPartStatus.Applied or GlassPartStatus.WhenOpened, $"aplica pelo Windhawk do usuário ({string.Join(", ", reading.Parts.Select(p => $"{p.Key}={p.Value}"))})");
+        Check(_manager.CanSuspend == (kind == GlassHostKind.Portable), "suspensão oferecida só quando não exige administrador");
+        if (_manager.CanSuspend)
+        {
+            Check(await _manager.SuspendAsync().ConfigureAwait(false), "suspende apenas os próprios módulos");
+            Check((await _manager.ResumeAsync(parts, default).ConfigureAwait(false)).Parts[GlassPart.Explorer] == GlassPartStatus.Applied, "restaura no Windhawk do usuário");
+        }
+
+        reading = await _manager.ApplyAsync(parts with { Level = GlassLevel.Balanced, Parts = [GlassPart.Explorer] }, null, default).ConfigureAwait(false);
+        Check(reading.Parts[GlassPart.Explorer] == GlassPartStatus.Applied && _manager.State.Active, "muda nível e componentes");
+        await _manager.RemoveAsync().ConfigureAwait(false);
+        Check(_manager.State is { Active: false } && _manager.Read(parts).Parts is { } after && after[GlassPart.Explorer] == GlassPartStatus.Off && after[GlassPart.Taskbar] == GlassPartStatus.UserOwned, "remove só o que criou e mantém o módulo do usuário");
+        Check(IsEngineRunning(), "o Windhawk do usuário continua aberto");
+    }
+
+    private void Check(bool condition, string description) => (condition ? _passed : _problems).Add(description);
+
+    private void ExpectActive(GlassReading reading, string description) =>
+        Check(reading.Condition == GlassCondition.Active && reading.Parts.Values.All(s => s is GlassPartStatus.Applied or GlassPartStatus.WhenOpened), $"{description}: {reading.Condition} {string.Join(", ", reading.Parts.Select(p => $"{p.Key}={p.Value}"))}");
+
+    private void ExpectOriginal(string description) =>
+        Check(_manager.State is { Active: false, Changing: false } && !IsEngineRunning() && !InExplorer() && !WindowsInterface.StartsWithSession && WindowsInterface.Transparency == 0, $"{description}: aparência original, sem motor e sem religação");
+
+    private async Task ExpectFailureAsync(GlassManager manager, GlassSettings settings, string description)
+    {
+        try
+        {
+            await manager.ApplyAsync(settings, null, default).ConfigureAwait(false);
+            _problems.Add(description + ": deveria ter falhado");
+        }
+        catch (GlassException e)
+        {
+            Check(e.Message.Length > 0, $"{description}: \"{e.Message}\"");
+        }
+    }
+
+    /// <summary>Nenhum processo fora da interface do Windows pode ter o motor carregado.</summary>
+    private void CheckReach()
+    {
+        var reached = Process.GetProcesses().Where(HasEngine).Select(p => p.ProcessName + ".exe").Distinct().ToList();
+        _measures["processos_alcancados"] = reached;
+        Check(reached.Count > 0 && reached.All(p => p == "windhawk.exe" || GlassCatalog.Processes.Contains(p, StringComparer.OrdinalIgnoreCase)), "o motor só entra na interface do Windows");
+    }
+
+    private static bool HasEngine(Process process)
+    {
+        try
+        {
+            return process.Modules.Cast<ProcessModule>().Any(m => m.ModuleName.Equals("windhawk.dll", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    private static bool InExplorer() => Process.GetProcessesByName("explorer").Any(HasEngine);
+    private static bool IsEngineRunning() => Process.GetProcessesByName("windhawk").Length > 0;
+
+    private int LoadedModules()
+    {
+        var modules = Process.GetProcessesByName("explorer").SelectMany(p => p.Modules.Cast<ProcessModule>()).Select(m => m.ModuleName).Where(n => GlassModule.IsOurs(n)).Distinct().ToList();
+        return modules.Count;
+    }
+
+    private static async Task KillEngineAsync()
+    {
+        foreach (var process in Process.GetProcessesByName("windhawk")) process.Kill();
+        await Task.Delay(4000).ConfigureAwait(false);
+    }
+
+    private void SaveSettings(GlassSettings glass) => new Core.Persistence.SettingsStore(new Core.Persistence.Database(_paths.DatabaseFile)).Update(s => s with { Glass = glass });
+
+    /// <summary>
+    /// Memória privada e tempo de processador de tudo o que desenha a interface, parada e com uma janela do Explorador em movimento.
+    /// Sem placa de vídeo, o processador também faz a composição: os números são um teto, não o que se vê em um computador comum.
+    /// </summary>
+    private async Task MeasureAsync(string name)
+    {
+        await Task.Delay(3000).ConfigureAwait(false);
+        var before = Snapshot();
+        await Task.Delay(6000).ConfigureAwait(false);
+        var idle = Snapshot();
+        var window = FindWindow("CabinetWClass", null);
+        var clock = Stopwatch.StartNew();
+        var x = 0;
+        while (clock.Elapsed < TimeSpan.FromSeconds(4))
+        {
+            x = (x + 8) % 240;
+            if (window != 0) SetWindowPos(window, 0, 120 + x, 80, 0, 0, 0x0001 | 0x0004 | 0x0010);
+            await Task.Delay(16).ConfigureAwait(false);
+        }
+
+        var moving = Snapshot();
+        _measures[name] = new
+        {
+            memoria_mb = Math.Round(idle.Memory / 1048576.0, 1),
+            cpu_parado_percentual = Percent(idle.Processor - before.Processor, 6),
+            cpu_janela_em_movimento_percentual = Percent(moving.Processor - idle.Processor, 4),
+            janela_encontrada = window != 0,
+        };
+
+        static double Percent(TimeSpan used, double seconds) => Math.Round(100 * used.TotalSeconds / (seconds * Environment.ProcessorCount), 2);
+    }
+
+    private static (long Memory, TimeSpan Processor) Snapshot()
+    {
+        var (memory, processor) = (0L, TimeSpan.Zero);
+        foreach (var name in GlassCatalog.Processes.Select(Path.GetFileNameWithoutExtension).Append("windhawk").Append("dwm"))
+            foreach (var process in Process.GetProcessesByName(name))
+                using (process)
+                {
+                    try
+                    {
+                        memory += process.PrivateMemorySize64;
+                        processor += process.TotalProcessorTime;
+                    }
+                    catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+                    {
+                        // Fechou durante a leitura, ou é do sistema e só um administrador lê.
+                    }
+                }
+
+        return (memory, processor);
+    }
+
+    /// <summary>Pede ao roteiro de teste que fotografe a tela e espera ele terminar.</summary>
+    private async Task PhotoAsync(string name)
+    {
+        var request = Path.Combine(output, name + ".foto");
+        await File.WriteAllTextAsync(request, "").ConfigureAwait(false);
+        for (var i = 0; i < 240 && File.Exists(request); i++) await Task.Delay(500).ConfigureAwait(false);
+    }
+
+    private sealed class Offline : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => throw new HttpRequestException("sem conexão");
+    }
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool TerminateProcess(nint process, uint code);
+
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindow(string type, string? title);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+}

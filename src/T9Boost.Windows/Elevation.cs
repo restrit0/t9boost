@@ -28,6 +28,18 @@ public enum ElevatedOperation
     /// </summary>
     MeasureFrames,
     RevokeFrameCapture,
+
+    /// <summary>
+    /// Cria ou atualiza os módulos do Windows Glass no Windhawk que o usuário já tinha instalado. Recebe somente nível, tema e componentes,
+    /// todos de listas fechadas; endereços, versões e hashes são os compilados.
+    /// </summary>
+    GlassApply,
+
+    /// <summary>Retira apenas os módulos que a operação anterior criou.</summary>
+    GlassRemove,
+
+    /// <summary>Cria um ponto de restauração do Windows.</summary>
+    RestorePoint,
 }
 
 public sealed record ElevatedRequest(ElevatedOperation Operation, IReadOnlyList<string> Rules, bool Simulate, string Pipe);
@@ -41,6 +53,7 @@ public sealed record ElevatedMessage
     public IReadOnlyList<DriveHealth>? Drives { get; init; }
     public Core.Performance.CpuReading? Cpu { get; init; }
     public FrameBatch? Frames { get; init; }
+    public RestorePointResult? RestorePoint { get; init; }
     public string? Error { get; init; }
     public bool Finished { get; init; }
 }
@@ -59,15 +72,20 @@ public static partial class ElevatedProtocol
     public static string Format(ElevatedRequest r) =>
         $"--operacao {r.Operation} --regras {(r.Rules.Count == 0 ? "-" : string.Join(',', r.Rules))} --simular {r.Simulate} --canal {r.Pipe}";
 
-    /// <summary>Aceita somente o formato exato acima, com regras existentes que de fato exijam elevação.</summary>
+    /// <summary>Aceita somente o formato exato acima, com valores das listas fechadas de cada operação.</summary>
     public static ElevatedRequest? Parse(string[] args)
     {
         if (args is not ["--operacao", var operationText, "--regras", var rulesText, "--simular", var simulateText, "--canal", var pipe]) return null;
         if (!Enum.GetNames<ElevatedOperation>().Contains(operationText) || !bool.TryParse(simulateText, out var simulate) || !PipeName().IsMatch(pipe)) return null;
         var operation = Enum.Parse<ElevatedOperation>(operationText);
         string[] rules = rulesText == "-" ? [] : rulesText.Split(',');
-        if (rules.Any(r => CleaningCatalog.Find(r) is not { RequiresElevation: true })) return null;
-        if (operation == ElevatedOperation.Clean != rules.Length > 0) return null;
+        var accepted = operation switch
+        {
+            ElevatedOperation.Clean => rules.Length > 0 && rules.All(r => CleaningCatalog.Find(r) is { RequiresElevation: true }),
+            ElevatedOperation.GlassApply => !simulate && Core.Glass.GlassPlan.FromTokens(rules) is not null,
+            _ => rules.Length == 0,
+        };
+        if (!accepted) return null;
         return new(operation, rules, simulate, pipe);
     }
 

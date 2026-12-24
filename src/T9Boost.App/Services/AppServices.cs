@@ -45,6 +45,7 @@ public sealed class AppServices : IDisposable
         CpuSensor = new CpuSensorSession(Elevated);
         Monitor.CpuSensor = () => CpuSensor.Current;
         Performance = new PerformanceHub(Feed, Settings, Guard, Capture, FrameSession, Sessions, CpuSensor);
+        Glass = new GlassService(paths, Settings, Changes, Journal, Guard, Elevated);
         Guard.Added = () => Settings.Current.AddedGames;
         Guard.Ignored = () => Settings.Current.IgnoredGames;
         _http = UpdateService.CreateHttpClient(Version);
@@ -82,6 +83,7 @@ public sealed class AppServices : IDisposable
     public ElevatedFrameSession FrameSession { get; }
     public CpuSensorSession CpuSensor { get; }
     public PerformanceHub Performance { get; }
+    public GlassService Glass { get; }
 
     /// <summary>Painel flutuante. Criado junto com a interface.</summary>
     public OverlayController Overlay { get; internal set; } = null!;
@@ -110,6 +112,7 @@ public sealed class AppServices : IDisposable
 
     public void Dispose()
     {
+        Glass.Dispose();
         Performance.Dispose();
         Feed.Dispose();
         Guard.Dispose();
