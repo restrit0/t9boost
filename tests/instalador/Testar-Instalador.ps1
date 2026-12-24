@@ -81,7 +81,7 @@ Write-Host '== Atualização com um jogo aberto e sendo medido'
 # Um programa com o nome do Counter-Strike 2 e uma janela. O T9Boost só olha o nome e a janela, como faz com o jogo real.
 $jogo = Join-Path $env:RUNNER_TEMP 'cs2.exe'
 $codigo = 'using System.Windows.Forms; public static class Jogo { public static void Main() { Application.Run(new Form { Text = "Jogo de teste", Width = 800, Height = 600 }); } }'
-powershell.exe -NoProfile -Command "Add-Type -TypeDefinition '$($codigo -replace '"', '\"')' -ReferencedAssemblies System.Windows.Forms -OutputType WindowsApplication -OutputAssembly '$jogo'"
+powershell.exe -NoProfile -Command "Add-Type -TypeDefinition '$codigo' -ReferencedAssemblies System.Windows.Forms -OutputType WindowsApplication -OutputAssembly '$jogo'"
 $partida = Start-Process $jogo -PassThru
 $anterior = (Get-Process T9Boost).Id
 Conferir (Aguardar { $null -ne (Get-Process PresentMon -ErrorAction SilentlyContinue) }) 'o jogo é reconhecido e medido'
