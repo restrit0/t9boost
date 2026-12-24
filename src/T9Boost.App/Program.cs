@@ -63,7 +63,7 @@ public static partial class Program
         {
             if (new UpdateMarker(paths.UpdatesDirectory).RegisterStart(AppServices.Version) is { } broken && OfferRollback(paths, broken)) return 0;
             using var services = new AppServices(paths);
-            var app = new App(services, show, quit, startHidden: args is ["--bandeja"], selfTest: args is ["--autoteste", var output] ? output : null);
+            var app = new App(services, show, quit, startHidden: args is ["--bandeja" or "--segundo-plano"], startedByWindows: args is ["--bandeja"], selfTest: args is ["--autoteste", var output] ? output : null);
             app.InitializeComponent();
             return app.Run();
         }

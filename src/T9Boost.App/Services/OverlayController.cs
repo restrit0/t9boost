@@ -52,10 +52,11 @@ public sealed class OverlayController : IDisposable
         Hide();
     }
 
-    /// <summary>Na abertura do T9Boost: volta ao estado anterior.</summary>
-    public void Restore()
+    /// <summary>Na abertura do T9Boost: volta ao estado anterior. Quando quem abriu foi o Windows, o painel aparece mesmo que tenha sido fechado.</summary>
+    public void Restore(bool startedByWindows)
     {
-        if (Options is { Enabled: true, IsOpen: true }) Show();
+        if (startedByWindows && Options is { Enabled: true, OpenWithWindows: true }) Open();
+        else if (Options is { Enabled: true, IsOpen: true }) Show();
         else if (Options is { Enabled: true, OpenWithGames: true }) _services.Performance.EnsureCpuSensor(); // Autoriza agora para não interromper o jogo depois.
         if (_services.Guard.RunningGame is { } game) OnGameChanged(game);
     }

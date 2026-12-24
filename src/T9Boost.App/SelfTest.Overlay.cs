@@ -208,6 +208,16 @@ internal sealed partial class SelfTest
         Expect(cpu < 1.5, $"O painel usou {cpu}% de CPU.");
         Expect(services.Overlay.IsOpen, "Fechar a janela principal fechou o painel.");
         services.Overlay.Close();
+        // Fechado ontem, o painel volta quando o Windows abre o T9Boost; ao abrir pelo atalho, continua como o usuário deixou.
+        services.Overlay.Restore(startedByWindows: false);
+        Expect(!services.Overlay.IsOpen, "O painel fechado voltou sem o Windows ter iniciado o T9Boost.");
+        Configure(o => o with { OpenWithWindows = false });
+        services.Overlay.Restore(startedByWindows: true);
+        Expect(!services.Overlay.IsOpen, "O painel abriu com o Windows mesmo com a opção desligada.");
+        Configure(o => o with { OpenWithWindows = true });
+        services.Overlay.Restore(startedByWindows: true);
+        Expect(services.Overlay.IsOpen && Panel.IsVisible, "O painel fechado não voltou ao iniciar com o Windows.");
+        services.Overlay.Close();
         app.ShowWindow();
         await Task.Delay(1000);
 

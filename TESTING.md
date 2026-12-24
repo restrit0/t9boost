@@ -43,6 +43,7 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Placa de vídeo: uso, temperatura, frequência, memória e consumo
 - [ ] Temperatura da CPU com o PawnIO e limites térmicos do seu processador e da sua placa
 - [ ] Painel sobre o CS2 em janela sem bordas, FPS comparado ao contador do jogo e impacto no FPS com e sem painel
+- [ ] Painel aparecendo sozinho depois de ligar o PC de verdade
 - [ ] Painel em mais de um monitor e nas escalas de 125%, 150% e 200%
 - [ ] Botão **autorizar** com o aviso do Windows, FPS na hora e, depois de reiniciar, sem perguntar
 - [ ] FPS em um jogo Vulkan e em um OpenGL

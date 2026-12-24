@@ -78,6 +78,14 @@ Um jogo em janela que não esteja em nenhuma lista precisa ser adicionado por vo
 
 A medição começa pelo modo leve, que cobre DirectX. Sem quadros em 8 segundos, tenta o modo completo, que inclui Vulkan e OpenGL, e depois os outros processos do mesmo jogo.
 
+## Abrir junto com o Windows
+
+Ligado por padrão em **Configurações > Painel flutuante > Abrir junto com o Windows**. O T9Boost inicia na bandeja e o painel aparece, mesmo que você o tenha fechado antes de desligar o PC. Fechar o painel vale até a próxima vez que você entrar no Windows.
+
+- Quem já usava uma versão anterior recebe a opção ligada uma única vez, com um aviso. Se você desligar, ela não volta sozinha.
+- Se o T9Boost já estava desativado em **Gerenciador de Tarefas > Aplicativos de inicialização**, essa escolha é mantida. Ligar a opção no T9Boost o reativa.
+- O Windows pode segurar os programas de inicialização por alguns segundos.
+
 ## Limitações
 
 - **Tela cheia exclusiva**: o Windows não mostra outras janelas por cima. Use janela ou janela sem bordas. O T9Boost não tenta contornar isso; a partida continua sendo registrada.

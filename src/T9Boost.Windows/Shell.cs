@@ -31,18 +31,32 @@ public static partial class Shell
         return SystemTools.Contains(target) && Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, target)) { UseShellExecute = true });
     }
 
-    public static bool StartsWithWindows
+    /// <summary>O T9Boost está na lista de inicialização, ativo ou desativado no Gerenciador de Tarefas.</summary>
+    public static bool IsStartupRegistered
     {
         get
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKey);
             return key?.GetValue(RunName) is string;
         }
+    }
+
+    public static bool StartsWithWindows
+    {
+        get
+        {
+            if (!IsStartupRegistered) return false;
+            using var state = Registry.CurrentUser.OpenSubKey(SystemProbe.ApprovedKey + "Run");
+            return state?.GetValue(RunName) is not byte[] { Length: > 0 } mark || (mark[0] & 1) == 0;
+        }
         set
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKey);
             if (value) key.SetValue(RunName, $"\"{Environment.ProcessPath}\" --bandeja");
             else key.DeleteValue(RunName, throwOnMissingValue: false);
+            // Sem isto, a marca de desativado do Gerenciador de Tarefas continuaria valendo.
+            using var state = Registry.CurrentUser.OpenSubKey(SystemProbe.ApprovedKey + "Run", writable: true);
+            state?.DeleteValue(RunName, throwOnMissingValue: false);
         }
     }
 

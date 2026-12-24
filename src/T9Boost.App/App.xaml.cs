@@ -5,7 +5,9 @@ using System.Windows.Threading;
 using T9Boost.App.Services;
 using T9Boost.App.ViewModels;
 using T9Boost.Core.Common;
+using T9Boost.Core.Persistence;
 using T9Boost.Core.Updates;
+using T9Boost.Windows;
 
 namespace T9Boost.App;
 
@@ -13,6 +15,7 @@ public partial class App : Application
 {
     private readonly AppServices _services;
     private readonly bool _startHidden;
+    private readonly bool _startedByWindows;
     private readonly string? _selfTest;
     private readonly CancellationTokenSource _stop = new();
     private readonly RegisteredWaitHandle _showRequests;
@@ -22,9 +25,9 @@ public partial class App : Application
     private MainWindow? _window;
     private bool _light;
 
-    public App(AppServices services, EventWaitHandle show, EventWaitHandle quit, bool startHidden, string? selfTest)
+    public App(AppServices services, EventWaitHandle show, EventWaitHandle quit, bool startHidden, bool startedByWindows, string? selfTest)
     {
-        (_services, _startHidden, _selfTest) = (services, startHidden, selfTest);
+        (_services, _startHidden, _startedByWindows, _selfTest) = (services, startHidden, startedByWindows, selfTest);
         _showRequests = ThreadPool.RegisterWaitForSingleObject(show, (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, Timeout.Infinite, executeOnlyOnce: false);
         _quitRequests = ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => Dispatcher.BeginInvoke(() => _ = QuitAsync()), null, Timeout.Infinite, executeOnlyOnce: false);
         DispatcherUnhandledException += OnUnhandled;
@@ -62,8 +65,27 @@ public partial class App : Application
         {
             if (_services.Guard.RunningGame is null) _tray.Notify("Temperatura alta", message);
         });
-        _services.Overlay.Restore();
-        _ = MaintainAsync();
+        _services.Overlay.Restore(_startedByWindows);
+        _ = MaintainAsync(ApplyStartupDefault());
+    }
+
+    /// <summary>Liga a inicialização com o Windows uma única vez para quem já usava o painel. Retorna se ligou.</summary>
+    private bool ApplyStartupDefault()
+    {
+        var settings = _services.Settings.Current;
+        if (settings.StartupRevision >= AppSettings.CurrentStartupRevision) return false;
+        try
+        {
+            var enable = settings.ShouldStartWithWindows(Shell.IsStartupRegistered);
+            if (enable) Shell.StartsWithWindows = true;
+            _services.Settings.Update(s => s with { StartupRevision = AppSettings.CurrentStartupRevision });
+            return enable;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            LocalLog.Error("Inicialização com o Windows.", e);
+            return false;
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -170,7 +192,7 @@ public partial class App : Application
     }
 
     /// <summary>Tarefas de abertura: resolve operações interrompidas, verifica a quarentena e procura atualizações.</summary>
-    private async Task MaintainAsync()
+    private async Task MaintainAsync(bool startupEnabled)
     {
         try
         {
@@ -190,6 +212,7 @@ public partial class App : Application
             await _services.DetectGamesAsync();
             await _services.Glass.StartAsync();
             await Task.Delay(TimeSpan.FromSeconds(20), _stop.Token);
+            if (startupEnabled) Model.Notify("O painel flutuante agora abre junto com o Windows. Para mudar, use Configurações > Painel flutuante.");
             while (true)
             {
                 await Model.Updates.CheckQuietlyAsync(_stop.Token);

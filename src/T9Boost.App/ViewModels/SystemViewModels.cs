@@ -36,6 +36,7 @@ public sealed partial class SettingsViewModel(AppServices services, IUserInterfa
         {
             Shell.StartsWithWindows = value;
             OnPropertyChanged();
+            Overlay.RefreshStartup();
         }
     }
 
@@ -75,9 +76,20 @@ public sealed partial class SettingsViewModel(AppServices services, IUserInterfa
         OnPropertyChanged(string.Empty);
         LoadExclusions();
         Overlay.OnShown();
+        Overlay.PropertyChanged += OnPanelOption;
     }
 
-    public override void OnHidden() => Overlay.OnHidden();
+    public override void OnHidden()
+    {
+        Overlay.PropertyChanged -= OnPanelOption;
+        Overlay.OnHidden();
+    }
+
+    /// <summary>Abrir o painel com o Windows liga também a inicialização do T9Boost, mostrada nesta mesma página.</summary>
+    private void OnPanelOption(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(OverlaySettingsViewModel.OpenWithWindows)) OnPropertyChanged(nameof(StartsWithWindows));
+    }
 
     [RelayCommand]
     private void ChooseQuarantine()

@@ -58,12 +58,24 @@ public sealed record AppSettings
     public bool IncludePreReleases { get; init; } = true;
     public string? SkippedVersion { get; init; }
 
+    /// <summary>Revisão do padrão de inicialização com o Windows já aplicada. Impede que ele volte depois de desligado.</summary>
+    public int StartupRevision { get; init; }
+
     public OverlaySettings Overlay { get; init; } = new();
     public Glass.GlassSettings Glass { get; init; } = new();
 
     /// <summary>Executáveis que o usuário marcou como jogo ou como "não é um jogo".</summary>
     public IReadOnlyList<string> AddedGames { get; init; } = [];
     public IReadOnlyList<string> IgnoredGames { get; init; } = [];
+
+    public const int CurrentStartupRevision = 1;
+
+    /// <summary>
+    /// Quem já usava o T9Boost passa, uma única vez, a iniciá-lo com o Windows para o painel aparecer sozinho. Em uma instalação nova,
+    /// quem decide é a opção do instalador. Um registro existente, mesmo desativado no Gerenciador de Tarefas, é escolha do usuário.
+    /// </summary>
+    public bool ShouldStartWithWindows(bool alreadyRegistered) =>
+        StartupRevision < CurrentStartupRevision && OnboardingCompleted && !alreadyRegistered && Overlay is { Enabled: true, OpenWithWindows: true };
 
     public DateTime CutoffUtc(DateTime nowUtc) => InactivityDays > 0 ? nowUtc.AddDays(-InactivityDays) : nowUtc.AddMonths(-Math.Max(1, InactivityMonths));
 }

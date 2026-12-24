@@ -15,6 +15,10 @@
                             <Button Grid.Column="1" Style="{StaticResource Secondary}" Content="{Binding SensorAction}" Command="{Binding SensorCommand}" IsEnabled="{Binding IsIdle}" Visibility="{Binding SensorAction, Converter={StaticResource Show}}" VerticalAlignment="Center" />
                         </Grid>
                         <Grid Margin="0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Abrir junto com o Windows" /><TextBlock Style="{StaticResource Caption}" Text="Aparece sempre que você ligar o PC, mesmo que tenha sido fechado antes." /></StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding OpenWithWindows}" VerticalAlignment="Center" AutomationProperties.Name="Abrir o painel junto com o Windows" />
+                        </Grid>
+                        <Grid Margin="0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Abrir junto com os jogos" /><TextBlock Style="{StaticResource Caption}" Text="Aparece sozinho quando um jogo é detectado." /></StackPanel>
                             <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding OpenWithGames}" VerticalAlignment="Center" AutomationProperties.Name="Abrir junto com os jogos" />
                         </Grid>
@@ -85,7 +89,7 @@
                             <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding LightTheme}" VerticalAlignment="Center" AutomationProperties.Name="Tema claro" />
                         </Grid>
                         <Grid Margin="0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Abrir com o Windows" /><TextBlock Style="{StaticResource Caption}" Text="Inicia na bandeja do sistema, sem abrir a janela." /></StackPanel>
+                            <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Abrir com o Windows" /><TextBlock Style="{StaticResource Caption}" Text="Inicia na bandeja do sistema, sem abrir a janela. O painel flutuante precisa disto para aparecer sozinho." /></StackPanel>
                             <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding StartsWithWindows}" VerticalAlignment="Center" AutomationProperties.Name="Abrir com o Windows" />
                         </Grid>
                         <Grid Margin="0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>

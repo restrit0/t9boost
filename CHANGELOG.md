@@ -2,6 +2,14 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.9
+
+**Painel flutuante com o Windows**
+
+- O painel **abre sozinho sempre que você ligar o PC**, mesmo que tenha sido fechado antes. O T9Boost inicia na bandeja, sem abrir a janela.
+- Quem já usava o T9Boost recebe a opção ligada ao atualizar. Para mudar, use **Configurações > Painel flutuante > Abrir junto com o Windows**.
+- **Abrir com o Windows** agora mostra a situação real quando o T9Boost foi desativado no Gerenciador de Tarefas, e ligar a opção o reativa.
+
 ## 0.1.0-beta.8
 
 **Windows Glass**

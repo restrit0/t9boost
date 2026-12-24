@@ -144,6 +144,20 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
     private OverlaySettings O => Services.Settings.Current.Overlay;
 
     public bool Enabled { get => O.Enabled; set => Set(o => o with { Enabled = value }); }
+
+    /// <summary>Ligar também faz o T9Boost iniciar com o Windows. Desligar mantém o T9Boost na bandeja, sem o painel.</summary>
+    public bool OpenWithWindows
+    {
+        get => O.OpenWithWindows && Shell.StartsWithWindows;
+        set
+        {
+            if (value) Shell.StartsWithWindows = true;
+            Set(o => o with { OpenWithWindows = value });
+        }
+    }
+
+    public void RefreshStartup() => OnPropertyChanged(nameof(OpenWithWindows));
+
     public bool OpenWithGames { get => O.OpenWithGames; set => Set(o => o with { OpenWithGames = value }); }
     public bool CloseWithGames { get => O.CloseWithGames; set => Set(o => o with { CloseWithGames = value }); }
     public bool AlwaysOnTop { get => O.AlwaysOnTop; set => Set(o => o with { AlwaysOnTop = value }); }

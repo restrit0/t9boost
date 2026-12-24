@@ -34,7 +34,10 @@ function Executar([string] $programa, [string[]] $argumentos) {
 function Instalar([string[]] $argumentos) { Executar $Instalador (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$registroDeInstalacao") + $argumentos) }
 function EmExecucao { $null -ne (Get-Process T9Boost -ErrorAction SilentlyContinue) }
 function Aguardar([scriptblock] $condicao) { foreach ($i in 1..60) { if (& $condicao) { return $true }; Start-Sleep -Milliseconds 500 }; return $false }
-function Inicializacao { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).T9Boost }
+Add-Type -Namespace T9 -Name Janela -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern System.IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr w);'
+function PainelVisivel { $j = [T9.Janela]::FindWindow([NullString]::Value, 'T9Boost - Painel de desempenho'); $j -ne 0 -and [T9.Janela]::IsWindowVisible($j) }
+$partidaDoWindows = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+function Inicializacao { (Get-ItemProperty $partidaDoWindows -ErrorAction SilentlyContinue).T9Boost }
 
 Write-Host '== Instalação interrompida'
 $processo = Start-Process $Instalador -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$pasta`"" -PassThru
@@ -56,8 +59,12 @@ Write-Host '== Atualização com o aplicativo aberto'
 $quarentena = Join-Path $dados 'Quarentena\2026-01-01'
 [void](New-Item $quarentena -ItemType Directory -Force)
 Set-Content (Join-Path $quarentena 'pessoal.t9q') 'arquivo pessoal'
-Start-Process $executavel '--bandeja'
+# Executa exatamente o que o Windows executa ao entrar.
+$comando = [regex]::Match((Inicializacao), '^"([^"]+)" (.+)$')
+Start-Process $comando.Groups[1].Value $comando.Groups[2].Value
 Conferir (Aguardar { (EmExecucao) -and (Test-Path (Join-Path $dados 't9boost.db')) }) 'abre na bandeja e cria os dados locais'
+Conferir (Aguardar { PainelVisivel }) 'o painel flutuante aparece sozinho ao iniciar com o Windows'
+Conferir ($null -eq (Get-Process T9Boost | Where-Object { $_.MainWindowTitle -eq 'T9Boost' })) 'a janela principal não abre junto'
 Start-Sleep 3
 [void](Executar $executavel '--bandeja')
 Conferir (@(Get-Process T9Boost).Count -eq 1) 'não abre um segundo processo'
@@ -72,10 +79,29 @@ Conferir ($null -ne (Inicializacao)) 'preserva a escolha de iniciar com o Window
 Conferir (-not (Select-String -Path (Join-Path $dados 'logs\*') -Pattern ' ERRO ' -Quiet)) 'nenhum erro no registro local'
 
 Write-Host '== Atualização iniciada pelo próprio T9Boost'
+Remove-ItemProperty $partidaDoWindows T9Boost
 Conferir ((Executar $Instalador '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/T9UPDATE=1') -eq 0) 'instala em modo silencioso'
 Conferir (Aguardar { EmExecucao }) 'reabre o T9Boost ao terminar'
 Start-Sleep 5
 Conferir (EmExecucao) 'continua aberto'
+Conferir ($null -eq (Inicializacao)) 'atualizar não religa a inicialização que o usuário desligou'
+
+Write-Host '== Quem já usava uma versão sem a opção de abrir o painel com o Windows'
+[void](Executar $executavel '--encerrar')
+Conferir (Aguardar { -not (EmExecucao) }) 'fecha de forma normal'
+$banco = Join-Path $dados 't9boost.db'
+python -c "import sqlite3,json,sys; c=sqlite3.connect(sys.argv[1]); r=c.execute(\"SELECT value FROM settings WHERE key='app'\").fetchone(); s=json.loads(r[0]) if r else {}; s.pop('StartupRevision',None); s['OnboardingCompleted']=True; s.setdefault('Overlay',{}).pop('OpenWithWindows',None); c.execute(\"INSERT INTO settings(key,value) VALUES('app',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value\",(json.dumps(s),)); c.commit()" $banco
+Conferir ($LASTEXITCODE -eq 0) 'prepara as preferências de uma versão anterior'
+Start-Process $executavel
+Conferir (Aguardar { (Inicializacao) -eq "`"$executavel`" --bandeja" }) 'passa a iniciar com o Windows sem o usuário fazer nada'
+Start-Sleep 3
+Remove-ItemProperty $partidaDoWindows T9Boost
+[void](Executar $executavel '--encerrar')
+Conferir (Aguardar { -not (EmExecucao) }) 'fecha de novo'
+Start-Process $executavel
+Conferir (Aguardar { EmExecucao }) 'abre de novo'
+Start-Sleep 5
+Conferir ($null -eq (Inicializacao)) 'a opção desligada não volta sozinha'
 
 Write-Host '== Atualização com um jogo aberto e sendo medido'
 # Um programa com o nome do Counter-Strike 2 e uma janela. O T9Boost só olha o nome e a janela, como faz com o jogo real.
@@ -95,6 +121,8 @@ Conferir ((Get-Process T9Boost).MainWindowHandle -eq 0) 'não abre janela sobre 
 Stop-Process -Id $partida.Id
 
 Write-Host '== Desinstalação com o aplicativo aberto'
+[void](Executar $executavel '--ativar-inicializacao')
+Conferir ($null -ne (Inicializacao)) 'inicialização registrada antes de desinstalar'
 $desinstalador = (Get-ItemProperty $registro).UninstallString.Trim('"')
 Write-Host "    $desinstalador; presentes: $((Get-ChildItem $pasta 'unins*').Name -join ', ')"
 Conferir ((Executar $desinstalador '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$registroDeInstalacao") -eq 0) 'desinstala pelo caminho registrado no Windows'

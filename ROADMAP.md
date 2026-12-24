@@ -20,6 +20,10 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Instalador, GitHub Actions, GitHub Releases e atualização com assinatura verificada
 - [ ] Validação no computador do usuário (lista em [TESTING.md](TESTING.md))
 
+## 0.1: ajustes pedidos depois do uso
+
+- [x] Painel flutuante abre junto com o Windows (beta.9)
+
 ## 1.0: central de análise e otimização
 
 Pedido de 24/12/2026, entregue por etapas. Cada etapa sai em uma versão testada.

@@ -46,7 +46,7 @@ Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Tasks]
 Name: "area"; Description: "Criar ícone na Área de Trabalho"; Flags: checkedonce
-Name: "inicializacao"; Description: "Abrir o T9Boost com o Windows, na bandeja do sistema"; Flags: unchecked
+Name: "inicializacao"; Description: "Abrir o T9Boost e o painel flutuante com o Windows"
 
 [Files]
 Source: "{#Origem}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -57,12 +57,13 @@ Name: "{autoprograms}\T9Boost"; Filename: "{app}\T9Boost.exe"; Comment: "Otimize
 Name: "{autodesktop}\T9Boost"; Filename: "{app}\T9Boost.exe"; Comment: "Otimize seu PC. Eleve seu desempenho."; Tasks: area; Check: CriarAtalho
 
 [Run]
-Filename: "{app}\T9Boost.exe"; Parameters: "--ativar-inicializacao"; Flags: runasoriginaluser runhidden; Tasks: inicializacao
+; Em uma atualização pelo aplicativo, vale o que o usuário escolheu nas Configurações, e não a opção marcada na instalação.
+Filename: "{app}\T9Boost.exe"; Parameters: "--ativar-inicializacao"; Flags: runasoriginaluser runhidden; Tasks: inicializacao; Check: not IniciadoPeloT9Boost
 Filename: "{app}\T9Boost.exe"; Description: "Abrir o T9Boost"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; Atualização iniciada pelo próprio aplicativo: abre de novo ao terminar.
 Filename: "{app}\T9Boost.exe"; Flags: nowait skipifnotsilent runasoriginaluser; Check: IniciadoPeloT9Boost and not ComJogoAberto
 ; Com um jogo aberto, volta na bandeja para não tirar o foco dele.
-Filename: "{app}\T9Boost.exe"; Parameters: "--bandeja"; Flags: nowait skipifnotsilent runasoriginaluser; Check: IniciadoPeloT9Boost and ComJogoAberto
+Filename: "{app}\T9Boost.exe"; Parameters: "--segundo-plano"; Flags: nowait skipifnotsilent runasoriginaluser; Check: IniciadoPeloT9Boost and ComJogoAberto
 
 [UninstallRun]
 ; Devolve a aparência original do Windows e apaga o Windhawk baixado pelo T9Boost. O do usuário não é tocado.

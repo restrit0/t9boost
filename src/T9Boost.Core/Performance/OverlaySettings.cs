@@ -16,6 +16,9 @@ public sealed record OverlaySettings
 {
     public bool Enabled { get; init; } = true;
 
+    /// <summary>Abre a cada entrada no Windows, mesmo que tenha sido fechado antes. Depende de o T9Boost iniciar com o Windows.</summary>
+    public bool OpenWithWindows { get; init; } = true;
+
     /// <summary>Só abre sozinho depois de autorizado pelo usuário.</summary>
     public bool OpenWithGames { get; init; }
     public bool CloseWithGames { get; init; } = true;

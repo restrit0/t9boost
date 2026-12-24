@@ -204,6 +204,18 @@ public sealed class OverlayTests
     }
 
     [Fact]
+    public void Inicializacao_com_o_Windows_e_ligada_uma_unica_vez_para_quem_ja_usava()
+    {
+        var used = new AppSettings { OnboardingCompleted = true };
+        Assert.True(used.ShouldStartWithWindows(alreadyRegistered: false));
+        Assert.False(used.ShouldStartWithWindows(alreadyRegistered: true));
+        Assert.False(new AppSettings().ShouldStartWithWindows(alreadyRegistered: false));
+        Assert.False((used with { StartupRevision = AppSettings.CurrentStartupRevision }).ShouldStartWithWindows(false));
+        Assert.False((used with { Overlay = new() { Enabled = false } }).ShouldStartWithWindows(false));
+        Assert.False((used with { Overlay = new() { OpenWithWindows = false } }).ShouldStartWithWindows(false));
+    }
+
+    [Fact]
     public void Preferencias_de_uma_versao_anterior_recebem_os_padroes_do_painel()
     {
         using var box = new Sandbox();

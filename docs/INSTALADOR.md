@@ -5,7 +5,7 @@
 - Exige Windows 11 (compilação 22000 ou mais recente) de 64 bits.
 - Leva o .NET junto. Nada mais precisa ser instalado.
 - Instala em `C:\Program Files\T9Boost` ou na pasta escolhida, com ícones no Menu Iniciar e, se você quiser, na Área de Trabalho.
-- Oferece abrir com o Windows, desmarcado por padrão.
+- Oferece abrir o T9Boost e o painel flutuante com o Windows, marcado por padrão.
 - Confere o espaço em disco e desfaz a cópia se for cancelado.
 
 ## Atualização por cima
