@@ -7,6 +7,7 @@ using System; using System.Runtime.InteropServices; using System.Text;
 public static class W {
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
@@ -39,8 +40,10 @@ if ($maq -eq 'arm') {
   foreach ($n in 'WWAHost', 'UserOOBEBroker', 'CloudExperienceHostBroker', 'WebExperienceHostApp', 'oobe*', 'FirstLogonAnim') { Get-Process $n -ErrorAction SilentlyContinue | ForEach-Object { "fecha $($_.Name)"; Stop-Process $_ -Force } }
   Start-Sleep 5
 }
-New-Item 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Force -ErrorAction SilentlyContinue | Out-Null
 Get-ItemProperty 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+New-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\DWM' -Name ForceEffectMode -Value 2 -PropertyType DWord -Force | Out-Null
+New-ItemProperty 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name EnableTransparency -Value 1 -PropertyType DWord -Force | Out-Null
+Stop-Process -Name dwm -Force; Start-Sleep 8; Get-Process dwm | Select-Object Id
 Titulo 'Origem do instalador'
 $ProgressPreference = 'SilentlyContinue'
 #(Invoke-RestMethod 'https://api.github.com/repos/ramensoftware/windhawk/releases?per_page=6') | ForEach-Object { "$($_.tag_name) pre=$($_.prerelease) $($_.published_at)"; $_.assets | ForEach-Object { "   $($_.name) $($_.size) $($_.digest)" } }
@@ -111,9 +114,9 @@ Ini "$dir\AppData\settings.ini" ([ordered]@{ Settings = [ordered]@{ Language='pt
 Ini "$ed\settings.ini" ([ordered]@{ Settings = [ordered]@{ Include='explorer.exe|StartMenuExperienceHost.exe|SearchHost.exe|SearchApp.exe|ShellExperienceHost.exe|ShellHost.exe'; Exclude='*' } })
 function Aplicar($nivel, $desligado = 0) {
   $c = '{ThemeResource SystemChromeMediumColor}'
-  $pincel = @{ leve = "<SolidColorBrush Color=`"$c`" Opacity=`"0.7`"/>"; medio = "<WindhawkBlur BlurAmount=`"12`" TintColor=`"$c`" TintOpacity=`"0.5`"/>"; intenso = "<WindhawkBlur BlurAmount=`"25`" TintColor=`"$c`" TintOpacity=`"0.25`"/>" }[$nivel]
-  $fundo = @{ leve='acrylic'; medio='acrylicblur'; intenso='acrylicblur' }[$nivel]
-  $tema = @{ leve='Translucent Explorer11'; medio='TintedGlass'; intenso='Translucent Explorer11' }[$nivel]
+  $pincel = @{ leve = "<WindhawkBlur BlurAmount=`"6`" TintColor=`"$c`" TintOpacity=`"0.75`"/>"; medio = "<WindhawkBlur BlurAmount=`"15`" TintColor=`"$c`" TintOpacity=`"0.55`"/>"; intenso = "<WindhawkBlur BlurAmount=`"30`" TintColor=`"$c`" TintOpacity=`"0.3`"/>" }[$nivel]
+  $fundo = @{ leve='micaAlt'; medio='acrylic'; intenso='acrylicblur' }[$nivel]
+  $tema = @{ leve='Translucent Explorer11'; medio='Translucent Explorer11'; intenso='Translucent Explorer11' }[$nivel]
   Modulo 'windows-11-file-explorer-styler' ([ordered]@{ theme=$tema; backgroundTranslucentEffect=$fundo; 'styleConstants[0]'="CommonBgBrush=<SolidColorBrush Color=`"$c`" Opacity=`"0.3`"/>" }) $desligado
   Modulo 'windows-11-taskbar-styler' ([ordered]@{ theme='TranslucentTaskbar'; 'styleConstants[0]'="CommonBgBrush=$pincel" }) $desligado
   Modulo 'windows-11-start-menu-styler' ([ordered]@{ theme='TranslucentStartMenu'; 'styleConstants[0]'="CommonBgBrush=$pincel" }) $desligado
@@ -129,7 +132,7 @@ $b.Save("$raiz\fundo.bmp", [Drawing.Imaging.ImageFormat]::Bmp); $g.Dispose(); $b
 [W]::SystemParametersInfo(20, 0, "$raiz\fundo.bmp", 3)
 $pasta = "$raiz\Meus arquivos"; New-Item -ItemType Directory -Force "$pasta\Projetos", "$pasta\Fotos", "$pasta\Documentos" | Out-Null
 1..14 | ForEach-Object { Set-Content "$pasta\arquivo $_.txt" ('x' * 900 * $_) }
-function AbrirPasta { Start-Process explorer.exe $pasta; Start-Sleep 5; $h = [W]::FindWindow('CabinetWClass', [NullString]::Value); [W]::MoveWindow($h, 180, 90, 1150, 640, $true) | Out-Null; [W]::SetForegroundWindow($h) | Out-Null; Start-Sleep 2; $h }
+function AbrirPasta { Get-Process WindowsTerminal, wsl -ErrorAction SilentlyContinue | ForEach-Object { [W]::ShowWindow($_.MainWindowHandle, 6) } | Out-Null; Start-Process explorer.exe $pasta; Start-Sleep 5; $h = [W]::FindWindow('CabinetWClass', [NullString]::Value); [W]::MoveWindow($h, 180, 90, 1150, 640, $true) | Out-Null; [W]::SetForegroundWindow($h) | Out-Null; Start-Sleep 2; $h }
 $h = AbrirPasta; "Explorador: $h"
 Foto '00-original'
 [W]::Keys(0x5B); Start-Sleep 4; Foto '00-original-iniciar'; [W]::Keys(0x1B); Start-Sleep 1
@@ -169,7 +172,7 @@ $t = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 Set-ItemProperty $t AppsUseLightTheme 0 -Type DWord; Set-ItemProperty $t SystemUsesLightTheme 0 -Type DWord; Set-ItemProperty $t EnableTransparency 1 -Type DWord
 Add-Type 'using System;using System.Runtime.InteropServices;public static class T{[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern IntPtr SendMessageTimeout(IntPtr h,uint m,IntPtr w,string l,uint f,uint t,out IntPtr r);}'
 $q = [IntPtr]::Zero; [T]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [IntPtr]::Zero, 'ImmersiveColorSet', 2, 3000, [ref]$q) | Out-Null; Start-Sleep 6
-Fotos '5-escuro-intenso'; Aplicar 'leve'; Start-Sleep 6; Fotos '6-escuro-leve'
+Fotos '5-escuro-intenso'; Aplicar 'leve'; Start-Sleep 6; Fotos '6-escuro-leve'; Aplicar 'medio'; Start-Sleep 6; Fotos '7-escuro-medio'
 Titulo 'Desligar'
 $d2 = Get-Process explorer | ForEach-Object { $_.Id }
 Aplicar 'leve' 1; Start-Sleep 5; Estado; Fotos '4-desligado'
