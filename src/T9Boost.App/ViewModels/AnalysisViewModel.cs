@@ -614,7 +614,7 @@ public sealed partial class AnalysisViewModel : PageViewModel
         if (results.Count == 0) return;
         var after = FreeSpace();
         if (!simulate)
-            results.AddRange(after.Where(a => before.ContainsKey(a.Key)).Select(a => new DialogLine($"Espaço livre em {a.Key}", $"{Format.Bytes(before[a.Key])} → {Format.Bytes(a.Value)}")));
+            results.AddRange(after.Where(a => before.TryGetValue(a.Key, out var old) && Math.Abs(a.Value - old) >= 1 << 20).Select(a => new DialogLine($"Espaço livre em {a.Key}", $"{Format.Bytes(before[a.Key])} → {Format.Bytes(a.Value)}")));
         results.Add(new("Duração", Format.Duration(watch.Elapsed)));
         ReportTitle = simulate ? "Simulação concluída. Nada foi alterado." : done.Count == 0 ? "Nada foi alterado" : done.Count == rows.Count && kept == 0 ? "Seu PC foi otimizado!" : "Concluído com ressalvas";
         Report = results;
