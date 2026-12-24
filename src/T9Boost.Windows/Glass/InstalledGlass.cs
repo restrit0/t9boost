@@ -10,7 +10,7 @@ namespace T9Boost.Windows.Glass;
 /// </summary>
 public static class InstalledGlass
 {
-    private const string OwnKey = @"SOFTWARE\T9Boost\WindowsGlass", CreatedName = "Modulos";
+    private const string ParentKey = @"SOFTWARE\T9Boost", OwnKey = ParentKey + @"\WindowsGlass", CreatedName = "Modulos";
 
     /// <summary>Módulos criados pelo T9Boost neste Windhawk. A lista fica protegida: só um administrador a altera.</summary>
     public static IReadOnlyList<string> Created
@@ -25,6 +25,9 @@ public static class InstalledGlass
             if (value.Count == 0)
             {
                 Registry.LocalMachine.DeleteSubKeyTree(OwnKey, throwOnMissingSubKey: false);
+                using (var parent = Registry.LocalMachine.OpenSubKey(ParentKey))
+                    if (parent is null or not { SubKeyCount: 0, ValueCount: 0 }) return;
+                Registry.LocalMachine.DeleteSubKey(ParentKey, throwOnMissingSubKey: false);
                 return;
             }
 

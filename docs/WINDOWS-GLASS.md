@@ -22,7 +22,7 @@ Os estilos são do T9Boost e só mudam fundos. O tema WindowGlass foi avaliado, 
 | Equilibrado | Acrílico no tema escuro; Mica Alt no claro | Desfoque 15, cor a 62% |
 | Intenso | Desfoque mais transparente no tema escuro; acrílico no claro | Desfoque 30, cor a 48% |
 
-A cor é calculada para o texto continuar legível até sobre uma janela toda branca ou toda preta: contraste mínimo de 4,5 nos dois primeiros níveis e de 3 no Intenso. A exceção é o Explorador no Intenso, em que o módulo não permite ajustar a cor: com uma janela oposta ao tema atrás, os textos perdem contraste, e a página avisa.
+A cor é calculada para o texto continuar legível até sobre uma janela toda branca ou toda preta: contraste mínimo de 4,5 nos dois primeiros níveis e de 3 no Intenso. A exceção é o Explorador quando usa acrílico ou desfoque, porque o módulo não permite ajustar a cor dele. Com uma janela branca atrás no tema escuro, os textos perdem um pouco de contraste no Equilibrado e bastante no Intenso. No tema claro, com uma janela escura atrás, isso só acontece no Intenso. A página avisa no nível Intenso.
 
 Nos menus clássicos, a cor fica a 70%, 60% e 50%. O Mica é a opção mais barata do Windows: ele desfoca o papel de parede uma vez, em vez de desfocar continuamente o que está atrás da janela.
 
@@ -67,6 +67,23 @@ No Windhawk instalado como programa, cada mudança pede administrador. Por isso 
 | O Explorador trava logo depois de uma mudança, ou duas vezes em pouco tempo | Os módulos que atuam nele são desligados |
 | Queda de energia no meio de uma mudança | A próxima entrada no Windows conclui ou desfaz |
 | Atualização do Windows | O efeito é conferido de novo na próxima entrada |
+
+## Consumo medido
+
+Soma do Explorador, do Menu Iniciar, da pesquisa, das notificações, do `dwm.exe` e do `windhawk.exe`, nas máquinas do GitHub, em 24/12/2026. Elas **não têm placa de vídeo**: o processador desenha todo o efeito, o que não acontece em um computador comum. Os números servem para comparar os níveis, e não para prever o seu consumo.
+
+| Cenário | Memória x64 / ARM | CPU movendo uma janela x64 / ARM |
+| --- | --- | --- |
+| Windows original | 239 / 387 MB | 13% / 9% |
+| Leve | 322 / 467 MB | 21% / 19% |
+| Equilibrado | 335 / 503 MB | 20% / 28% |
+| Intenso | 356 / 514 MB | 46% / 47% |
+| Suspenso para o jogo | 375 / 529 MB | 12% / 18% |
+| Desativado | 370 / 458 MB | 7% / 6% |
+
+Com tudo parado, o x64 ficou entre 0% e 0,3% de CPU em todos os cenários. O ARM oscilou entre 0% e 5%, inclusive 1,2% sem o efeito.
+
+A memória não voltou ao valor inicial ao suspender ou desativar, embora nenhum código do Windhawk continue carregado no Explorador. Parte dela vem das próprias janelas e menus abertos durante o teste, e não foi possível separar uma coisa da outra. Ela volta ao normal quando o Windows é reiniciado.
 
 ## Limites
 

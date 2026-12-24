@@ -1,5 +1,21 @@
 # Relatório de testes
 
+## 0.1.0-beta.8
+
+GitHub Actions, em 24/12/2026: Windows Server 2025 x64 e Windows 11 25H2 ARM, os dois sem placa de vídeo real.
+
+- Testes automatizados aprovados: 215 do núcleo e 73 do Windows, nenhum reprovado ou ignorado. Autoteste da interface aprovado.
+- Ciclo real do Windows Glass nas duas máquinas, com o Windhawk 1.7.3 baixado do endereço oficial: primeira ativação em 30 s no x64 e 39 s no ARM, ligar e desligar em 7 a 8 s.
+- Níveis, cada componente sozinho, tema claro e escuro, três ativações e desativações seguidas, suspensão e volta, T9Boost reaberto, motor encerrado e religação pela entrada do Windows.
+- Falhas: sem internet, instalação cancelada, mudança interrompida, Explorador derrubado de propósito e módulos que não carregam.
+- Windhawk do usuário, portátil e instalado: usado sem reinstalar, com o módulo dele intacto no fim.
+- Usuário comum instala e remove sem administrador. Só processos da interface do Windows receberam o motor. Ocupa 28 MB no x64 e 23 MB no ARM.
+- Consumo medido em [WINDOWS-GLASS.md](WINDOWS-GLASS.md#consumo-medido).
+
+**Defeitos encontrados e corrigidos antes de publicar**: textos ilegíveis no tema claro sobre janelas escuras; "restaurado" informado um instante antes de o Explorador soltar o efeito; instalador deixado para trás após cancelar; chave vazia no registro após remover.
+
+**Não verificado**: placa de vídeo e FPS, CS2 e outros jogos de verdade, qualquer anticheat, reinício real do computador (a entrada no Windows foi simulada), atualização real do Windows, ponto de restauração, mais de um monitor e outras escalas.
+
 ## 0.1.0-beta.7
 
 GitHub Actions (Windows Server 2025, sem placa de vídeo real), em 24/12/2026. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
