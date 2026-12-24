@@ -60,6 +60,7 @@ public sealed class GlassTests
     [InlineData(GlassLevel.Light, true, "mica")]
     [InlineData(GlassLevel.Light, false, "mica")]
     [InlineData(GlassLevel.Balanced, true, "acrylic")]
+    [InlineData(GlassLevel.Balanced, false, "micaAlt")]
     [InlineData(GlassLevel.Intense, true, "acrylicblur")]
     [InlineData(GlassLevel.Intense, false, "acrylic")] // O desfoque escuro é ilegível com texto preto.
     public void O_material_do_explorador_acompanha_nivel_e_tema(GlassLevel level, bool dark, string expected)
@@ -77,6 +78,20 @@ public sealed class GlassTests
         Assert.True(levels[0].Blur < levels[1].Blur && levels[1].Blur < levels[2].Blur);
         var tint = GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true).Single().Settings.Single(s => s.Name == "styleConstants[0]").Value;
         Assert.Contains("TintOpacity=\"0.75\"", tint, StringComparison.Ordinal); // Ponto decimal, qualquer que seja o idioma.
+    }
+
+    [Theory]
+    [InlineData(GlassLevel.Light, 4.5)]
+    [InlineData(GlassLevel.Balanced, 4.5)]
+    [InlineData(GlassLevel.Intense, 3)]
+    public void O_texto_continua_legivel_sobre_uma_janela_toda_branca_ou_toda_preta(GlassLevel level, double minimum)
+    {
+        static double Luminance(double value) => value / 255 <= 0.04045 ? value / 255 / 12.92 : Math.Pow(((value / 255) + 0.055) / 1.055, 2.4);
+        var tint = GlassPlan.Strength(level).Tint;
+        var dark = (0x1F * tint) + (255 * (1 - tint)); // Texto branco, SystemChromeMediumColor escuro, janela branca atrás.
+        var light = 0xE6 * tint; // Texto preto, SystemChromeMediumColor claro, janela preta atrás.
+        Assert.True(1.05 / (Luminance(dark) + 0.05) >= minimum);
+        Assert.True((Luminance(light) + 0.05) / 0.05 >= minimum);
     }
 
     [Fact]

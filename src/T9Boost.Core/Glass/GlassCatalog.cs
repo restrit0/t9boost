@@ -54,7 +54,7 @@ public static class GlassCatalog
     /// <summary>Windows 11 22H2. Antes dela, os componentes do Explorador e da barra são outros.</summary>
     public const int MinimumBuild = 22621;
 
-    /// <summary>A instalação passa por cerca de 800 MB, que são removidos no fim; restam menos de 20 MB.</summary>
+    /// <summary>A instalação passa por cerca de 800 MB, que são removidos no fim; restam menos de 50 MB.</summary>
     public const long SpaceNeeded = 1_500_000_000;
 
     /// <summary>Bibliotecas que os módulos usam. Vêm do próprio Windhawk: nome de origem e nome que ele dá ao copiar.</summary>

@@ -53,7 +53,7 @@ internal sealed class OwnWindhawk(string directory, GlassFiles files)
         CleanLeftovers();
         Directory.CreateDirectory(directory);
         if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(directory))!).AvailableFreeSpace < GlassCatalog.SpaceNeeded)
-            throw new GlassException($"São necessários {Format.Bytes(GlassCatalog.SpaceNeeded)} livres durante a instalação. No fim, ficam menos de 20 MB.");
+            throw new GlassException($"São necessários {Format.Bytes(GlassCatalog.SpaceNeeded)} livres durante a instalação. No fim, ficam menos de 50 MB.");
         try
         {
             progress?.Report("Baixando os componentes...");
@@ -85,7 +85,8 @@ internal sealed class OwnWindhawk(string directory, GlassFiles files)
         }
         finally
         {
-            CleanLeftovers();
+            // Depois de um cancelamento, o Windows ainda segura por instantes o instalador que acabou de ser encerrado.
+            for (var i = 0; i < 20 && !CleanLeftovers(); i++) await Task.Delay(500, CancellationToken.None).ConfigureAwait(false);
         }
     }
 
@@ -104,11 +105,30 @@ internal sealed class OwnWindhawk(string directory, GlassFiles files)
         if (running is null) return true;
         using (var request = Process.Start(new ProcessStartInfo(Executable, "-exit -wait -timeout 20000") { UseShellExecute = false, WorkingDirectory = Root }))
             if (request is not null) await WaitAsync(request, TimeSpan.FromSeconds(25)).ConfigureAwait(false);
-        if (await WaitAsync(running, TimeSpan.FromSeconds(3)).ConfigureAwait(false)) return true;
+        if (await WaitAsync(running, TimeSpan.FromSeconds(3)).ConfigureAwait(false))
+        {
+            await LeftExplorerAsync().ConfigureAwait(false);
+            return true;
+        }
+
         // Só o processo do próprio T9Boost. Sem ele, o motor se retira dos processos da mesma forma.
         LocalLog.Error("O Windhawk do T9Boost não respondeu ao pedido de encerramento.");
         running.Kill();
-        return await WaitAsync(running, TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        var ended = await WaitAsync(running, TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        await LeftExplorerAsync().ConfigureAwait(false);
+        return ended;
+    }
+
+    /// <summary>O motor sai do Explorador logo depois de encerrar. A aparência só está restaurada quando isso termina.</summary>
+    private async Task LeftExplorerAsync()
+    {
+        for (var i = 0; i < 50; i++)
+        {
+            if (!WindowsInterface.ExplorerUses(Root)) return;
+            await Task.Delay(200).ConfigureAwait(false);
+        }
+
+        LocalLog.Error("O motor do Windows Glass encerrou, mas o Explorador ainda não o descarregou.");
     }
 
     /// <returns>Falso quando sobrou algum arquivo em uso, que será removido depois.</returns>

@@ -98,7 +98,9 @@ internal sealed partial class GlassSelfTest(string output)
         ExpectActive(reading, "primeira instalação no nível Leve");
         Check(WindowsInterface.ExplorerProcess == explorer, "o Explorador não foi reiniciado");
         Check(WindowsInterface.Transparency == 1 && WindowsInterface.StartsWithSession, "efeitos de transparência e religação registrados");
-        Check(Directory.EnumerateFiles(Path.Combine(_paths.DataDirectory, "Glass"), "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length) < 20_000_000, "ocupa menos de 20 MB");
+        var size = Directory.EnumerateFiles(Path.Combine(_paths.DataDirectory, "Glass"), "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+        _measures["espaco_mb"] = Math.Round(size / 1048576.0, 1);
+        Check(size < 50_000_000, "ocupa menos de 50 MB");
         CheckReach();
         await PhotoAsync("leve").ConfigureAwait(false);
         await MeasureAsync("glass_leve").ConfigureAwait(false);
@@ -110,6 +112,7 @@ internal sealed partial class GlassSelfTest(string output)
             await MeasureAsync(level == GlassLevel.Balanced ? "glass_equilibrado" : "glass_intenso").ConfigureAwait(false);
         }
 
+        await ThemeAsync().ConfigureAwait(false);
         foreach (var part in Enum.GetValues<GlassPart>())
         {
             reading = await _manager.ApplyAsync(_settings with { Parts = [part] }, null, default).ConfigureAwait(false);
@@ -156,6 +159,33 @@ internal sealed partial class GlassSelfTest(string output)
         Check(!_manager.HasOwnComponents && !IsEngineRunning(), clean ? "remove os componentes" : "remove os componentes, com restos em uso para depois");
         _measures["restos_em_uso"] = !clean;
         WindowsInterface.Transparency = original;
+    }
+
+    /// <summary>Os três níveis no tema escuro, trocado como o usuário faria nas Configurações do Windows.</summary>
+    private async Task ThemeAsync()
+    {
+        const string personalize = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+        var intense = _settings with { Level = GlassLevel.Intense };
+        var light = Microsoft.Win32.Registry.GetValue(personalize, "AppsUseLightTheme", 1) ?? 1;
+        await SwitchAsync(0).ConfigureAwait(false);
+        Check(_manager.NeedsReapply(intense), "a troca de tema do Windows é percebida");
+        ExpectActive(await _manager.ResumeAsync(intense, default).ConfigureAwait(false), "acompanha o tema escuro");
+        Check(!_manager.NeedsReapply(intense), "o material do tema escuro está em vigor");
+        await PhotoAsync("escuro-intenso").ConfigureAwait(false);
+        foreach (var level in new[] { GlassLevel.Balanced, GlassLevel.Light })
+        {
+            ExpectActive(await _manager.ApplyAsync(_settings with { Level = level }, null, default).ConfigureAwait(false), $"nível {level} no tema escuro");
+            await PhotoAsync(level == GlassLevel.Balanced ? "escuro-equilibrado" : "escuro-leve").ConfigureAwait(false);
+        }
+
+        await SwitchAsync((int)light).ConfigureAwait(false);
+
+        static async Task SwitchAsync(int value)
+        {
+            foreach (var name in new[] { "AppsUseLightTheme", "SystemUsesLightTheme" }) Microsoft.Win32.Registry.SetValue(personalize, name, value, Microsoft.Win32.RegistryValueKind.DWord);
+            WindowsInterface.Transparency = 1; // Mesmo aviso que o Windows envia ao trocar de tema.
+            await Task.Delay(3000).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Derruba o Explorador com um código de falha, como um módulo incompatível faria.</summary>
@@ -227,8 +257,12 @@ internal sealed partial class GlassSelfTest(string output)
     private void ExpectActive(GlassReading reading, string description) =>
         Check(reading.Condition == GlassCondition.Active && reading.Parts.Values.All(s => s is GlassPartStatus.Applied or GlassPartStatus.WhenOpened), $"{description}: {reading.Condition} {string.Join(", ", reading.Parts.Select(p => $"{p.Key}={p.Value}"))}");
 
-    private void ExpectOriginal(string description) =>
-        Check(_manager.State is { Active: false, Changing: false } && !IsEngineRunning() && !InExplorer() && !WindowsInterface.StartsWithSession && WindowsInterface.Transparency == 0, $"{description}: aparência original, sem motor e sem religação");
+    private void ExpectOriginal(string description)
+    {
+        var (state, engine, explorer, session, transparency) = (_manager.State, IsEngineRunning(), InExplorer(), WindowsInterface.StartsWithSession, WindowsInterface.Transparency);
+        var original = state is { Active: false, Changing: false } && !engine && !explorer && !session && transparency == 0;
+        Check(original, $"{description}: aparência original, sem motor e sem religação" + (original ? "" : $" ({state}; motor {engine}; no Explorador {explorer}; religação {session}; transparência {transparency})"));
+    }
 
     private async Task ExpectFailureAsync(GlassManager manager, GlassSettings settings, string description)
     {

@@ -19,10 +19,12 @@ Os estilos são do T9Boost e só mudam fundos. O tema WindowGlass foi avaliado, 
 | Nível | Explorador | Demais componentes |
 | --- | --- | --- |
 | Leve (padrão) | Mica: cores do papel de parede, sem desfoque ao vivo | Desfoque 6, cor a 75% |
-| Equilibrado | Acrílico do Windows | Desfoque 15, cor a 55% |
-| Intenso | Desfoque acrílico mais transparente no tema escuro; acrílico no claro, por legibilidade | Desfoque 30, cor a 30% |
+| Equilibrado | Acrílico no tema escuro; Mica Alt no claro | Desfoque 15, cor a 62% |
+| Intenso | Desfoque mais transparente no tema escuro; acrílico no claro | Desfoque 30, cor a 48% |
 
-Nos menus clássicos, a cor fica a 70%, 50% e 30%. O Mica é a opção mais barata do Windows: ele desfoca o papel de parede uma vez, em vez de desfocar continuamente o que está atrás da janela.
+A cor é calculada para o texto continuar legível até sobre uma janela toda branca ou toda preta: contraste mínimo de 4,5 nos dois primeiros níveis e de 3 no Intenso. A exceção é o Explorador no Intenso, em que o módulo não permite ajustar a cor: com uma janela oposta ao tema atrás, os textos perdem contraste, e a página avisa.
+
+Nos menus clássicos, a cor fica a 70%, 60% e 50%. O Mica é a opção mais barata do Windows: ele desfoca o papel de parede uma vez, em vez de desfocar continuamente o que está atrás da janela.
 
 ## Como funciona
 

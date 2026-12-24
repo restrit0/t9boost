@@ -10,7 +10,7 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Três níveis: **Leve**, **Equilibrado** e **Intenso**, com prévia sobre o seu papel de parede. Cada componente pode ser ligado ou desligado.
 - **Suspende durante os jogos** e volta depois. Enquanto o jogo está aberto, nada do efeito fica em execução.
 - **Desfaz tudo** com um clique, na própria página ou no **T9Recovery**. Se o Explorador travar ou algo não for compatível com o seu Windows, o T9Boost desliga só aquela parte.
-- Usa o **Windhawk**, gratuito e de código aberto, baixado do endereço oficial e conferido antes de usar. Não pede administrador e ocupa menos de 20 MB. Se você já tem o Windhawk, ele é aproveitado, e os seus módulos não são alterados.
+- Usa o **Windhawk**, gratuito e de código aberto, baixado do endereço oficial e conferido antes de usar. Não pede administrador e ocupa menos de 50 MB. Se você já tem o Windhawk, ele é aproveitado, e os seus módulos não são alterados.
 
 ## 0.1.0-beta.7
 

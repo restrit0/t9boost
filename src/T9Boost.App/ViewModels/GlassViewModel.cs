@@ -193,7 +193,7 @@ public sealed partial class GlassViewModel : PageViewModel
             var point = new DialogOption("Criar também um ponto de restauração do Windows", false, "O Windows pede administrador e pode levar um minuto.", "Opcional: o próprio T9Boost guarda como tudo estava e desfaz quando você quiser.", offIsDanger: false);
             var request = kind == GlassHostKind.Own
                 ? new DialogRequest("Ativar o Windows Glass?", "O T9Boost vai baixar o Windhawk, um programa gratuito e de código aberto que muda a aparência do Windows.",
-                    [new("Origem", "GitHub e site oficial do Windhawk"), new("Versão", GlassCatalog.WindhawkVersion), new("Espaço no final", "Menos de 20 MB"), new("Espaço livre durante a instalação", Format.Bytes(GlassCatalog.SpaceNeeded)), new("Administrador", "Não precisa")],
+                    [new("Origem", "GitHub e site oficial do Windhawk"), new("Versão", GlassCatalog.WindhawkVersion), new("Espaço no final", "Menos de 50 MB"), new("Espaço livre durante a instalação", Format.Bytes(GlassCatalog.SpaceNeeded)), new("Administrador", "Não precisa")],
                     "Baixar e ativar", Footnote: "O efeito atua só no Explorador, no Menu Iniciar, na pesquisa e na central de notificações, nunca em jogos. Ainda assim, ele entra nesses processos do Windows: se o anticheat que você usa for restritivo, mantenha a suspensão durante jogos ligada.", Option: point)
                 : new DialogRequest("Usar o Windhawk que você já tem?", "O T9Boost vai acrescentar os efeitos escolhidos ao seu Windhawk, sem reinstalar nada.",
                     [new("Seus módulos", "Não são alterados"), new("Administrador", kind == GlassHostKind.Installed ? "Pedido a cada mudança" : "Não precisa")], "Ativar", Option: point);
@@ -293,8 +293,8 @@ public sealed partial class GlassViewModel : PageViewModel
         LevelNote = settings.Level switch
         {
             GlassLevel.Light => "Transparência moderada e quase sem desfoque. O Explorador recebe as cores do papel de parede, sem desfoque ao vivo.",
-            GlassLevel.Balanced => "Mais transparência, com desfoque moderado do que está atrás das janelas.",
-            _ => IsDark ? "Máxima transparência e desfoque mais evidente." : "Máxima transparência. No tema claro, o Explorador usa o material do nível Equilibrado para os textos continuarem legíveis.",
+            GlassLevel.Balanced => IsDark ? "Mais transparência, com desfoque moderado do que está atrás das janelas." : "Mais transparência, com desfoque moderado. No tema claro, o Explorador usa as cores do papel de parede, para os textos continuarem legíveis.",
+            _ => $"Mais transparente, com desfoque evidente. Com uma janela {(IsDark ? "branca" : "escura")} atrás, os textos do Explorador perdem contraste.",
         };
         foreach (var row in Rows)
         {

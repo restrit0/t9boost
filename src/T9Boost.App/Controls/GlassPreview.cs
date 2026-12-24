@@ -46,9 +46,9 @@ public sealed class GlassPreview : FrameworkElement
         var (blur, tint) = GlassPlan.Strength(Level);
         var tone = IsDark ? Color.FromRgb(0x20, 0x20, 0x20) : Color.FromRgb(0xF3, 0xF3, 0xF3);
 
-        // Explorador: no nível leve, só as cores do papel de parede; nos demais, transparência de verdade.
+        // Explorador: com o Mica, só as cores do papel de parede; nos demais, transparência de verdade.
         var window = new Rect(70, 34, 560, 292);
-        Pane(drawing, window, 9, Has(GlassPart.Explorer), Level == GlassLevel.Light ? 60 : blur, Level switch { GlassLevel.Light => 0.8, GlassLevel.Balanced => 0.6, _ => 0.35 }, tone);
+        Pane(drawing, window, 9, Has(GlassPart.Explorer), GlassPlan.ExplorerMaterial(Level, IsDark).StartsWith("mica", StringComparison.Ordinal) ? 60 : blur, Level switch { GlassLevel.Light => 0.8, GlassLevel.Balanced => 0.6, _ => 0.35 }, tone);
         DrawExplorer(drawing, window);
 
         var start = new Rect(668, 74, 222, 252);

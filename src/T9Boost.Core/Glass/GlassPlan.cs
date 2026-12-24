@@ -22,14 +22,17 @@ public static class GlassPlan
     }
 
     /// <summary>Material do fundo do Explorador. No nível leve é o papel de parede desfocado uma única vez, sem desfoque ao vivo.</summary>
-    public static string ExplorerMaterial(GlassLevel level, bool dark) => level switch
+    // No tema claro, o acrílico escurece sobre janelas escuras e apaga os textos secundários: só no nível mais forte, com aviso.
+    public static string ExplorerMaterial(GlassLevel level, bool dark) => (level, dark) switch
     {
-        GlassLevel.Light => "mica",
-        GlassLevel.Intense when dark => "acrylicblur",
+        (GlassLevel.Light, _) => "mica",
+        (GlassLevel.Balanced, false) => "micaAlt",
+        (GlassLevel.Intense, true) => "acrylicblur",
         _ => "acrylic",
     };
 
-    public static (int Blur, double Tint) Strength(GlassLevel level) => level switch { GlassLevel.Light => (6, 0.75), GlassLevel.Balanced => (15, 0.55), _ => (30, 0.3) };
+    /// <summary>A cor é forte o bastante para o texto do Windows continuar legível até sobre uma janela toda branca ou toda preta.</summary>
+    public static (int Blur, double Tint) Strength(GlassLevel level) => level switch { GlassLevel.Light => (6, 0.75), GlassLevel.Balanced => (15, 0.62), _ => (30, 0.48) };
 
     private static List<GlassSetting> Settings(GlassModule module, GlassLevel level, HashSet<GlassPart> parts, bool dark)
     {
@@ -41,7 +44,7 @@ public static class GlassPlan
             Set("materialsAndTint.backgroundEffect", "acrylic");
             Set("materialsAndTint.theme", "auto");
             SetNumber("materialsAndTint.matchMenuForeground", 1);
-            SetNumber("materialsAndTint.tintOpacity", level switch { GlassLevel.Light => 70, GlassLevel.Balanced => 50, _ => 30 });
+            SetNumber("materialsAndTint.tintOpacity", level switch { GlassLevel.Light => 70, GlassLevel.Balanced => 60, _ => 50 });
             Set("materialsAndTint.lightTint", "#F5F5F5");
             Set("materialsAndTint.darkTint", "#202020");
             SetNumber("hoverHighlight.highlightOpacity", 28);

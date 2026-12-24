@@ -71,6 +71,25 @@ public static unsafe partial class WindowsInterface
         }
     }
 
+    /// <summary>O Explorador tem carregada alguma biblioteca desta pasta?</summary>
+    internal static bool ExplorerUses(string folder)
+    {
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName("explorer"))
+            using (process)
+            {
+                try
+                {
+                    if (process.Modules.Cast<System.Diagnostics.ProcessModule>().Any(m => m.FileName.StartsWith(folder, StringComparison.OrdinalIgnoreCase))) return true;
+                }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+                {
+                    // Fechou durante a leitura, ou é de outra sessão.
+                }
+            }
+
+        return false;
+    }
+
     /// <summary>Papel de parede atual, para a prévia.</summary>
     public static string? Wallpaper
     {

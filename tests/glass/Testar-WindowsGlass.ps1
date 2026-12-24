@@ -39,7 +39,12 @@ function AbrirPasta {
     if ($janela -eq [IntPtr]::Zero) { Start-Process explorer.exe "$saida\Meus arquivos"; Start-Sleep 5; $janela = [Tela]::FindWindow('CabinetWClass', [NullString]::Value) }
     [void][Tela]::MoveWindow($janela, 120, 80, 1050, 600, $true); [void][Tela]::SetForegroundWindow($janela); Start-Sleep 2
 }
+# Pior caso para a leitura: metade da tela com uma janela toda branca no tema escuro, ou toda preta no claro.
+$atras = New-Object Windows.Forms.Form -Property @{ FormBorderStyle = 'None'; StartPosition = 'Manual'; Location = '0,0'; Size = '620,760'; ShowInTaskbar = $false }
 function Fotografar($nivel) {
+    Get-Process WWAHost, UserOOBEBroker, wsl -ErrorAction SilentlyContinue | Stop-Process -Force
+    $atras.BackColor = if ($nivel -like 'escuro*') { 'White' } else { 'Black' }
+    $atras.Show(); $atras.BringToFront(); $atras.Refresh(); [Windows.Forms.Application]::DoEvents()
     AbrirPasta; Foto "$nivel-explorador"
     [Tela]::Teclas(0x5B); Start-Sleep 3; Foto "$nivel-iniciar"; [Tela]::Teclas(0x1B); Start-Sleep 1
     [Tela]::Teclas(0x5B, 0x41); Start-Sleep 3; Foto "$nivel-rapidas"; [Tela]::Teclas(0x1B); Start-Sleep 1
@@ -48,7 +53,7 @@ function Fotografar($nivel) {
     AbrirPasta; [void][Tela]::SetCursorPos(900, 560); [Tela]::Teclas(0x11, 0x41); [Tela]::Teclas(0x11, 0x41)
     [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1
     [Tela]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); [Tela]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2
-    [Tela]::Teclas(0x10, 0x79); Start-Sleep 2; Foto "$nivel-menu"; [Tela]::Teclas(0x1B); [Tela]::Teclas(0x1B); Start-Sleep 1
+    [Tela]::Teclas(0x10, 0x79); Start-Sleep 2; [Tela]::Teclas(0x57); [Tela]::Teclas(0x32); Start-Sleep 2; Foto "$nivel-menu"; [Tela]::Teclas(0x1B); [Tela]::Teclas(0x1B); Start-Sleep 1
 }
 function Relatorio($etapa) {
     $arquivo = "$saida\glass-$etapa.json"
@@ -145,5 +150,6 @@ Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Applic
 if ($MostrarFotos) {
     foreach ($foto in Get-ChildItem "$saida\*.jpg") { "TELA $($foto.Name) INICIO"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($foto), 'InsertLineBreaks'); "TELA $($foto.Name) FIM" }
 }
+Start-Sleep 1
 if ($falhas) { throw "Windows Glass reprovado: $($falhas -join ', ')" }
 'Windows Glass aprovado.'
