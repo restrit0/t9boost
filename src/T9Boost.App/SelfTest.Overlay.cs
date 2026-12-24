@@ -86,7 +86,7 @@ internal sealed partial class SelfTest
         int x = b.Left + 90, y = b.Bottom - 20;
         SetCursorPos(x, y);
         mouse_event(0x0002, 0, 0, 0, 0);
-        await Task.Delay(100);
+        for (var i = 0; i < 40 && !Panel.IsMouseCaptured; i++) await Task.Delay(50);
         for (var i = 1; i <= 10; i++)
         {
             SetCursorPos(x - 12 * i, y + 5 * i);

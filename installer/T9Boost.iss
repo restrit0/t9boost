@@ -111,6 +111,9 @@ begin
     Tentativa := Tentativa + 1;
   end;
   Result := not CheckForMutexes('T9Boost');
+  { Versões até a 0.1.0-beta.5 podiam deixar o medidor de FPS aberto, o que impediria trocar o arquivo dele. }
+  if Result and FileExists(Pasta + '\PresentMon.exe') then
+    Exec(Pasta + '\PresentMon.exe', '--terminate_existing_session --session_name T9Boost-FPS', '', SW_HIDE, ewWaitUntilTerminated, Codigo);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

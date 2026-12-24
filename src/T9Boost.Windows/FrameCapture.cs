@@ -100,12 +100,19 @@ public sealed class FrameCapture(string directory) : IFrameSource
     {
         try
         {
-            using var stop = Start($"--terminate_existing_session --session_name {SessionName}");
-            _ = stop.StandardOutput.ReadToEndAsync();
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             // Esvazia o canal: com ele cheio, o PresentMon não conseguiria terminar.
-            await process.StandardOutput.ReadToEndAsync(limit.Token).ConfigureAwait(false);
-            await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+            var ended = Task.WhenAll(process.StandardOutput.ReadToEndAsync(limit.Token), process.WaitForExitAsync(limit.Token));
+            while (!ended.IsCompleted)
+            {
+                // Repetido porque um medidor recém-aberto pode ainda não ter criado a sessão quando o primeiro pedido chega.
+                using var stop = Start($"--terminate_existing_session --session_name {SessionName}");
+                _ = stop.StandardOutput.ReadToEndAsync(CancellationToken.None);
+                await stop.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+                await Task.WhenAny(ended, Task.Delay(700, limit.Token)).ConfigureAwait(false);
+            }
+
+            await ended.ConfigureAwait(false);
         }
         catch (Exception e) when (e is OperationCanceledException or Win32Exception or IOException or InvalidOperationException)
         {
@@ -113,6 +120,7 @@ public sealed class FrameCapture(string directory) : IFrameSource
             try
             {
                 process.Kill();
+                process.WaitForExit(2000);
             }
             catch (Exception error) when (error is InvalidOperationException or Win32Exception)
             {

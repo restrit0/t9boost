@@ -42,6 +42,22 @@ public sealed class CaptureTests
         Assert.Empty(Process.GetProcessesByName("PresentMon"));
     }
 
+    /// <summary>Fechar o T9Boost no meio da medição, até logo depois de ela começar, não deixa o medidor aberto prendendo o arquivo dele.</summary>
+    [WindowsFact(NeedsElevatedHelper = "Exige T9BOOST_PUBLISH com o T9Boost publicado.")]
+    public async Task Encerrar_durante_a_medicao_fecha_o_medidor_antes_de_sair()
+    {
+        using var box = new Sandbox();
+        var capture = new FrameCapture(ElevatedTests.HelperDirectory!);
+        foreach (var delay in new[] { 0, 60, 300, 2000 })
+        {
+            var monitor = new GameMonitor(() => capture, new GameSessionStore(box.Database));
+            monitor.Update(new GameActivity("Jogo", Environment.ProcessId, false));
+            await Task.Delay(delay);
+            monitor.Dispose();
+            Assert.Empty(Process.GetProcessesByName("PresentMon"));
+        }
+    }
+
     /// <summary>Resposta crua do medidor, para entender uma falha pelo registro da CI.</summary>
     private static async Task<string> DescribeAsync(string executable)
     {

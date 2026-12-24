@@ -6,6 +6,7 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 - **Atualização com o jogo aberto**: não é mais preciso fechar o jogo. O T9Boost atualiza e volta na bandeja, sem abrir janela sobre a partida.
 - **Notas de versão**: títulos, listas e destaques agora aparecem formatados, no azul do T9Boost, em vez de asteriscos.
+- Corrigido: fechar o T9Boost durante uma partida podia deixar o medidor de FPS aberto até o jogo terminar.
 - Corrigido: ao abrir o T9Boost no meio de uma partida, o aviso de administrador do Windows podia aparecer sobre o jogo.
 
 ## 0.1.0-beta.5

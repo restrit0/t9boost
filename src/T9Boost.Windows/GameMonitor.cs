@@ -65,7 +65,7 @@ public sealed class GameMonitor(Func<IFrameSource?> source, GameSessionStore sto
     public void Dispose()
     {
         Update(null);
-        _capture.Wait(TimeSpan.FromSeconds(6));
+        _capture.Wait(TimeSpan.FromSeconds(9));
     }
 
     private GameSessionReport? Finish()
@@ -99,7 +99,8 @@ public sealed class GameMonitor(Func<IFrameSource?> source, GameSessionStore sto
         {
             try
             {
-                await Task.WhenAny(previous, Task.Delay(TimeSpan.FromSeconds(8), stop.Token)).ConfigureAwait(false); // Uma sessão de medição por vez.
+                await previous.ConfigureAwait(false); // Uma sessão de medição por vez.
+                stop.Token.ThrowIfCancellationRequested();
                 await MeasureAsync(id, session, stop.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
@@ -138,10 +139,9 @@ public sealed class GameMonitor(Func<IFrameSource?> source, GameSessionStore sto
             }, stop.Token);
 
             long seen = 0;
-            for (var silent = 0; !run.IsCompleted && silent < (seen == 0 ? 1 : 4);)
+            for (var silent = 0; !run.IsCompleted && !cancellation.IsCancellationRequested && silent < (seen == 0 ? 1 : 4);)
             {
                 await Task.WhenAny(run, Task.Delay(patience, cancellation)).ConfigureAwait(false);
-                cancellation.ThrowIfCancellationRequested();
                 var now = Interlocked.Read(ref received);
                 silent = now == seen ? silent + 1 : 0;
                 seen = now;
@@ -151,12 +151,15 @@ public sealed class GameMonitor(Func<IFrameSource?> source, GameSessionStore sto
             await stop.CancelAsync().ConfigureAwait(false);
             try
             {
+                // Sempre espera o medidor fechar, inclusive no encerramento: sem isso ele ficaria aberto sem o T9Boost.
                 await run.ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
             {
                 // Só esta tentativa terminou.
             }
+
+            cancellation.ThrowIfCancellationRequested();
 
             if (seen > 0) attempt = -1; // Já houve quadros: recomeça pelo modo leve.
             else LocalLog.Info($"Sem quadros no processo {target}, modo {(everyApi ? "completo" : "leve")}.");

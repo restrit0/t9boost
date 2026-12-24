@@ -40,7 +40,11 @@ public partial class OverlayWindow : Window
         Closed += (_, _) => model.Refreshed -= OnRefreshed;
         MouseLeftButtonDown += OnGrab;
         MouseMove += OnDrag;
-        MouseLeftButtonUp += (_, _) => ReleaseMouseCapture();
+        MouseLeftButtonUp += (o, e) =>
+        {
+            OnDrag(o, e); // O último movimento pode chegar junto com o botão solto.
+            ReleaseMouseCapture();
+        };
         LostMouseCapture += (_, _) => Release();
     }
 
