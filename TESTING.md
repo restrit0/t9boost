@@ -22,7 +22,7 @@ Rodam em Windows Server 2025 x64, uma máquina virtual descartável. Um teste re
 | Painel flutuante | Foco, clique, arraste, atalho, cantos, tamanho, opacidade, cores, 40 aberturas sem vazamento e consumo | autoteste do aplicativo |
 | Interface | Todas as páginas nos dois temas e em dois tamanhos, falhas de vinculação, ciclo de quarentena e restauração | autoteste do aplicativo |
 | Consumo | Menos de 100 MB e menos de 1% de CPU na bandeja | autoteste do aplicativo |
-| Instalador | Instalação interrompida, instalação, atualização com o aplicativo aberto e desinstalação | `tests/instalador` |
+| Instalador | Instalação interrompida, instalação, atualização com o aplicativo aberto, atualização com um jogo aberto e sendo medido, e desinstalação | `tests/instalador` |
 | Publicação | O verificador do aplicativo aceita os arquivos antes e depois de publicados | `release.yml` |
 
 Resultados de cada versão em [docs/RELATORIO-DE-TESTES.md](docs/RELATORIO-DE-TESTES.md).
@@ -48,7 +48,7 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Análise com centenas de milhares de arquivos
 - [ ] Limpeza com Chrome, Discord, Spotify, Claude e Adobe realmente instalados
 - [ ] Aviso do SmartScreen na instalação
-- [ ] Atualização da versão instalada para a próxima publicada
+- [ ] Atualização da versão instalada para a próxima publicada, também com um jogo aberto
 
 Sugestão de roteiro: abra o T9Boost, faça o diagnóstico, exporte o relatório, ative a simulação em **Configurações**, analise os arquivos antigos e, só depois, mova poucos arquivos sem importância e restaure-os.
 

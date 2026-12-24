@@ -156,7 +156,7 @@
                 <Border Style="{StaticResource Card}" Margin="0,14,0,0" BorderBrush="{DynamicResource Accent}" Visibility="{Binding HasUpdate, Converter={StaticResource Show}}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource CardTitle}" FontSize="17" Text="{Binding Available.Title}" />
-                        <TextBlock Style="{StaticResource Body}" Text="{Binding Available.Notes}" Margin="0,10,0,16" />
+                        <c:NotesView Text="{Binding Available.Notes}" Margin="0,12,0,18" />
                         <StackPanel Orientation="Horizontal" IsEnabled="{Binding IsIdle}"><Button Style="{StaticResource Primary}" Content="Baixar e instalar" Command="{Binding InstallCommand}" /><Button Style="{StaticResource Link}" Content="Pular esta versão" Command="{Binding SkipCommand}" Margin="8,0,0,0" /></StackPanel>
                     </StackPanel>
                 </Border>
@@ -168,7 +168,7 @@
                         </ItemsControl>
                     </StackPanel>
                 </Border>
-                <TextBlock Style="{StaticResource Caption}" Margin="4,14,0,0" Text="Atualizações não são instaladas com um jogo aberto. Se a nova versão não conseguir abrir, o T9Boost oferece a volta para a anterior." />
+                <TextBlock Style="{StaticResource Caption}" Margin="4,14,0,0" Text="Você pode atualizar com um jogo aberto: ele continua rodando. Se a nova versão não conseguir abrir, o T9Boost oferece a volta para a anterior." />
             </StackPanel>
         </ScrollViewer>
     </DataTemplate>

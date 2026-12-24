@@ -60,7 +60,9 @@ Name: "{autodesktop}\T9Boost"; Filename: "{app}\T9Boost.exe"; Comment: "Otimize 
 Filename: "{app}\T9Boost.exe"; Parameters: "--ativar-inicializacao"; Flags: runasoriginaluser runhidden; Tasks: inicializacao
 Filename: "{app}\T9Boost.exe"; Description: "Abrir o T9Boost"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; Atualização iniciada pelo próprio aplicativo: abre de novo ao terminar.
-Filename: "{app}\T9Boost.exe"; Flags: nowait skipifnotsilent runasoriginaluser; Check: IniciadoPeloT9Boost
+Filename: "{app}\T9Boost.exe"; Flags: nowait skipifnotsilent runasoriginaluser; Check: IniciadoPeloT9Boost and not ComJogoAberto
+; Com um jogo aberto, volta na bandeja para não tirar o foco dele.
+Filename: "{app}\T9Boost.exe"; Parameters: "--bandeja"; Flags: nowait skipifnotsilent runasoriginaluser; Check: IniciadoPeloT9Boost and ComJogoAberto
 
 [UninstallRun]
 Filename: "{app}\T9Boost.exe"; Parameters: "--desativar-inicializacao"; Flags: runhidden; RunOnceId: "Inicializacao"
@@ -88,6 +90,11 @@ end;
 function IniciadoPeloT9Boost: Boolean;
 begin
   Result := ExpandConstant('{param:T9UPDATE|0}') = '1';
+end;
+
+function ComJogoAberto: Boolean;
+begin
+  Result := ExpandConstant('{param:T9JOGO|0}') = '1';
 end;
 
 { Pede ao T9Boost que feche e espera. Nunca encerra o processo à força: ele pode estar movendo arquivos. }

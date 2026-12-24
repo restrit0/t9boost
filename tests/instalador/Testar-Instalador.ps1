@@ -77,6 +77,23 @@ Conferir (Aguardar { EmExecucao }) 'reabre o T9Boost ao terminar'
 Start-Sleep 5
 Conferir (EmExecucao) 'continua aberto'
 
+Write-Host '== Atualização com um jogo aberto e sendo medido'
+# Um programa com o nome do Counter-Strike 2 e uma janela. O T9Boost só olha o nome e a janela, como faz com o jogo real.
+$jogo = Join-Path $env:RUNNER_TEMP 'cs2.exe'
+$codigo = 'using System.Windows.Forms; public static class Jogo { public static void Main() { Application.Run(new Form { Text = "Jogo de teste", Width = 800, Height = 600 }); } }'
+powershell.exe -NoProfile -Command "Add-Type -TypeDefinition '$($codigo -replace '"', '\"')' -ReferencedAssemblies System.Windows.Forms -OutputType WindowsApplication -OutputAssembly '$jogo'"
+$partida = Start-Process $jogo -PassThru
+$anterior = (Get-Process T9Boost).Id
+Conferir (Aguardar { $null -ne (Get-Process PresentMon -ErrorAction SilentlyContinue) }) 'o jogo é reconhecido e medido'
+$medidor = (Get-Process PresentMon).Id
+Conferir ((Executar $Instalador '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/T9UPDATE=1', '/T9JOGO=1', "/LOG=$registroDeInstalacao") -eq 0) 'atualiza com o medidor de quadros em uso'
+Conferir (-not $partida.HasExited) 'o jogo continua aberto'
+Conferir ($null -eq (Get-Process -Id $medidor -ErrorAction SilentlyContinue)) 'o medidor anterior foi encerrado'
+Conferir (Aguardar { (EmExecucao) -and (Get-Process T9Boost).Id -ne $anterior }) 'reabre o T9Boost'
+Conferir (Aguardar { $null -ne (Get-Process PresentMon -ErrorAction SilentlyContinue) }) 'volta a medir o mesmo jogo'
+Conferir ((Get-Process T9Boost).MainWindowHandle -eq 0) 'não abre janela sobre o jogo'
+Stop-Process -Id $partida.Id
+
 Write-Host '== Desinstalação com o aplicativo aberto'
 $desinstalador = (Get-ItemProperty $registro).UninstallString.Trim('"')
 Write-Host "    $desinstalador; presentes: $((Get-ChildItem $pasta 'unins*').Name -join ', ')"

@@ -103,6 +103,17 @@ public class UpdateTests
         new() { [UpdateService.ManifestName] = manifest, [UpdateService.InstallerName] = installer ?? Installer };
 
     [Fact]
+    public void Notas_de_versao_viram_titulos_itens_e_destaques()
+    {
+        var notes = ReleaseNotes.Parse("**Painel**\r\n\r\n- **FPS**: clique em **autorizar**.\n- Abra com `Ctrl+F10` ou veja [a página](https://exemplo).\n\n## Outros\nTexto com 2 * 3 e ** solto.");
+        Assert.Equal([NoteKind.Heading, NoteKind.Item, NoteKind.Item, NoteKind.Heading, NoteKind.Paragraph], notes.Select(n => n.Kind));
+        Assert.Equal([new("FPS", NoteStyle.Strong), new(": clique em ", NoteStyle.Normal), new("autorizar", NoteStyle.Strong), new(".", NoteStyle.Normal)], notes[1].Spans);
+        Assert.Equal([new("Abra com ", NoteStyle.Normal), new("Ctrl+F10", NoteStyle.Code), new(" ou veja a página.", NoteStyle.Normal)], notes[2].Spans);
+        Assert.Equal([new("Texto com 2 * 3 e ** solto.", NoteStyle.Normal)], notes[4].Spans);
+        Assert.Empty(ReleaseNotes.Parse(null));
+    }
+
+    [Fact]
     public void GenuineReleaseIsAccepted()
     {
         var sigstore = new FakeSigstore();

@@ -2,7 +2,9 @@
 
 ## Para quem usa
 
-O T9Boost consulta o GitHub ao abrir e a cada 12 horas. Em **Configurações** você escolhe entre verificar só quando pedir, ser avisado ou baixar automaticamente. A instalação sempre pede confirmação e não acontece com um jogo aberto.
+O T9Boost consulta o GitHub ao abrir e a cada 12 horas. Em **Configurações** você escolhe entre verificar só quando pedir, ser avisado ou baixar automaticamente. A instalação sempre pede confirmação.
+
+Você pode atualizar com um jogo aberto. O jogo não é tocado: o T9Boost fecha, atualiza sem mostrar janela e volta na bandeja. O painel e a medição de FPS param por alguns segundos, e a partida fica registrada em duas partes. A verificação automática espera o jogo fechar.
 
 Se a nova versão não conseguir abrir duas vezes seguidas, o T9Boost oferece a volta para a anterior, usando o instalador guardado neste computador. Você também pode escolher uma versão em **Atualizações > Outras versões**.
 

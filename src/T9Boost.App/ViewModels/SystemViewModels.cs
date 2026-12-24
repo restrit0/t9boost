@@ -203,14 +203,10 @@ public sealed partial class UpdatesViewModel(AppServices services, IUserInterfac
 
     private async Task InstallAsync(ReleaseInfo release)
     {
-        if (Services.Guard.RunningGame is { } game)
-        {
-            Ui.Notify($"{game} está em execução. Feche o jogo antes de atualizar.", NoticeKind.Warning);
-            return;
-        }
-
         var older = release.Version.CompareTo(AppServices.Version) < 0;
-        if (!await Ui.ConfirmAsync(new(older ? $"Voltar para a versão {release.Version}?" : $"Instalar a versão {release.Version}?", "O T9Boost será fechado, atualizado e aberto novamente. Configurações, histórico e quarentena são preservados.",
+        if (!await Ui.ConfirmAsync(new(older ? $"Voltar para a versão {release.Version}?" : $"Instalar a versão {release.Version}?", Services.Guard.RunningGame is { } game
+                    ? $"{game} continua aberto. O T9Boost fecha, atualiza e volta na bandeja, sem abrir janela sobre o jogo. O painel e a medição de FPS param por alguns segundos."
+                    : "O T9Boost será fechado, atualizado e aberto novamente. Configurações, histórico e quarentena são preservados.",
                 [new("Versão instalada", Current), new("Nova versão", release.Version.ToString())], older ? "Voltar versão" : "Baixar e instalar",
                 Footnote: "O instalador só é executado se a assinatura da publicação for válida. O Windows pedirá autorização de administrador."))) return;
         await RunAsync("Verificando a autenticidade", async cancellation =>
@@ -221,11 +217,10 @@ public sealed partial class UpdatesViewModel(AppServices services, IUserInterfac
             ProgressText = "Guardando a versão atual para o caso de precisar voltar";
             await KeepCurrentVersionAsync(cancellation);
             Services.Updates.TrimCache(AppServices.Version, release.Version);
-            if (Services.Guard.RunningGame is not null) throw new UpdateException("Um jogo foi aberto. A atualização foi baixada e pode ser instalada depois.");
             Services.UpdateMarker.Write(new(AppServices.Version.ToString(), release.Version.ToString()));
             try
             {
-                Launch(installer);
+                Launch(installer, playing: Services.Guard.RunningGame is not null);
             }
             catch
             {
@@ -253,11 +248,12 @@ public sealed partial class UpdatesViewModel(AppServices services, IUserInterfac
         }
     }
 
-    internal static void Launch(VerifiedInstaller installer)
+    /// <param name="playing">Com um jogo aberto, nem o instalador nem o T9Boost mostram janela.</param>
+    internal static void Launch(VerifiedInstaller installer, bool playing = false)
     {
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(installer.Path, "/SILENT /SUPPRESSMSGBOXES /NORESTART /T9UPDATE=1") { UseShellExecute = true });
+            using var process = Process.Start(new ProcessStartInfo(installer.Path, $"{(playing ? "/VERYSILENT /T9JOGO=1" : "/SILENT")} /SUPPRESSMSGBOXES /NORESTART /T9UPDATE=1") { UseShellExecute = true });
         }
         catch (System.ComponentModel.Win32Exception e)
         {

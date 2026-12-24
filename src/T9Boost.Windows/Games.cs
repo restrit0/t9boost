@@ -30,6 +30,8 @@ public sealed class ActivityGuard(ProcessProbe processes) : IDisposable
     private readonly PauseGate _gate = new();
     private IReadOnlyList<InstalledGame> _games = [];
     private Timer? _timer;
+    private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _checks;
     private readonly GameSignals _signals = new();
     private readonly HashSet<string> _recognized = new(PathGuard.Comparer);
     private static readonly string WindowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
@@ -43,6 +45,11 @@ public sealed class ActivityGuard(ProcessProbe processes) : IDisposable
 
     public PauseGate Gate => _gate;
     public string? RunningGame { get; private set; }
+
+    /// <summary>
+    /// Conclui quando já se sabe se há um jogo aberto. São duas verificações, porque o uso da placa de vídeo só existe a partir da segunda.
+    /// </summary>
+    public Task Ready => _ready.Task;
     public GameActivity? Activity { get; private set; }
     public event Action<GameActivity?>? ActivityChanged;
     public event Action<string?>? Changed;
@@ -54,6 +61,12 @@ public sealed class ActivityGuard(ProcessProbe processes) : IDisposable
     }
 
     internal void Check()
+    {
+        Update();
+        if (++_checks == 2) _ready.TrySetResult();
+    }
+
+    private void Update()
     {
         GameActivity? activity;
         try

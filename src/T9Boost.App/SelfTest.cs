@@ -102,11 +102,17 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
         foreach (var item in app.Model.Items)
         {
             app.Model.Navigate(item.Key);
+            if (item.Page is UpdatesViewModel updates) updates.Available = SampleRelease;
             await IdleAsync(item.Page);
             await Task.Delay(1300);
             Capture($"{theme}-{index++:00}-{item.Key}");
         }
     }
+
+    /// <summary>Exemplo para conferir a formatação das notas. Nenhum endereço é acessado.</summary>
+    private static readonly Core.Updates.ReleaseInfo SampleRelease = new(AppServices.Version, "Exemplo do autoteste",
+        "**Título de seção**\n\n- **Destaque**: texto comum com **outro destaque** no meio e uma linha longa o bastante para quebrar e mostrar que a continuação fica alinhada com o texto, e não com o marcador.\n- Atalho `Ctrl+Shift+F10` e **Configurações > Painel flutuante**.\n\nParágrafo final.",
+        DateTime.UtcNow, new("https://localhost/"), new("https://localhost/"), new("https://localhost/"), new("https://localhost/"));
 
     /// <summary>Análise, quarentena, desfazer e duplicatas pelos mesmos comandos que os botões usam.</summary>
     private async Task CycleAsync()
