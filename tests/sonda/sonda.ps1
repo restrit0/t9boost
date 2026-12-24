@@ -33,9 +33,17 @@ Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' | Select-O
 Get-Process explorer, StartMenuExperienceHost, ShellExperienceHost, ShellHost, SearchHost, dwm -ErrorAction SilentlyContinue | Select-Object Name, Id, SessionId | Format-Table
 try { Set-DisplayResolution -Width 1600 -Height 900 -Force } catch { "Resolução mantida: $_" }
 
+if ($maq -eq 'arm') {
+  Get-Process | Where-Object MainWindowTitle | Select-Object Name, Id, MainWindowTitle | Format-Table
+  New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Force | New-ItemProperty -Name DisablePrivacyExperience -Value 1 -Force | Out-Null
+  foreach ($n in 'WWAHost', 'UserOOBEBroker', 'CloudExperienceHostBroker', 'WebExperienceHostApp', 'oobe*', 'FirstLogonAnim') { Get-Process $n -ErrorAction SilentlyContinue | ForEach-Object { "fecha $($_.Name)"; Stop-Process $_ -Force } }
+  Start-Sleep 5
+}
+New-Item 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Force -ErrorAction SilentlyContinue | Out-Null
+Get-ItemProperty 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 Titulo 'Origem do instalador'
 $ProgressPreference = 'SilentlyContinue'
-(Invoke-RestMethod 'https://api.github.com/repos/ramensoftware/windhawk/releases?per_page=6') | ForEach-Object { "$($_.tag_name) pre=$($_.prerelease) $($_.published_at)"; $_.assets | ForEach-Object { "   $($_.name) $($_.size) $($_.digest)" } }
+#(Invoke-RestMethod 'https://api.github.com/repos/ramensoftware/windhawk/releases?per_page=6') | ForEach-Object { "$($_.tag_name) pre=$($_.prerelease) $($_.published_at)"; $_.assets | ForEach-Object { "   $($_.name) $($_.size) $($_.digest)" } }
 $inst = "$raiz\windhawk_setup.exe"
 Invoke-WebRequest 'https://github.com/ramensoftware/windhawk/releases/download/v1.7.3/windhawk_setup.exe' -OutFile $inst
 Get-Item $inst | ForEach-Object { "$($_.Length) $($_.VersionInfo.FileVersion) $((Get-FileHash $_).Hash)" }
@@ -89,6 +97,14 @@ function Modulo($m, $ajustes, $desligado = 0) {
   $script:tempo++
   Ini "$ed\Mods\$m.ini" ([ordered]@{ Mod = [ordered]@{ LibraryFileName="${m}_$($ver[$m])_100001.dll"; Disabled=$desligado; LoggingEnabled=0; DebugLoggingEnabled=0; Include=$alvo[$m]; Exclude=''; IncludeCustom=''; ExcludeCustom=''; IncludeExcludeCustomOnly=0; PatternsMatchCriticalSystemProcesses=0; Architecture='x86-64'; Version=$ver[$m]; SettingsChangeTime=$script:tempo }; Settings = $ajustes })
 }
+$alvoComp = if ($maq -eq 'arm') { 'aarch64-w64-mingw32' } else { 'x86_64-w64-mingw32' }
+Get-ChildItem "$dir\Compiler" -Depth 0 | ForEach-Object Name
+Get-ChildItem "$dir\Compiler\$alvoComp\bin" | ForEach-Object { "$($_.Name) $($_.Length) $((Get-FileHash $_).Hash)" }
+Copy-Item "$dir\Compiler\$alvoComp\bin\libc++.dll" "$ed\Mods\$sub\libc++.whl"
+Copy-Item "$dir\Compiler\$alvoComp\bin\libunwind.dll" "$ed\Mods\$sub\libunwind.whl"
+Copy-Item "$dir\Compiler\$alvoComp\bin\windhawk-mod-shim.dll" "$ed\Mods\$sub\windhawk-mod-shim.dll"
+Remove-Item "$dir\Compiler", "$dir\UI" -Recurse -Force
+"Sobra: {0:N1} MB" -f ((Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
 foreach ($m in $mods) { Copy-Item "$raiz\$m-$sub.dll" "$ed\Mods\$sub\${m}_$($ver[$m])_100001.dll"
   Ini "$ed\ModsWritable\$m.ini" ([ordered]@{ LocalStorage = [ordered]@{ statsTimerLastTime = 'FFFFFFFFFFFFFFFF' } }) }
 Ini "$dir\AppData\settings.ini" ([ordered]@{ Settings = [ordered]@{ Language='pt-BR'; DisableUpdateCheck=1; HideTrayIcon=1; DontAutoShowToolkit=1; DisableToolkitHotkey=1; ModTasksDialogDelay=600000 } })
@@ -113,7 +129,7 @@ $b.Save("$raiz\fundo.bmp", [Drawing.Imaging.ImageFormat]::Bmp); $g.Dispose(); $b
 [W]::SystemParametersInfo(20, 0, "$raiz\fundo.bmp", 3)
 $pasta = "$raiz\Meus arquivos"; New-Item -ItemType Directory -Force "$pasta\Projetos", "$pasta\Fotos", "$pasta\Documentos" | Out-Null
 1..14 | ForEach-Object { Set-Content "$pasta\arquivo $_.txt" ('x' * 900 * $_) }
-function AbrirPasta { Start-Process explorer.exe $pasta; Start-Sleep 5; $h = [W]::FindWindow('CabinetWClass', $null); [W]::MoveWindow($h, 180, 90, 1150, 640, $true) | Out-Null; [W]::SetForegroundWindow($h) | Out-Null; Start-Sleep 2; $h }
+function AbrirPasta { Start-Process explorer.exe $pasta; Start-Sleep 5; $h = [W]::FindWindow('CabinetWClass', [NullString]::Value); [W]::MoveWindow($h, 180, 90, 1150, 640, $true) | Out-Null; [W]::SetForegroundWindow($h) | Out-Null; Start-Sleep 2; $h }
 $h = AbrirPasta; "Explorador: $h"
 Foto '00-original'
 [W]::Keys(0x5B); Start-Sleep 4; Foto '00-original-iniciar'; [W]::Keys(0x1B); Start-Sleep 1
@@ -133,7 +149,7 @@ $d = Start-Process "$dir\windhawk.exe" -ArgumentList '-tray-only' -PassThru
 foreach ($i in 1..18) { Start-Sleep 5; "+$($i*5)s"; Estado; if (-not (Get-ChildItem "$ed\ModsWritable\mod-task" -ErrorAction SilentlyContinue) -and $i -ge 4) { break } }
 "windhawk vivo: $(-not $d.HasExited)"
 function Fotos($n) {
-  $h = [W]::FindWindow('CabinetWClass', $null); [W]::SetForegroundWindow($h) | Out-Null; Start-Sleep 2; Foto "$n-explorador"
+  $h = [W]::FindWindow('CabinetWClass', [NullString]::Value); [W]::SetForegroundWindow($h) | Out-Null; Start-Sleep 2; Foto "$n-explorador"
   [W]::Keys(0x5B); Start-Sleep 4; Foto "$n-iniciar"; [W]::Keys(0x1B); Start-Sleep 1
   [W]::Keys(0x5B, 0x41); Start-Sleep 4; Foto "$n-rapidas"; [W]::Keys(0x1B); Start-Sleep 1
   [W]::Keys(0x5B, 0x4E); Start-Sleep 4; Foto "$n-notificacoes"; [W]::Keys(0x1B); Start-Sleep 1
@@ -148,6 +164,12 @@ Titulo 'Consumo'
 $c0 = $d.TotalProcessorTime; Start-Sleep 20; $d.Refresh(); "windhawk.exe: $([math]::Round($d.PrivateMemorySize64/1MB,1)) MB privados, WS $([math]::Round($d.WorkingSet64/1MB,1)), CPU em 20 s: $(($d.TotalProcessorTime-$c0).TotalMilliseconds) ms"
 Aplicar 'medio'; Start-Sleep 6; Fotos '2-medio'
 Aplicar 'intenso'; Start-Sleep 6; Fotos '3-intenso'
+Titulo 'Escuro'
+$t = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+Set-ItemProperty $t AppsUseLightTheme 0 -Type DWord; Set-ItemProperty $t SystemUsesLightTheme 0 -Type DWord; Set-ItemProperty $t EnableTransparency 1 -Type DWord
+Add-Type 'using System;using System.Runtime.InteropServices;public static class T{[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern IntPtr SendMessageTimeout(IntPtr h,uint m,IntPtr w,string l,uint f,uint t,out IntPtr r);}'
+$q = [IntPtr]::Zero; [T]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [IntPtr]::Zero, 'ImmersiveColorSet', 2, 3000, [ref]$q) | Out-Null; Start-Sleep 6
+Fotos '5-escuro-intenso'; Aplicar 'leve'; Start-Sleep 6; Fotos '6-escuro-leve'
 Titulo 'Desligar'
 $d2 = Get-Process explorer | ForEach-Object { $_.Id }
 Aplicar 'leve' 1; Start-Sleep 5; Estado; Fotos '4-desligado'
