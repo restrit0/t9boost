@@ -1,5 +1,16 @@
 # Relatório de testes
 
+## 0.1.0-beta.6
+
+GitHub Actions (Windows Server 2025, sem placa de vídeo real), em 24/12/2026.
+
+- Testes automatizados aprovados: 170 do núcleo e 54 do Windows, nenhum reprovado ou ignorado. Autoteste da interface aprovado.
+- Atualização com um programa chamado `cs2.exe` aberto e sendo medido: ele continuou aberto, o T9Boost voltou na bandeja sem janela e retomou a medição.
+- Encerrar no meio da medição, inclusive logo depois de ela começar, não deixou o PresentMon aberto. Este teste nasceu de um defeito real encontrado pelo teste de atualização e presente na beta.5.
+- Notas de versão conferidas nas telas dos temas escuro e claro.
+
+**Não verificado**: atualização com o Counter-Strike 2 real e o comportamento do aviso de administrador do Windows sobre um jogo.
+
 ## 0.1.0-beta.5
 
 GitHub Actions (Windows Server 2025, sem placa de vídeo real), em 23/12/2026. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
