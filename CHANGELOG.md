@@ -2,6 +2,23 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.7
+
+**Analisar meu PC**
+
+- Um botão no Início analisa tudo de uma vez: temporários e caches, arquivos sem uso, duplicados e grandes em todos os discos, programas, projetos parados, o que abre com o Windows, memória e saúde do PC. Há também análise rápida e personalizada, e dá para pausar.
+- **Cada item aparece na própria página**, com miniatura ou ícone, tamanho, local, por que está ali, o que acontece se sair e se dá para recuperar.
+- **Resolva ali mesmo**: marque o que quiser, por categoria, só os seguros ou pelo filtro de tamanho, tipo e período. Uma única confirmação apaga, limpa, desinstala ou transfere para outro disco.
+- Ao apagar, você escolhe entre guardar na quarentena e apagar de vez. A escolha fica lembrada.
+- Nos duplicados, você escolhe qual cópia fica. Uma cópia sempre fica.
+- No fim, um resumo mostra o que saiu e o espaço livre antes e depois, medido no disco.
+
+**Também novo**
+
+- **Programas**: lista os instalados com a última abertura registrada pelo Windows e abre o desinstalador oficial, um ou vários. Sem registro de uso, o T9Boost diz isso em vez de chamar de abandonado.
+- **Projetos parados**: encontra `node_modules` e builds que podem ser recriados. Projetos alterados nos últimos 30 dias ficam protegidos, e o código nunca é tocado.
+- **Inicialização**: impeça um programa de abrir com o Windows e desfaça quando quiser em **T9Recovery**.
+
 ## 0.1.0-beta.6
 
 - **Atualização com o jogo aberto**: não é mais preciso fechar o jogo. O T9Boost atualiza e volta na bandeja, sem abrir janela sobre a partida.

@@ -10,7 +10,7 @@ namespace T9Boost.Windows;
 public static unsafe class SystemProbe
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\";
+    internal const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\";
 
     public static IReadOnlyList<DeviceProblem> DeviceProblems() =>
         // 22 = desativado pelo usuário, 45 = desconectado: não são problemas.
@@ -58,24 +58,25 @@ public static unsafe class SystemProbe
     public static IReadOnlyList<StartupEntry> Startup()
     {
         var entries = new List<StartupEntry>();
+        var user = Microsoft.Win32.Registry.CurrentUser;
         void Registry(RegistryKey hive, string path, string approved, string source)
         {
             using var key = hive.OpenSubKey(path);
             using var state = hive.OpenSubKey(ApprovedKey + approved);
             foreach (var name in key?.GetValueNames() ?? [])
-                if (name.Length > 0) entries.Add(new(name, key!.GetValue(name)?.ToString() ?? "", source, IsEnabled(state, name)));
+                if (name.Length > 0) entries.Add(new(name, key!.GetValue(name)?.ToString() ?? "", source, IsEnabled(state, name)) { ApprovalKey = approved, PerUser = hive == user });
         }
 
-        Registry(Microsoft.Win32.Registry.CurrentUser, RunKey, "Run", "Usuário");
+        Registry(user, RunKey, "Run", "Usuário");
         Registry(Microsoft.Win32.Registry.LocalMachine, RunKey, "Run", "Computador");
         Registry(Microsoft.Win32.Registry.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", "Run32", "Computador");
-        foreach (var (folder, hive) in new[] { (Environment.SpecialFolder.Startup, Microsoft.Win32.Registry.CurrentUser), (Environment.SpecialFolder.CommonStartup, Microsoft.Win32.Registry.LocalMachine) })
+        foreach (var (folder, hive) in new[] { (Environment.SpecialFolder.Startup, user), (Environment.SpecialFolder.CommonStartup, Microsoft.Win32.Registry.LocalMachine) })
         {
             var path = Environment.GetFolderPath(folder);
             if (!Directory.Exists(path)) continue;
             using var state = hive.OpenSubKey(ApprovedKey + "StartupFolder");
             foreach (var file in Directory.EnumerateFiles(path).Where(f => !f.EndsWith("desktop.ini", StringComparison.OrdinalIgnoreCase)))
-                entries.Add(new(Path.GetFileNameWithoutExtension(file), file, "Pasta Inicializar", IsEnabled(state, Path.GetFileName(file))));
+                entries.Add(new(Path.GetFileNameWithoutExtension(file), file, "Pasta Inicializar", IsEnabled(state, Path.GetFileName(file))) { ValueName = Path.GetFileName(file), ApprovalKey = "StartupFolder", PerUser = hive == user });
         }
 
         return entries;

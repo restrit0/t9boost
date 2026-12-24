@@ -35,10 +35,10 @@
                 <UniformGrid Columns="3" Margin="0,22,-12,0">
                     <Border Style="{StaticResource Card}" Margin="0,0,14,0" Padding="22">
                         <DockPanel LastChildFill="False">
-                            <Image DockPanel.Dock="Top" Source="/Assets/art-boost.png" Width="112" Height="112" HorizontalAlignment="Left" Margin="-12,-8,0,-6" Opacity="0.55" RenderOptions.BitmapScalingMode="HighQuality" />
-                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource CardTitle}" FontSize="18" Text="Otimize com 1 clique" Margin="0,14,0,0" />
-                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" Margin="0,6,0,16" Text="Ajustes reversíveis do Windows conforme o seu hardware. Este módulo ainda está em desenvolvimento." />
-                            <Border DockPanel.Dock="Bottom" Style="{StaticResource Pill}" HorizontalAlignment="Left" Padding="14,9"><TextBlock Style="{StaticResource Caption}" FontWeight="SemiBold" Text="Disponível na versão 1.0" /></Border>
+                            <Image DockPanel.Dock="Top" Source="/Assets/art-boost.png" Width="112" Height="112" HorizontalAlignment="Left" Margin="-12,-8,0,-6" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource CardTitle}" FontSize="18" Text="Analise seu PC inteiro" Margin="0,14,0,0" />
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" Margin="0,6,0,16" Text="Veja o que ocupa espaço ou pesa no computador, item por item, e resolva na mesma tela." />
+                            <Button DockPanel.Dock="Bottom" HorizontalAlignment="Left" Style="{StaticResource Primary}" Content="Analisar meu PC" Command="{Binding AnalyzeCommand}" />
                         </DockPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="0,0,14,0" Padding="22">

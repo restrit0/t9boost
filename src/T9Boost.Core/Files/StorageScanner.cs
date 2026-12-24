@@ -16,6 +16,20 @@ public sealed class FolderNode(string name, FolderNode? parent)
     public List<FolderNode> Children { get; private set; } = [];
     public string FullPath => Parent is null ? Name : Path.Combine(Parent.FullPath, Name);
 
+    /// <summary>Procura uma pasta pelo caminho completo. Nulo quando ela não existe ou é pequena demais para constar no mapa.</summary>
+    public FolderNode? Find(string path)
+    {
+        if (!PathGuard.IsInside(path, Name)) return null;
+        var node = this;
+        foreach (var segment in path[Name.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            node = node.Children.FirstOrDefault(c => c.Name.Equals(segment, PathGuard.Comparison));
+            if (node is null) return null;
+        }
+
+        return node;
+    }
+
     internal void AddOwn(long size, long files)
     {
         Interlocked.Add(ref _ownSize, size);

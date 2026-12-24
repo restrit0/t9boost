@@ -24,6 +24,10 @@ public sealed class Database
         CREATE TABLE storage_history(volume TEXT NOT NULL, day INTEGER NOT NULL, total INTEGER NOT NULL, free INTEGER NOT NULL, PRIMARY KEY(volume, day));
         CREATE TABLE health_history(taken_utc INTEGER PRIMARY KEY, score INTEGER NOT NULL, findings INTEGER NOT NULL);
         """,
+        """
+        CREATE TABLE changes(id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, target TEXT NOT NULL, original TEXT NOT NULL, applied TEXT NOT NULL,
+            created_utc INTEGER NOT NULL, reverted_utc INTEGER);
+        """,
     ];
 
     private readonly string _connectionString;

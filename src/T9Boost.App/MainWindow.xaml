@@ -141,6 +141,10 @@
                             <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Primary}"><Style.Triggers><DataTrigger Binding="{Binding Dialog.Danger}" Value="True"><Setter Property="Background" Value="#D63A3A" /></DataTrigger></Style.Triggers></Style></Button.Style>
                         </Button>
                     </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" Visibility="{Binding Dialog.Option, Converter={StaticResource Show}}">
+                        <CheckBox IsChecked="{Binding Dialog.Option.IsOn}" Content="{Binding Dialog.Option.Label}" />
+                        <TextBlock Style="{StaticResource Caption}" Margin="29,4,0,0" Text="{Binding Dialog.Option.Note}" />
+                    </StackPanel>
                     <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Caption}" Margin="0,14,0,0" Text="{Binding Dialog.Footnote}" Visibility="{Binding Dialog.Footnote, Converter={StaticResource Show}}" />
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,0,0" Focusable="False"><ItemsControl Style="{StaticResource Lines}" ItemsSource="{Binding Dialog.Lines}" Margin="0,0,8,0" /></ScrollViewer>
                 </DockPanel>

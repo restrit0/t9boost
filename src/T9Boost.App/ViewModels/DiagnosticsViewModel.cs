@@ -61,10 +61,16 @@ public sealed partial class DiagnosticsViewModel(AppServices services, IUserInte
         {
             using var progress = new UiProgress<(double Fraction, string Step)>(p => (IsIndeterminate, Progress, ProgressText) = (false, p.Fraction * 100, p.Step));
             var snapshot = await new DiagnosticCollector(Services.Hardware, Services.Monitor).CollectAsync(window, progress, cancellation);
-            Hardware = snapshot.Hardware;
-            Show(DiagnosticEngine.Evaluate(snapshot, DateTime.UtcNow));
+            Use(snapshot);
         });
         if (Report is null) (ScoreLabel, Summary) = ("Indisponível", "O diagnóstico não foi concluído. Tente novamente.");
+    }
+
+    /// <summary>Aproveita uma coleta já feita, em vez de medir tudo outra vez.</summary>
+    public void Use(SystemSnapshot snapshot)
+    {
+        Hardware = snapshot.Hardware;
+        Show(DiagnosticEngine.Evaluate(snapshot, DateTime.UtcNow));
     }
 
     private void Show(DiagnosticReport report)

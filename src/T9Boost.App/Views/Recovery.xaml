@@ -55,7 +55,26 @@
                 <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="Verificar operações" Command="{Binding ReindexCommand}" IsEnabled="{Binding IsIdle}" VerticalAlignment="Center" ToolTip="Resolve operações interrompidas e recoloca no registro arquivos encontrados na quarentena" />
                 <StackPanel><TextBlock Style="{StaticResource PageTitle}" Text="T9Recovery" /><TextBlock Style="{StaticResource PageSubtitle}" Text="Volte no tempo: desfaça uma operação inteira ou recupere itens escolhidos. Não substitui um backup dos seus arquivos." /></StackPanel>
             </DockPanel>
-            <ContentPresenter Grid.Row="1" Content="{Binding}" ContentTemplate="{StaticResource Busy}" />
+            <StackPanel Grid.Row="1">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Busy}" />
+                <Border Style="{StaticResource Card}" Padding="18,12" Margin="0,16,0,0" Visibility="{Binding Changes.Count, Converter={StaticResource Show}}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Não abrem mais com o Windows" Margin="0,0,0,4" />
+                        <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <ItemsControl ItemsSource="{Binding Changes}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,1,10,1">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Desfazer" Command="{Binding DataContext.RevertCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                            <TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding Name}" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
             <TextBlock Grid.Row="2" Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" Text="Nenhuma alteração foi feita até agora." Visibility="{Binding IsEmpty, Converter={StaticResource Show}}" />
             <Grid Grid.Row="2" Margin="0,16,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource Show}, ConverterParameter=not}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="3*" /></Grid.ColumnDefinitions>

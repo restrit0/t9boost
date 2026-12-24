@@ -18,7 +18,15 @@ public enum NoticeKind
 public sealed record DialogLine(string Label, string Value);
 
 /// <summary>Conteúdo de uma confirmação. Toda operação que altera arquivos passa por uma tela destas.</summary>
-public sealed record DialogRequest(string Title, string Message, IReadOnlyList<DialogLine> Lines, string Confirm, bool Danger = false, string? Footnote = null, string? Cancel = "Cancelar");
+public sealed record DialogRequest(string Title, string Message, IReadOnlyList<DialogLine> Lines, string Confirm, bool Danger = false, string? Footnote = null, string? Cancel = "Cancelar", DialogOption? Option = null);
+
+/// <summary>Uma escolha dentro da confirmação, com a consequência de cada lado sempre à vista.</summary>
+public sealed partial class DialogOption(string label, bool isOn, string onNote, string offNote) : ObservableObject
+{
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Note))] private bool _isOn = isOn;
+    public string Label { get; } = label;
+    public string Note => IsOn ? onNote : offNote;
+}
 
 public interface IUserInterface
 {

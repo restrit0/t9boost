@@ -28,7 +28,7 @@ public sealed partial class LiveTile(string title, string glyph) : ObservableObj
     }
 }
 
-public sealed partial class HomeViewModel(AppServices services, IUserInterface ui, DiagnosticsViewModel diagnostics) : PageViewModel(services, ui)
+public sealed partial class HomeViewModel(AppServices services, IUserInterface ui, DiagnosticsViewModel diagnostics, Func<AnalysisViewModel> analysis) : PageViewModel(services, ui)
 {
     private bool _loaded;
 
@@ -69,6 +69,14 @@ public sealed partial class HomeViewModel(AppServices services, IUserInterface u
     {
         Services.Feed.Unsubscribe(OnSample);
         Services.Journal.Changed -= OnJournalChanged;
+    }
+
+    /// <summary>Um clique basta: abre a central já analisando tudo.</summary>
+    [RelayCommand]
+    private void Analyze()
+    {
+        Ui.Navigate("Analysis");
+        _ = analysis().Complete();
     }
 
     [RelayCommand] private void Clean() => Ui.Navigate("Cleaning");

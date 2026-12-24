@@ -40,7 +40,6 @@ public sealed class DiagnosticCollector(HardwareProbe hardware, LiveMonitor moni
             if (samples.All(s => s.GpuPercent is null)) unavailable.Add("Sensores da placa de vídeo: nenhum driver compatível de NVIDIA, AMD ou Intel respondeu.");
             if (inventory.Drives.All(d => d.WearPercent is null)) unavailable.Add("Desgaste das unidades (SMART): exige autorização de administrador. Use \"Ler SMART\" na página Hardware.");
             if (events is null) unavailable.Add("Log de eventos do Windows: acesso negado ou serviço parado.");
-            unavailable.Add("FPS e frametime: a medição em jogos faz parte de uma versão futura.");
 
             return new SystemSnapshot
             {

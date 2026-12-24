@@ -20,6 +20,9 @@ Rodam em Windows Server 2025 x64, uma máquina virtual descartável. Um teste re
 | Medição de FPS | Um programa Direct3D com ritmo conhecido é medido pelo PresentMon e registrado como partida; um usuário comum só mede com a permissão do grupo; autorizar com o jogo aberto mede na hora | `T9Boost.Windows.Tests` e `tests/instalador` |
 | Cálculos de desempenho | FPS, percentis, picos, limites térmicos por modelo, alertas, posição com vários monitores e escalas | `T9Boost.Core.Tests` |
 | Painel flutuante | Foco, clique, arraste, atalho, cantos, tamanho, opacidade, cores, 40 aberturas sem vazamento e consumo | autoteste do aplicativo |
+| Análise do PC | Nenhum arquivo contado duas vezes, sempre resta uma cópia, projetos ativos protegidos, links dentro de dependências não seguidos, remoção interrompida concluída | `T9Boost.Core.Tests` |
+| Programas e inicialização | Lista real do Windows, desinstalador que continua em outro processo, desinstalador fechado sem concluir, inicialização desativada e devolvida ao valor original, com chaves descartáveis | `T9Boost.Windows.Tests` |
+| Central de análise | Análise real, pausa, seleção, confirmação única, exclusão, transferência e desfazer com arquivos descartáveis | autoteste do aplicativo |
 | Interface | Todas as páginas nos dois temas e em dois tamanhos, falhas de vinculação, ciclo de quarentena e restauração | autoteste do aplicativo |
 | Consumo | Menos de 100 MB e menos de 1% de CPU na bandeja | autoteste do aplicativo |
 | Instalador | Instalação interrompida, instalação, atualização com o aplicativo aberto, atualização com um jogo aberto e sendo medido, e desinstalação | `tests/instalador` |
@@ -31,6 +34,10 @@ Resultados de cada versão em [docs/RELATORIO-DE-TESTES.md](docs/RELATORIO-DE-TE
 
 Não são considerados aprovados até serem conferidos.
 
+- [ ] Análise completa nos seus discos: tempo, fluidez e se as explicações correspondem aos arquivos
+- [ ] Última abertura e classificação dos seus programas, e uma desinstalação de verdade
+- [ ] `node_modules` de um projeto parado apagado e recriado
+- [ ] Um programa que deixa de abrir com o Windows depois de reiniciar, e volta ao desfazer
 - [ ] Placa de vídeo: uso, temperatura, frequência, memória e consumo
 - [ ] Temperatura da CPU com o PawnIO e limites térmicos do seu processador e da sua placa
 - [ ] Painel sobre o CS2 em janela sem bordas, FPS comparado ao contador do jogo e impacto no FPS com e sem painel

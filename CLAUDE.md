@@ -42,6 +42,9 @@ Leia antes de alterar qualquer coisa. Situação e próximas etapas em [ROADMAP.
 - `ProtectionPolicy` decide o que é protegido e é reavaliada imediatamente antes de cada operação. Na dúvida, proteja.
 - Arquivos pessoais só saem do lugar após confirmação explícita. Idade nunca justifica exclusão sozinha.
 - A limpeza só alcança pastas do `CleaningCatalog`. Uma regra nova exige documentação em [docs/REGRAS-DE-LIMPEZA.md](docs/REGRAS-DE-LIMPEZA.md) e testes.
+- `DevelopmentResidues` é a única exceção à proteção de projetos: lista fechada de pastas recriáveis, com prova ao lado, nunca em projetos alterados nos últimos 30 dias. Regras em [docs/ANALISE.md](docs/ANALISE.md).
+- Desinstalar é sempre abrir o desinstalador oficial. Falta de registro de uso nunca é apresentada como falta de uso.
+- Ajustes de configuração passam por `ChangeStore`, que guarda o valor original antes da mudança.
 - Toda alteração nova precisa registrar o estado original e poder ser desfeita no T9Recovery, ou avisar claramente que não pode.
 
 ## Testes

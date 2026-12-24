@@ -14,10 +14,10 @@ public sealed record HistoryRow(Session Session)
 {
     public string Kind => Session.Kind switch
     {
-        OperationKind.Quarantine => "Quarentena", OperationKind.Transfer => "Transferência", OperationKind.Clean => "Limpeza", OperationKind.Restore => "Restauração", _ => "Exclusão definitiva",
+        OperationKind.Quarantine => "Quarentena", OperationKind.Transfer => "Transferência", OperationKind.Clean => "Limpeza", OperationKind.Restore => "Restauração", OperationKind.Uninstall => "Desinstalação", OperationKind.Adjust => "Ajuste", _ => "Exclusão definitiva",
     };
 
-    public string Glyph => Session.Kind switch { OperationKind.Quarantine => "\uE7B8", OperationKind.Transfer => "\uE8AB", OperationKind.Clean => "\uEA99", OperationKind.Restore => "\uE7A7", _ => "\uE74D" };
+    public string Glyph => Session.Kind switch { OperationKind.Quarantine => "\uE7B8", OperationKind.Transfer => "\uE8AB", OperationKind.Clean => "\uEA99", OperationKind.Restore => "\uE7A7", OperationKind.Uninstall => "\uE71D", OperationKind.Adjust => "\uE713", _ => "\uE74D" };
     public string Title => (Session.Simulated ? "Simulação: " : "") + Session.Title;
     public string When => Format.DateTime(Session.StartedUtc);
     public string Summary => $"{Format.Plural(Session.Completed, "item", "itens")}  ·  {Format.Bytes(Session.Bytes)}{(Session.Failed > 0 ? $"  ·  {Format.Plural(Session.Failed, "falha", "falhas")}" : "")}";
@@ -167,10 +167,22 @@ public sealed partial class RecoveryViewModel(AppServices services, IUserInterfa
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RestoreSessionCommand))] private bool _canRestoreSession;
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RestoreSelectedCommand))] private bool _canRestoreSelected;
 
+    /// <summary>Ajustes em vigor que podem voltar ao valor original.</summary>
+    [ObservableProperty] private IReadOnlyList<SettingChange> _changes = [];
+
     public override void OnShown() => Reload();
+
+    [RelayCommand]
+    private void Revert(SettingChange change)
+    {
+        if (new StartupManager(Services.Changes).Revert(change)) Ui.Notify($"{change.Name} volta a abrir com o Windows.", NoticeKind.Success);
+        else Ui.Notify("Não foi possível desfazer. Ajuste em Configurações do Windows > Aplicativos > Inicialização.", NoticeKind.Error);
+        Reload();
+    }
 
     protected override void Reload()
     {
+        Changes = Services.Changes.Active();
         var previous = Selected?.Session.Id;
         // As linhas são comparadas por valor: sem limpar, reselecionar a mesma operação não atualizaria a situação dos itens.
         Selected = null;
@@ -188,6 +200,8 @@ public sealed partial class RecoveryViewModel(AppServices services, IUserInterfa
             null => "",
             OperationKind.Clean => "Não reversível: a limpeza remove apenas arquivos descartáveis, que os aplicativos recriam quando precisam.",
             OperationKind.Purge => "Não reversível: os itens foram excluídos definitivamente por decisão sua.",
+            OperationKind.Uninstall => "Não reversível: para ter o programa de volta, é preciso instalar de novo.",
+            OperationKind.Adjust => "Cada ajuste em vigor pode ser desfeito na lista acima.",
             OperationKind.Restore => "Restauração concluída. Os arquivos estão no local original.",
             _ when restorable > 0 => $"Reversível: {Format.Plural(restorable, "item pode voltar", "itens podem voltar")} ao local original.",
             _ => "Todos os itens desta operação já foram restaurados ou excluídos definitivamente.",

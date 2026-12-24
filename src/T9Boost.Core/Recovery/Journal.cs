@@ -10,6 +10,8 @@ public enum OperationKind
     Clean,
     Restore,
     Purge,
+    Uninstall,
+    Adjust,
 }
 
 public enum SessionStatus

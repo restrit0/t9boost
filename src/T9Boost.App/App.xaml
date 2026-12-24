@@ -10,6 +10,7 @@
                 <ResourceDictionary Source="Themes/Controls.xaml" />
                 <ResourceDictionary Source="Views/Shared.xaml" />
                 <ResourceDictionary Source="Views/Overview.xaml" />
+                <ResourceDictionary Source="Views/Analysis.xaml" />
                 <ResourceDictionary Source="Views/Files.xaml" />
                 <ResourceDictionary Source="Views/Machine.xaml" />
                 <ResourceDictionary Source="Views/Performance.xaml" />

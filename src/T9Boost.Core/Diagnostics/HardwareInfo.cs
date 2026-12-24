@@ -84,7 +84,15 @@ public sealed record DeviceProblem(string Name, int ErrorCode);
 
 public sealed record SystemEventSummary(string Kind, int Count, DateTime LastUtc);
 
-public sealed record StartupEntry(string Name, string Command, string Source, bool Enabled);
+public sealed record StartupEntry(string Name, string Command, string Source, bool Enabled)
+{
+    /// <summary>Nome do valor em que o Windows guarda se o item está ativado, dentro de <see cref="ApprovalKey"/>.</summary>
+    public string ValueName { get; init; } = Name;
+    public string ApprovalKey { get; init; } = "";
+
+    /// <summary>Vale só para este usuário e, portanto, pode ser mudado sem administrador.</summary>
+    public bool PerUser { get; init; }
+}
 
 public enum PowerPlan
 {

@@ -8,7 +8,7 @@ namespace T9Boost.Windows;
 /// <summary>Consumo por aplicativo. Uma única chamada ao sistema lê todos os processos, sem abrir cada um deles.</summary>
 public sealed unsafe class ProcessProbe
 {
-    private readonly record struct Sample(uint Id, string Image, long Created, long CpuTime, long PrivateWorkingSet);
+    private readonly record struct Sample(uint Id, uint Parent, string Image, long Created, long CpuTime, long PrivateWorkingSet);
 
     private readonly ConcurrentDictionary<(uint Id, long Created), (string Name, string? Path)> _identities = new();
     private Dictionary<(uint, long), long> _previous = [];
@@ -45,6 +45,10 @@ public sealed unsafe class ProcessProbe
 
     internal IReadOnlyList<Running> RunningProcesses() =>
         [.. Snapshot().Where(s => s.Id > 4).Select(s => new Running(s.Id, s.Image, _identities.GetOrAdd((s.Id, s.Created), _ => Identify(s)).Path, s.PrivateWorkingSet))];
+
+    internal readonly record struct Relation(uint Id, uint Parent, long Created);
+
+    internal static IReadOnlyList<Relation> Relations() => [.. Snapshot().Select(s => new Relation(s.Id, s.Parent, s.Created))];
 
     private static (string, string?) Identify(Sample sample)
     {
@@ -100,7 +104,7 @@ public sealed unsafe class ProcessProbe
     private static List<Sample> Snapshot()
     {
         // SYSTEM_PROCESS_INFORMATION, x64.
-        const int workingSetPrivate = 8, created = 32, user = 40, kernel = 48, nameLength = 56, nameBuffer = 64, processId = 80;
+        const int workingSetPrivate = 8, created = 32, user = 40, kernel = 48, nameLength = 56, nameBuffer = 64, processId = 80, parentId = 88;
         var size = 1024u * 1024;
         while (true)
         {
@@ -120,7 +124,7 @@ public sealed unsafe class ProcessProbe
                 {
                     var length = *(ushort*)(entry + nameLength);
                     var name = length == 0 ? "" : new string(*(char**)(entry + nameBuffer), 0, length / 2);
-                    result.Add(new((uint)*(nint*)(entry + processId), name, *(long*)(entry + created), *(long*)(entry + user) + *(long*)(entry + kernel), *(long*)(entry + workingSetPrivate)));
+                    result.Add(new((uint)*(nint*)(entry + processId), (uint)*(nint*)(entry + parentId), name, *(long*)(entry + created), *(long*)(entry + user) + *(long*)(entry + kernel), *(long*)(entry + workingSetPrivate)));
                     if (*(uint*)entry == 0) return result;
                 }
             }

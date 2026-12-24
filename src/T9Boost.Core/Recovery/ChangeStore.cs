@@ -1,0 +1,35 @@
+using T9Boost.Core.Persistence;
+
+namespace T9Boost.Core.Recovery;
+
+public enum ChangeKind
+{
+    /// <summary>Programa que deixou de abrir com o Windows.</summary>
+    Startup,
+}
+
+/// <summary>Ajuste de configuração, com o valor anterior para que possa ser desfeito.</summary>
+/// <param name="Original">Valor anterior; vazio quando ele não existia.</param>
+public sealed record SettingChange(string Id, ChangeKind Kind, string Name, string Target, string Original, string Applied, DateTime CreatedUtc, DateTime? RevertedUtc);
+
+/// <summary>Registra cada ajuste antes de ele acontecer.</summary>
+public sealed class ChangeStore(Database database)
+{
+    private const string Columns = "id, kind, name, target, original, applied, created_utc, reverted_utc";
+
+    public SettingChange Add(ChangeKind kind, string name, string target, string original, string applied)
+    {
+        var change = new SettingChange(Guid.NewGuid().ToString("N"), kind, name, target, original, applied, DateTime.UtcNow, null);
+        database.Execute($"INSERT INTO changes({Columns}) VALUES($i, $k, $n, $t, $o, $a, $c, NULL)",
+            ("$i", change.Id), ("$k", kind.ToString()), ("$n", name), ("$t", target), ("$o", original), ("$a", applied), ("$c", change.CreatedUtc.Ticks));
+        return change;
+    }
+
+    /// <summary>O ajuste não chegou a ser aplicado.</summary>
+    public void Forget(string id) => database.Execute("DELETE FROM changes WHERE id=$i", ("$i", id));
+
+    public void MarkReverted(string id) => database.Execute("UPDATE changes SET reverted_utc=$t WHERE id=$i", ("$t", DateTime.UtcNow.Ticks), ("$i", id));
+
+    public IReadOnlyList<SettingChange> Active() => database.Query($"SELECT {Columns} FROM changes WHERE reverted_utc IS NULL ORDER BY created_utc DESC",
+        r => new SettingChange(r.GetString(0), Enum.Parse<ChangeKind>(r.GetString(1)), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5), Database.FromTicks(r.GetInt64(6)), null));
+}

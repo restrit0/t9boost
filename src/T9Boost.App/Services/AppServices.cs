@@ -28,6 +28,7 @@ public sealed class AppServices : IDisposable
         Exclusions = new ExclusionStore(Database);
         History = new HistoryStore(Database);
         Journal = new Journal(Database);
+        Changes = new ChangeStore(Database);
         Platform = new WindowsFilePlatform();
         Locations = WindowsLocations.Discover(Platform);
         Files = new FileOperationService(Journal, new SafeFileMover(Platform), Platform);
@@ -65,6 +66,7 @@ public sealed class AppServices : IDisposable
     public ExclusionStore Exclusions { get; }
     public HistoryStore History { get; }
     public Journal Journal { get; }
+    public ChangeStore Changes { get; }
     public IFilePlatform Platform { get; }
     public SystemLocations Locations { get; }
     public FileOperationService Files { get; }

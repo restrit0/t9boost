@@ -20,7 +20,22 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Instalador, GitHub Actions, GitHub Releases e atualização com assinatura verificada
 - [ ] Validação no computador do usuário (lista em [TESTING.md](TESTING.md))
 
-## 1.0: prioridade principal
+## 1.0: central de análise e otimização
+
+Pedido de 24/12/2026, entregue por etapas. Cada etapa sai em uma versão testada.
+
+- [x] **beta.7** Central de análise: resultados item por item, seleção em massa, uma confirmação, exclusão, transferência, desinstalação, resíduos de desenvolvimento, inicialização reversível e resumo com espaço medido
+- [ ] Limpeza completa: Windows.old e drivers antigos por mecanismos oficiais, mais regras por aplicativo, relatório por aplicativo
+- [ ] Armazenamento: filtros por tamanho, jogos, distribuição e sobras de programas desinstalados
+- [ ] Programas desatualizados com WinGet
+- [ ] Otimização do Windows, aplicativos em repouso e lista do que pode fechar ao jogar
+- [ ] Diário do PC e crescimento do armazenamento
+- [ ] Temperaturas e Game Boost: restauração e relatório depois da partida
+- [ ] Automação e notificações por categoria
+- [ ] Caixa-preta, central de reparo, drivers e saúde dos discos
+- [ ] Intensidade da análise configurável
+
+## 1.0: demais itens
 
 - [ ] Otimização do Windows com um clique: energia, aplicativos em segundo plano, inicialização e notificações, com estado original registrado no T9Recovery
 - [ ] Game Boost com perfil dedicado ao Counter-Strike 2 e restauração garantida após falha

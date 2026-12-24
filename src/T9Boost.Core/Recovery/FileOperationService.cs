@@ -174,6 +174,42 @@ public sealed class FileOperationService(Journal journal, SafeFileMover mover, I
             return result;
         }, policy));
 
+    /// <summary>
+    /// Remove dependências e builds que o próprio projeto recria. É a única operação que alcança o interior de um projeto e, por isso, não usa
+    /// a política geral: aceita somente o que <see cref="DevelopmentResidues"/> reconhece, conferido outra vez no disco antes de cada remoção.
+    /// </summary>
+    public Task<OperationReport> DeleteResiduesAsync(IReadOnlyList<DevelopmentResidue> items, ProtectionPolicy policy, IReadOnlyList<string> authorizedRoots,
+        bool simulate, IProgress<OperationProgress>? progress, CancellationToken cancellation) =>
+        Background(() => Run(OperationKind.Purge, "Dependências e builds de projetos parados", [.. items.Select(i => new OperationItem(new(i.Path, i.Size, default, IsDirectory: true), i.Kind))],
+            simulate, progress, cancellation, (item, session, _) =>
+            {
+                var path = item.File.Path;
+                if (Authorize(item.File, policy, authorizedRoots) is { } refused) return refused;
+                if (!Directory.Exists(path)) return new(MoveStatus.Missing);
+                if (DevelopmentResidues.Describe(path, item.File.Size, policy, DateTime.UtcNow) is not { } residue) return new(MoveStatus.Protected, "Não é uma pasta que o projeto recria");
+                if (residue.Refusal is not null) return new(MoveStatus.Protected, residue.Refusal);
+                if (simulate) return new(MoveStatus.Simulated);
+
+                var entry = new JournalItem(Guid.NewGuid().ToString("N"), session, OperationKind.Purge, path, "", item.File.Size, item.File.ModifiedUtc, null, item.Category, ItemState.Pending, null, DateTime.UtcNow, null);
+                journal.AddPending(entry);
+                var removing = path + FileOperationNames.Removing;
+                try
+                {
+                    if (Directory.Exists(removing)) DeleteTree(removing);
+                    // O Windows recusa renomear uma pasta com qualquer arquivo aberto: ou ela sai inteira, ou nada muda.
+                    Directory.Move(path, removing);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    journal.SetState(entry.Id, ItemState.Failed, e.Message);
+                    return new(MoveStatus.Failed, "Há arquivos em uso. Feche o editor e os programas que usam o projeto");
+                }
+
+                DeleteTree(removing);
+                journal.SetState(entry.Id, ItemState.Purged);
+                return new(MoveStatus.Success, Copied: true);
+            }, null));
+
     public IReadOnlyList<JournalItem> ExpiredQuarantine(DateTime nowUtc) =>
         [.. journal.Items(OperationKind.Quarantine, ItemState.Completed).Where(i => i.ExpiresUtc <= nowUtc)];
 
@@ -373,6 +409,7 @@ public sealed class FileOperationService(Journal journal, SafeFileMover mover, I
         if (item.Kind == OperationKind.Purge)
         {
             if (!Directory.Exists(Path.GetPathRoot(item.Source))) throw new IOException($"Unidade de {item.Source} indisponível.");
+            if (Directory.Exists(item.Source + FileOperationNames.Removing)) DeleteTree(item.Source + FileOperationNames.Removing);
             if (Path.Exists(item.Source)) journal.SetState(item.Id, ItemState.Failed, "Interrompido antes da exclusão; o item permaneceu no lugar");
             else journal.SetState(item.Id, ItemState.Purged);
             return;
@@ -451,6 +488,26 @@ public sealed class FileOperationService(Journal journal, SafeFileMover mover, I
             var candidate = Path.Combine(directory, name + suffix + (i == 1 ? "" : $" ({i})") + extension);
             if (!Path.Exists(candidate)) return candidate;
         }
+    }
+
+    /// <summary>Apaga uma pasta sem seguir links: o atalho sai, o destino dele não é tocado.</summary>
+    private static void DeleteTree(string root)
+    {
+        foreach (var item in new DirectoryInfo(root).EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false }))
+        {
+            var link = (item.Attributes & FileAttributes.ReparsePoint) != 0;
+            if (item is DirectoryInfo && !link)
+            {
+                DeleteTree(item.FullName);
+                continue;
+            }
+
+            if ((item.Attributes & FileAttributes.ReadOnly) != 0 && !link) item.Attributes = FileAttributes.Normal;
+            if (item is DirectoryInfo) Directory.Delete(item.FullName, recursive: false);
+            else File.Delete(item.FullName);
+        }
+
+        Directory.Delete(root, recursive: false);
     }
 
     private static void TryDelete(string path)

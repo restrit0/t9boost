@@ -199,22 +199,30 @@ public sealed partial class OldFilesViewModel : PageViewModel
         Category = Categories.FirstOrDefault(c => c.Category == category) ?? Categories.FirstOrDefault();
     }
 
-    private Task ScanAsync(IReadOnlyList<string> roots, string scope) => RunAsync("Preparando a análise", async cancellation =>
+    /// <summary>Valida e guarda o período escolhido. Nulo quando o valor personalizado é inválido.</summary>
+    public DateTime? ReadPeriod()
     {
-        if (IsCustomPeriod && (!int.TryParse(CustomDays, out var custom) || custom is < 1 or > 36500))
+        var custom = 0;
+        if (IsCustomPeriod && (!int.TryParse(CustomDays, out custom) || custom is < 1 or > 36500))
         {
             Ui.Notify("Informe o período personalizado em dias, a partir de 1.", NoticeKind.Warning);
-            return;
+            return null;
         }
 
-        var (months, days) = IsCustomPeriod ? (0, int.Parse(CustomDays, Format.Culture)) : Period.Value;
+        var (months, days) = IsCustomPeriod ? (0, custom) : Period.Value;
         Services.Settings.Update(s => s with { InactivityMonths = months > 0 ? months : s.InactivityMonths, InactivityDays = days });
+        return Services.Settings.Current.CutoffUtc(DateTime.UtcNow);
+    }
+
+    private Task ScanAsync(IReadOnlyList<string> roots, string scope) => RunAsync("Preparando a análise", async cancellation =>
+    {
+        if (ReadPeriod() is not { } cutoff) return;
         var reliable = WindowsLocations.IsLastAccessReliable();
         var recent = await RecentFiles.ReadAsync();
         using var progress = new UiProgress<ScanProgress>(ShowScan);
         var result = await new OldFileScanner(Services.CreatePolicy(), Services.Platform).ScanAsync(new OldFileScanOptions
         {
-            Roots = roots, CutoffUtc = Services.Settings.Current.CutoffUtc(DateTime.UtcNow), LastAccessReliable = reliable, RecentUsage = recent,
+            Roots = roots, CutoffUtc = cutoff, LastAccessReliable = reliable, RecentUsage = recent,
         }, progress, Services.Guard.Gate, cancellation);
 
         _scannedRoots = roots;

@@ -72,7 +72,8 @@ public sealed partial class MainViewModel : ObservableObject, IUserInterface
         var diagnostics = new DiagnosticsViewModel(services, this);
         Groups =
         [
-            new("APLICATIVO", [new("Home", "Início", "\uE80F", () => new HomeViewModel(services, this, diagnostics)), new("Diagnostics", "Diagnóstico do PC", "\uE9D9", () => diagnostics)]),
+            new("APLICATIVO", [new("Home", "Início", "\uE80F", () => new HomeViewModel(services, this, diagnostics, () => (AnalysisViewModel)PageOf("Analysis"))),
+                new("Analysis", "Análise do PC", "\uE773", () => new AnalysisViewModel(services, this, diagnostics, (OldFilesViewModel)PageOf("OldFiles"))), new("Diagnostics", "Diagnóstico do PC", "\uE9D9", () => diagnostics)]),
             new("OTIMIZAÇÕES",
             [
                 new("Cleaning", "Limpeza", "\uEA99", () => new CleaningViewModel(services, this)), new("OldFiles", "Arquivos antigos", "\uE81C", () => new OldFilesViewModel(services, this)),

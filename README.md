@@ -17,6 +17,7 @@ Software nativo para Windows 11 que diagnostica o computador, limpa arquivos des
 | Área | Recursos |
 | --- | --- |
 | Início | Saúde de 0 a 100 com critérios visíveis, leituras em tempo real, componentes, jogos detectados e atividade |
+| Análise do PC | Tudo o que ocupa espaço ou pesa, item por item, com limpeza, exclusão, transferência, desinstalação e inicialização na mesma página |
 | Diagnóstico | Problemas com gravidade, evidência, impacto, confiança e recomendação; relatório exportável |
 | Limpeza | 20 regras documentadas para Windows, navegadores e aplicativos, com simulação |
 | Arquivos antigos | Busca por inatividade com evidências, filtros, seleção em massa, quarentena, transferência e exclusão definitiva |
@@ -27,7 +28,7 @@ Software nativo para Windows 11 que diagnostica o computador, limpa arquivos des
 | Quarentena e T9Recovery | Restauração individual, em massa ou de uma operação inteira, e recuperação após queda de energia |
 | Atualizações | Assinatura verificada, volta para a versão anterior |
 
-O que ainda não existe, como a otimização do Windows com um clique e a otimização por jogo, está em [ROADMAP.md](ROADMAP.md).
+O que ainda não existe, como a otimização do Windows com um clique, a otimização por jogo e o Diário do PC, está em [ROADMAP.md](ROADMAP.md).
 
 ## Princípios
 

@@ -39,6 +39,12 @@ public sealed record AppSettings
     public int QuarantineRetentionDays { get; init; } = 30;
     public int QuarantineLimitGb { get; init; } = 200;
 
+    /// <summary>Última escolha ao apagar arquivos pessoais: guardar na quarentena ou apagar de vez.</summary>
+    public bool KeepInQuarantine { get; init; } = true;
+
+    /// <summary>Resultados da análise que o usuário pediu para não ver mais. Não protege o arquivo: só o tira da lista.</summary>
+    public IReadOnlyList<string> IgnoredItems { get; init; } = [];
+
     /// <summary>Exclusão definitiva ao fim do prazo. Só existe se for ligada explicitamente.</summary>
     public bool PurgeExpiredAutomatically { get; init; }
 

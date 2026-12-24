@@ -25,6 +25,10 @@ T9Boost.Core  (regras, sem dependência do Windows)
 - **Arquivos antigos** (`Files/OldFileScanner.cs`): combina criação, modificação, último acesso (quando o Windows o registra) e a lista de recentes. A mais nova dessas datas define a inatividade.
 - **Movimento seguro** (`Files/SafeFileMover.cs`): no mesmo volume, renomeia. Entre volumes, copia, grava em disco, relê, compara o SHA-256 e só então remove o original.
 - **Operações** (`Recovery/FileOperationService.cs`): único ponto que move arquivos do usuário. Registra cada item no diário antes de tocá-lo.
+- **Central de análise** (`Analysis`): dá a mesma forma ao que cada motor encontra, explica cada item e soma sem contar um arquivo duas vezes. `PcAnalyzer` só coordena os motores existentes; os resíduos de desenvolvimento e o tamanho dos programas saem do mapa de armazenamento, sem percorrer o disco outra vez.
+- **Resíduos de desenvolvimento** (`Files/DevelopmentResidue.cs`): lista fechada de pastas recriáveis. É a única exceção à proteção de projetos e refaz a própria verificação no disco antes de remover. Detalhes em [docs/ANALISE.md](docs/ANALISE.md).
+- **Programas** (`Programs`): classificação por evidência de uso. A desinstalação só abre o desinstalador oficial, relido do registro na hora.
+- **Ajustes reversíveis** (`Recovery/ChangeStore.cs`): grava o valor original antes de mudar uma configuração.
 - **Limpeza** (`Cleaning`): catálogo fechado de regras e lista de nomes que nunca são removidos.
 - **Diagnóstico** (`Diagnostics/DiagnosticEngine.cs`): função pura sobre uma fotografia do computador, o que a torna testável sem hardware.
 - **Desempenho** (`Performance`): estatísticas de quadros, limites térmicos, posição do painel e histórico de partidas, tudo testável sem hardware. `GameMonitor` captura e registra; `PerformanceHub` distribui as leituras do monitoramento existente ao painel e à página. Detalhes em [docs/PAINEL-FLUTUANTE.md](docs/PAINEL-FLUTUANTE.md).
