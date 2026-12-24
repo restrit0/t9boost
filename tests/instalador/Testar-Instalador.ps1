@@ -90,7 +90,19 @@ Write-Host '== Quem já usava uma versão sem a opção de abrir o painel com o 
 [void](Executar $executavel '--encerrar')
 Conferir (Aguardar { -not (EmExecucao) }) 'fecha de forma normal'
 $banco = Join-Path $dados 't9boost.db'
-python -c "import sqlite3,json,sys; c=sqlite3.connect(sys.argv[1]); r=c.execute(\"SELECT value FROM settings WHERE key='app'\").fetchone(); s=json.loads(r[0]) if r else {}; s.pop('StartupRevision',None); s['OnboardingCompleted']=True; s.setdefault('Overlay',{}).pop('OpenWithWindows',None); c.execute(\"INSERT INTO settings(key,value) VALUES('app',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value\",(json.dumps(s),)); c.commit()" $banco
+$ajuste = Join-Path $env:RUNNER_TEMP 'preferencias-antigas.py'
+Set-Content $ajuste @'
+import json, sqlite3, sys
+banco = sqlite3.connect(sys.argv[1])
+linha = banco.execute("SELECT value FROM settings WHERE key='app'").fetchone()
+dados = json.loads(linha[0]) if linha else {}
+dados.pop("StartupRevision", None)
+dados["OnboardingCompleted"] = True
+dados.setdefault("Overlay", {}).pop("OpenWithWindows", None)
+banco.execute("INSERT INTO settings(key, value) VALUES('app', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(dados),))
+banco.commit()
+'@
+python $ajuste $banco
 Conferir ($LASTEXITCODE -eq 0) 'prepara as preferências de uma versão anterior'
 Start-Process $executavel
 Conferir (Aguardar { (Inicializacao) -eq "`"$executavel`" --bandeja" }) 'passa a iniciar com o Windows sem o usuário fazer nada'
