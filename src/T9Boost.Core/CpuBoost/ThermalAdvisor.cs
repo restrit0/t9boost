@@ -47,6 +47,16 @@ public sealed class ThermalAdvisor
         while (_samples.Count > 1 && sample.TakenUtc - _samples.Peek().TakenUtc > Window) _samples.Dequeue();
     }
 
+    /// <summary>Médias da janela, sem classificação. Sem nenhuma leitura, tudo fica nulo.</summary>
+    public (double? Temperature, double? Load, double? Limit) Averages
+    {
+        get
+        {
+            var samples = _samples.ToArray();
+            return samples.Length == 0 ? default : (samples.Average(s => s.CpuTemperature), samples.Average(s => s.CpuPercent), samples[^1].CpuLimit?.Celsius);
+        }
+    }
+
     public ThermalDiagnosis Evaluate(int? tdpWatts = null)
     {
         if (_samples.Count == 0) return new(HealthRating.Unknown, "Observando o processador", "A análise aparece depois de alguns segundos de leitura.", []);

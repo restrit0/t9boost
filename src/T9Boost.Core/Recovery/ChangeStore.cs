@@ -18,6 +18,9 @@ public enum ChangeKind
 
     /// <summary>Plano de energia do Windows trocado pelo CPU Boost.</summary>
     Power,
+
+    /// <summary>Ventoinhas da placa-mãe sob controle do Fan Boost.</summary>
+    Fans,
 }
 
 /// <summary>Ajuste de configuração, com o valor anterior para que possa ser desfeito.</summary>

@@ -26,6 +26,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Temperatura do processador com instalação guiada do leitor (beta.10)
 - [x] Temperatura do processador sem o aviso do Windows a cada abertura (beta.12; a beta.11 foi reprovada na publicação e não saiu)
 - [x] CPU Boost: perfis, otimização inteligente, benchmark, estabilidade e assistente de BIOS (beta.12, [detalhes](docs/CPU-BOOST.md))
+- [x] Fan Boost: Turbo Cooling, perfis, curvas, teste e proteção das ventoinhas (beta.13, [detalhes](docs/FAN-BOOST.md)). Falta confirmar em uma placa-mãe real
 
 ## 1.0: central de análise e otimização
 

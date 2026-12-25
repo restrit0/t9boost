@@ -10,6 +10,7 @@
                         <RadioButton Style="{StaticResource Segment}" GroupName="CpuBoost" Content="Perfis" Command="{Binding SetTabCommand}" CommandParameter="Profiles" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Profiles'}" />
                         <RadioButton Style="{StaticResource Segment}" GroupName="CpuBoost" Content="Otimização" Command="{Binding SetTabCommand}" CommandParameter="Tuning" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Tuning'}" />
                         <RadioButton Style="{StaticResource Segment}" GroupName="CpuBoost" Content="Térmico" Command="{Binding SetTabCommand}" CommandParameter="Thermal" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Thermal'}" />
+                        <RadioButton Style="{StaticResource Segment}" GroupName="CpuBoost" Content="Fan Boost" Command="{Binding SetTabCommand}" CommandParameter="Fans" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Fans'}" />
                         <RadioButton Style="{StaticResource Segment}" GroupName="CpuBoost" Content="Benchmark" Command="{Binding SetTabCommand}" CommandParameter="Benchmark" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Benchmark'}" />
                         <RadioButton Style="{StaticResource Segment}" GroupName="CpuBoost" Content="Estabilidade" Command="{Binding SetTabCommand}" CommandParameter="Stability" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Stability'}" />
                         <RadioButton Style="{StaticResource Segment}" GroupName="CpuBoost" Content="Histórico" Command="{Binding SetTabCommand}" CommandParameter="History" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=History'}" />
@@ -36,11 +37,10 @@
                         </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                     </StackPanel></Border>
                     <Border Style="{StaticResource Card}" Margin="0,0,0,14"><StackPanel>
-                        <DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><ComboBox Width="140" Margin="0,0,8,0" ItemsSource="{Binding Metrics}" SelectedItem="{Binding Metric}" AutomationProperties.Name="Medida do gráfico" /><ComboBox Width="100" ItemsSource="{Binding Periods}" SelectedItem="{Binding Period}" AutomationProperties.Name="Período do gráfico" /></StackPanel><TextBlock Style="{StaticResource CardTitle}" Text="Histórico em tempo real" VerticalAlignment="Center" /></DockPanel>
-                        <c:Sparkline Height="110" Margin="0,14,0,0" Capacity="0" Points="{Binding Chart}" Stroke="{DynamicResource Accent}" Grid="{DynamicResource Border}" AutomationProperties.Name="Gráfico do período" />
-                        <TextBlock Style="{StaticResource Caption}" Text="{Binding ChartNote}" Margin="0,8,0,0" />
+                        <DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><ComboBox Width="140" Margin="0,0,8,0" ItemsSource="{Binding Chart.Metrics}" SelectedItem="{Binding Chart.Metric}" AutomationProperties.Name="Medida do gráfico" /><ComboBox Width="100" ItemsSource="{Binding Chart.Periods}" SelectedItem="{Binding Chart.Period}" AutomationProperties.Name="Período do gráfico" /></StackPanel><TextBlock Style="{StaticResource CardTitle}" Text="Histórico em tempo real" VerticalAlignment="Center" /></DockPanel>
+                        <c:Sparkline Height="110" Margin="0,14,0,0" Capacity="0" Points="{Binding Chart.Points}" Stroke="{DynamicResource Accent}" Grid="{DynamicResource Border}" AutomationProperties.Name="Gráfico do período" />
+                        <TextBlock Style="{StaticResource Caption}" Text="{Binding Chart.Note}" Margin="0,8,0,0" />
                     </StackPanel></Border>
-                    
                     <Border Style="{StaticResource Card}" Margin="0,0,0,14"><StackPanel>
                         <TextBlock Style="{StaticResource CardTitle}" Text="Uso de cada núcleo" Margin="0,0,0,6" /><c:ThreadBars Height="84" Values="{Binding Threads}" Fill="{DynamicResource Accent}" Track="{DynamicResource Track}" AutomationProperties.Name="Uso por thread" />
                     </StackPanel></Border>
@@ -92,15 +92,13 @@
                         <TextBlock Style="{StaticResource CardTitle}" Text="Ventoinhas" Margin="0,0,0,6" /><TextBlock Style="{StaticResource Body}" Text="{Binding Fans}" />
                     </StackPanel></Border>
                     <Border Grid.Column="2" Style="{StaticResource Card}" Margin="0"><StackPanel>
-                        <TextBlock Style="{StaticResource CardTitle}" Text="Por que não há controle aqui" Margin="0,0,0,6" /><TextBlock Style="{StaticResource Body}" Text="Nenhuma interface oficial diz com certeza se um conector alimenta uma ventoinha ou a bomba de um water cooler. Parar a peça errada danifica o computador, por isso o T9Boost só lê." />
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Controle" Margin="0,0,0,6" /><TextBlock Style="{StaticResource Body}" Text="Turbo Cooling, perfis, curvas e o teste das ventoinhas ficam no Fan Boost." /><WrapPanel Margin="0,12,0,0"><Button Style="{StaticResource Secondary}" Content="Abrir o Fan Boost" Command="{Binding SetTabCommand}" CommandParameter="Fans" /></WrapPanel>
                     </StackPanel></Border></Grid>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,14"><StackPanel>
-                        <TextBlock Style="{StaticResource CardTitle}" Text="Como ajustar as ventoinhas" Margin="0,0,0,6" /><TextBlock Style="{StaticResource Body}" Text="Use a BIOS ou o programa oficial da placa-mãe. Faça a curva subir aos poucos, deixe a ventoinha do processador sempre girando e, em water cooler, mantenha a bomba na velocidade indicada pelo fabricante." /><WrapPanel Margin="0,12,0,0"><Button Style="{StaticResource Secondary}" Content="Abrir opções de recuperação do Windows" ToolTip="De lá, a Inicialização avançada leva à BIOS" Command="{Binding OpenFirmwareCommand}" /></WrapPanel>
-                    </StackPanel></Border>
                     <Border Style="{StaticResource Card}" Margin="0,0,0,14"><StackPanel>
                         <TextBlock Style="{StaticResource CardTitle}" Text="Proteção durante os testes" Margin="0,0,0,6" /><TextBlock Style="{StaticResource Body}" Text="Os testes do T9Boost param sozinhos perto do limite térmico. As proteções do próprio processador continuam sempre ativas, e nenhum programa seu é fechado." />
                     </StackPanel></Border>
                 </StackPanel>
+                <ContentPresenter Margin="0,16,0,0" Content="{Binding FanBoost}" Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Fans'}" />
                 <StackPanel Margin="0,16,0,0" Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Benchmark'}">
                     <Border Style="{StaticResource Card}" Margin="0,0,0,14"><StackPanel>
                         <TextBlock Style="{StaticResource CardTitle}" Text="Medir o processador" Margin="0,0,0,6" /><TextBlock Style="{StaticResource Caption}" Text="Cálculos sempre iguais, com um núcleo e com todos. A pontuação só vale para comparar este PC com ele mesmo e não prevê FPS. Feche os outros programas antes." Margin="0,0,0,10" /><WrapPanel IsEnabled="{Binding IsIdle}"><Button Style="{StaticResource Primary}" Content="Completo, 45 s" Margin="0,0,8,0" Command="{Binding BenchmarkCommand}" CommandParameter="Full" /><Button Style="{StaticResource Secondary}" Content="Rápido, 15 s" Margin="0,0,8,0" Command="{Binding BenchmarkCommand}" CommandParameter="Quick" /><Button Style="{StaticResource Secondary}" Content="Térmico, 3 min" Margin="0,0,8,0" Command="{Binding BenchmarkCommand}" CommandParameter="Thermal" /></WrapPanel>

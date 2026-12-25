@@ -47,6 +47,7 @@ public sealed class AppServices : IDisposable
         Performance = new PerformanceHub(Feed, Settings, Guard, Capture, FrameSession, Sessions, CpuSensor);
         CpuTemperature = new CpuTemperatureSetup(this);
         CpuBoost = new CpuBoostService(Performance, Guard, Hardware, CpuSensor, Database, Changes);
+        FanBoost = new FanBoostService(new Windows.Fans.FanSession(Elevated, CpuSensor), Performance, Guard, Settings, Changes, CpuBoost);
         Glass = new GlassService(paths, Settings, Changes, Journal, Guard, Elevated);
         Guard.Added = () => Settings.Current.AddedGames;
         Guard.Ignored = () => Settings.Current.IgnoredGames;
@@ -87,6 +88,7 @@ public sealed class AppServices : IDisposable
     public PerformanceHub Performance { get; }
     public CpuTemperatureSetup CpuTemperature { get; }
     public CpuBoostService CpuBoost { get; }
+    public FanBoostService FanBoost { get; }
     public GlassService Glass { get; }
 
     /// <summary>Abre a janela principal na instalação do leitor de temperatura. Definido junto com a interface.</summary>
@@ -120,6 +122,7 @@ public sealed class AppServices : IDisposable
     public void Dispose()
     {
         Glass.Dispose();
+        FanBoost.Dispose();
         CpuBoost.Dispose();
         Performance.Dispose();
         Feed.Dispose();

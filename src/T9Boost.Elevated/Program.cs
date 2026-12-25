@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using T9Boost.Core.Cleaning;
 using T9Boost.Core.Common;
 using T9Boost.Windows;
+using T9Boost.Windows.Fans;
 using T9Boost.Windows.Glass;
 
 namespace T9Boost.Elevated;
@@ -18,11 +19,12 @@ internal static partial class Program
 {
     private static int Main(string[] args)
     {
+        if (args is [FanGuardian.Argument]) return ElevatedRunner.IsAdministrator ? FanGuardian.Run(Console.In) : 5;
         if (ElevatedProtocol.Parse(args) is not { } request) return 87; // ERROR_INVALID_PARAMETER
         if (!ElevatedRunner.IsAdministrator) return 5; // ERROR_ACCESS_DENIED
 
         // Anonymous impede que o servidor do canal use a identidade administrativa deste processo.
-        using var pipe = new NamedPipeClientStream(".", request.Pipe, request.Operation == ElevatedOperation.MeasureFrames ? PipeDirection.InOut : PipeDirection.Out, PipeOptions.Asynchronous, TokenImpersonationLevel.Anonymous);
+        using var pipe = new NamedPipeClientStream(".", request.Pipe, request.Operation is ElevatedOperation.MeasureFrames or ElevatedOperation.FanControl ? PipeDirection.InOut : PipeDirection.Out, PipeOptions.Asynchronous, TokenImpersonationLevel.Anonymous);
         try
         {
             pipe.Connect(10_000);
@@ -46,6 +48,7 @@ internal static partial class Program
                         break;
                     case ElevatedOperation.CpuTaskRemove: SensorTask.Remove(); break;
                     case ElevatedOperation.MeasureFrames: FrameServer.Run(pipe, Send); break;
+                    case ElevatedOperation.FanControl: FanServer.Run(pipe, Send); break;
                     case ElevatedOperation.RevokeFrameCapture: FrameCapturePermission.Set(pipe.SafePipeHandle, allowed: false); break;
                     case ElevatedOperation.GlassApply: ApplyGlass(request, Send); break;
                     case ElevatedOperation.GlassRemove: InstalledGlass.Remove(); break;

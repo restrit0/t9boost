@@ -253,4 +253,17 @@ internal static unsafe partial class Native
 
     /// <summary>Prefixo de caminho estendido, necessário acima de 260 caracteres.</summary>
     internal static string Extended(string path) => path.Length < 248 || path.StartsWith(@"\\", StringComparison.Ordinal) ? path : @"\\?\" + path;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct SuspendResumeParameters
+    {
+        public delegate* unmanaged[Stdcall]<nint, uint, nint, uint> Callback;
+        public nint Context;
+    }
+
+    [LibraryImport("powrprof.dll")]
+    internal static partial uint PowerRegisterSuspendResumeNotification(uint flags, SuspendResumeParameters* recipient, out nint registration);
+
+    [LibraryImport("powrprof.dll")]
+    internal static partial uint PowerUnregisterSuspendResumeNotification(nint registration);
 }

@@ -14,6 +14,7 @@
                 <ResourceDictionary Source="Views/Files.xaml" />
                 <ResourceDictionary Source="Views/Machine.xaml" />
                 <ResourceDictionary Source="Views/Performance.xaml" />
+                <ResourceDictionary Source="Views/FanBoost.xaml" />
                 <ResourceDictionary Source="Views/CpuBoost.xaml" />
                 <ResourceDictionary Source="Views/Personalization.xaml" />
                 <ResourceDictionary Source="Views/Recovery.xaml" />

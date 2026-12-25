@@ -134,7 +134,7 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
         GpuTemperature.Set(state.Gpu, "A placa de vídeo não informou a temperatura.", IsExpanded);
         IsBoosting = state.Activity is not null;
         Status = state.Activity is { } game ? $"{game.Name}: análises do T9Boost suspensas" : "Nenhum jogo aberto";
-        Extras = DescribeExtras(options, state);
+        Extras = DescribeExtras(options, state, services.FanBoost.Status);
         if (IsExpanded) Drives = [.. s.Drives.Select(d => new DriveRow(d.Name, TemperatureReadout.Degrees(d.Celsius), TemperatureReadout.TintOf(Thermals.Classify(d))))];
     }
 
@@ -156,7 +156,7 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
         _ => "Clique para mostrar a temperatura do processador. O Windows pede a sua autorização.",
     };
 
-    private static string DescribeExtras(OverlaySettings o, PerformanceState state)
+    private static string DescribeExtras(OverlaySettings o, PerformanceState state, Core.Fans.CoolingStatus? cooling)
     {
         var s = state.Sample;
         var parts = new List<string>(5);
@@ -164,6 +164,12 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
         if (o.ShowClocks) parts.Add($"{(s.CpuMhz is { } c ? $"{c / 1000:0.0}" : "—")} / {(s.GpuMhz is { } g ? $"{g / 1000:0.0}" : "—")} GHz");
         if (o.ShowVideoMemory) parts.Add(s.GpuMemoryUsedBytes is { } v ? $"VRAM {v / 1073741824.0:0.0} GB" : "VRAM —");
         if (o.ShowPower) parts.Add(s.GpuWatts is { } w ? $"GPU {w:0} W" : "GPU — W");
+        if (o.ShowCooling)
+        {
+            parts.Add(s.Fans.FirstOrDefault(f => f.IsProcessor) is { } fan ? $"Cooler {fan.Rpm.ToString("N0", Format.Culture)} RPM" : "Cooler — RPM");
+            if (cooling is { IsTurbo: true } or { IsControlling: true }) parts.Add(cooling.IsTurbo ? "Turbo Cooling" : FanBoostViewModel.NameOf(cooling.Profile));
+        }
+
         return string.Join("   ·   ", parts);
     }
 

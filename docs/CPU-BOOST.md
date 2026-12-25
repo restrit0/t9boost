@@ -12,7 +12,7 @@ Monitoramento, perfis de energia, testes e orientação para o processador. O c�
 | Limitação por energia ou corrente | Contador `% Performance Limit` do Windows, quando o firmware o informa |
 | Erros de hardware | Eventos WHEA no registro do Windows |
 | Undervolt, PBO, Curve Optimizer, Eco Mode da AMD, limites de energia e overclock | BIOS ou programa oficial do fabricante. O T9Boost orienta e testa, sem alterar |
-| Curva das ventoinhas | BIOS ou programa da placa-mãe |
+| Ventoinhas | [Fan Boost](FAN-BOOST.md) |
 
 Nenhuma dependência nova foi adicionada. O que não pode ser lido aparece como "Indisponível".
 
@@ -50,7 +50,6 @@ Observa em repouso, mede, mostra o resultado, pede autorização, aplica, espera
 ## Por que não há controle direto
 
 - **Tensão, PBO e Curve Optimizer**: AMD e Intel não publicam uma interface para outros programas. Escrever nesses registradores exigiria acesso não documentado.
-- **Ventoinhas**: a placa-mãe informa conectores, não o que está ligado neles. Parar uma bomba de water cooler danifica o computador.
 - **Intel XTU**: não funciona com a Integridade de Memória do Windows ligada. O T9Boost não recomenda desligá-la.
 
 O assistente não descreve caminhos de menu da BIOS, porque eles mudam com a versão e não puderam ser confirmados no manual da placa.

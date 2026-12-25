@@ -24,6 +24,7 @@ Software nativo para Windows 11 que diagnostica o computador, limpa arquivos des
 | Armazenamento | Mapa visual, maiores arquivos, tipos, duplicatas por conteúdo e histórico |
 | Painel flutuante e Desempenho | FPS, 1% low, uso e temperaturas sobre o jogo, histórico térmico e resultado de cada partida ([detalhes](docs/PAINEL-FLUTUANTE.md)) |
 | CPU Boost | Perfis de energia reversíveis, otimização com prova, benchmark, estabilidade, diagnóstico térmico e assistente de BIOS ([detalhes](docs/CPU-BOOST.md)) |
+| Fan Boost | Turbo Cooling, perfis e curvas para as ventoinhas da placa-mãe, com conferência, proteção térmica e devolução à BIOS ([detalhes](docs/FAN-BOOST.md)) |
 | Memória RAM | Pressão real de memória e consumo por aplicativo, com fechamento gentil |
 | Hardware | Componentes, sensores disponíveis e SMART |
 | Windows Glass | Transparência no Explorador, na barra, no Menu Iniciar e nas notificações, em três níveis, suspensa durante jogos e reversível ([detalhes](docs/WINDOWS-GLASS.md)) |

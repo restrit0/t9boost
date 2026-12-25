@@ -38,6 +38,14 @@ public sealed class CpuBoostService : IDisposable
     public MetricHistory History { get; } = new();
     public ThermalAdvisor Advisor { get; } = new();
 
+    /// <summary>Velocidade que o Fan Boost pede à ventoinha do processador.</summary>
+    internal Func<double?>? FanRequest { get; set; }
+
+    /// <summary>Com o processador perto do limite, nenhum ajuste que gere mais calor é aplicado.</summary>
+    /// <returns>O motivo da recusa, ou nulo se não há risco agora.</returns>
+    public string? ThermalRisk() => Advisor.Averages is var a && Core.Fans.FanAdvisor.IsAtRisk(a.Temperature, a.Limit)
+        ? $"O processador está a {a.Temperature:0} °C, perto do limite de {a.Limit:0} °C. Este ajuste gera mais calor: resolva a refrigeração antes, em Fan Boost." : null;
+
     /// <summary>Encurta os testes no autoteste da interface.</summary>
     internal double Scale { get; set; } = 1;
 
@@ -204,7 +212,7 @@ public sealed class CpuBoostService : IDisposable
 
     internal void OnUpdated(PerformanceState state)
     {
-        History.Add(state.Sample);
+        History.Add(state.Sample, FanRequest?.Invoke());
         Advisor.Add(state.Sample);
         _runner.Add(state.Sample);
     }

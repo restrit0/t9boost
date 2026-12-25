@@ -14,6 +14,7 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <ProjectReference Include="..\..\src\T9Boost.Windows\T9Boost.Windows.csproj" />
     <Compile Include="..\T9Boost.Core.Tests\Sandbox.cs" Link="Sandbox.cs" />
+    <Compile Include="..\T9Boost.Core.Tests\FakeFans.cs" Link="FakeFans.cs" />
     <Using Include="Xunit" />
     <Using Include="T9Boost.Core.Tests" />
   </ItemGroup>

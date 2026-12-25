@@ -43,6 +43,9 @@ public sealed record OverlaySettings
     public bool ShowClocks { get; init; }
     public bool ShowVideoMemory { get; init; }
     public bool ShowPower { get; init; }
+
+    /// <summary>Rotação da ventoinha do processador e, com o Fan Boost ativo, o perfil em uso.</summary>
+    public bool ShowCooling { get; init; }
     public AlertSensitivity Alerts { get; init; } = AlertSensitivity.Critical;
 
     /// <summary>Temperatura de aviso escolhida pelo usuário; zero usa o limite do modelo.</summary>

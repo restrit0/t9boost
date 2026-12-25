@@ -48,12 +48,14 @@ public sealed partial class CpuBoostViewModel : PageViewModel
 
     public CpuBoostViewModel(AppServices services, IUserInterface ui) : base(services, ui)
     {
-        _period = Periods[1];
-        _metric = Metrics[0];
+        FanBoost = new FanBoostViewModel(services, ui);
+        Chart = new HistoryChart(services.CpuBoost.History, HistoryChart.ProcessorMetrics);
         _duration = Durations[1];
     }
 
     private CpuBoostService Boost => Services.CpuBoost;
+    public FanBoostViewModel FanBoost { get; }
+    public HistoryChart Chart { get; }
 
     [ObservableProperty] private string _tab = "Overview";
     [ObservableProperty] private string _processor = "Identificando o processador...";
@@ -71,14 +73,7 @@ public sealed partial class CpuBoostViewModel : PageViewModel
     [ObservableProperty] private string _diagnosis = "";
     [ObservableProperty] private string _diagnosisDetail = "";
     [ObservableProperty] private IReadOnlyList<AdviceRow> _advice = [];
-    [ObservableProperty] private IReadOnlyList<double> _chart = [];
-    [ObservableProperty] private string _chartNote = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanTest))] private bool _hasTemperature;
-
-    public IReadOnlyList<Choice<TimeSpan>> Periods { get; } = [new("1 min", TimeSpan.FromMinutes(1)), new("5 min", TimeSpan.FromMinutes(5)), new("15 min", TimeSpan.FromMinutes(15)), new("60 min", TimeSpan.FromMinutes(60))];
-    public IReadOnlyList<Choice<CpuMetric>> Metrics { get; } = [new("Temperatura", CpuMetric.Temperature), new("Uso", CpuMetric.Load), new("Frequência", CpuMetric.Clock), new("Consumo", CpuMetric.Power)];
-    [ObservableProperty] private Choice<TimeSpan> _period;
-    [ObservableProperty] private Choice<CpuMetric> _metric;
 
     // Perfis
     [ObservableProperty] private IReadOnlyList<ProfileRow> _profiles = [];
@@ -137,6 +132,7 @@ public sealed partial class CpuBoostViewModel : PageViewModel
         Boost.Profiles.Changed += OnRecords;
         Services.CpuSensor.Changed += OnRecords;
         Services.Performance.AddViewer();
+        FanBoost.OnShown();
         Reload();
         if (_hardware is null) _ = IdentifyAsync();
         if (Services.Performance.Latest is { } latest) Show(latest);
@@ -145,6 +141,7 @@ public sealed partial class CpuBoostViewModel : PageViewModel
     public override void OnHidden()
     {
         _visible = false;
+        FanBoost.OnHidden();
         Services.Performance.Updated -= OnUpdated;
         Boost.Store.Changed -= OnRecords;
         Boost.Profiles.Changed -= OnRecords;
@@ -160,8 +157,6 @@ public sealed partial class CpuBoostViewModel : PageViewModel
         if (Services.Performance.Latest is { } latest) Show(latest);
     }
 
-    partial void OnPeriodChanged(Choice<TimeSpan> value) => DrawChart();
-    partial void OnMetricChanged(Choice<CpuMetric> value) => DrawChart();
     partial void OnBeforeChanged(BenchmarkRow? value) => Compare();
     partial void OnAfterChanged(BenchmarkRow? value) => Compare();
 
@@ -176,6 +171,12 @@ public sealed partial class CpuBoostViewModel : PageViewModel
         if (row.Profile == CpuProfile.Original)
         {
             await Restore();
+            return;
+        }
+
+        if (row.Profile == CpuProfile.Gaming && Boost.ThermalRisk() is { } risk)
+        {
+            Ui.Notify(risk, NoticeKind.Warning);
             return;
         }
 
@@ -292,6 +293,12 @@ public sealed partial class CpuBoostViewModel : PageViewModel
     {
         var wanted = Enum.Parse<TuningGoal>(goal);
         if (Simulated() || wanted == TuningGoal.Cooler && !await EnsureTemperatureAsync()) return;
+        if (wanted == TuningGoal.Faster && Boost.ThermalRisk() is { } risk)
+        {
+            Ui.Notify(risk, NoticeKind.Warning);
+            return;
+        }
+
         (TuningMessage, TuningLines) = ("", []);
         await RunAsync("Preparando a análise", async cancellation =>
         {
@@ -387,6 +394,7 @@ public sealed partial class CpuBoostViewModel : PageViewModel
         switch (Tab)
         {
             case "Overview": ShowOverview(state); break;
+            case "Fans": FanBoost.Show(state); break;
             case "Thermal": ShowThermal(s); break;
             case "Advanced":
                 ShowOwn();
@@ -414,7 +422,7 @@ public sealed partial class CpuBoostViewModel : PageViewModel
             new("Ventoinha do processador", s.Fans.FirstOrDefault(f => f.IsProcessor) is { } fan ? $"{fan.Rpm:N0} RPM" : Missing), new("Temperatura da placa-mãe", Unit(s.BoardTemperature, "0 °C")),
             new("Temperatura da placa de vídeo", Unit(s.GpuTemperature, "0 °C")), new("Uso da placa de vídeo", s.GpuPercent is { } g ? Format.Percent(g) : Missing),
         ];
-        DrawChart();
+        Chart.Draw();
         Diagnose();
     }
 
@@ -434,22 +442,6 @@ public sealed partial class CpuBoostViewModel : PageViewModel
         };
         // A lista só é refeita quando muda, para não piscar nem gastar processamento a cada segundo.
         if (!Advice.Select(a => a.Advice).SequenceEqual(d.Advice)) Advice = [.. d.Advice.Select(a => new AdviceRow(a))];
-    }
-
-    private void DrawChart()
-    {
-        var values = Boost.History.Read(Metric.Value, Period.Value, DateTime.UtcNow);
-        if (values.Count == 0)
-        {
-            (Chart, ChartNote) = ([], "Sem leituras neste período.");
-            return;
-        }
-
-        var (scale, format) = Metric.Value switch { CpuMetric.Temperature => (1.0, "0 °C"), CpuMetric.Load => (1.0, "0'%'"), CpuMetric.Clock => (100 / Math.Max(1, values.Max()), "N0"), _ => (100 / Math.Max(1, values.Max()), "0 W") };
-        Chart = [.. values.Select(v => v * scale)];
-        var unit = Metric.Value == CpuMetric.Clock ? " MHz" : "";
-        string Text(double v) => v.ToString(format, Format.Culture) + unit;
-        ChartNote = $"Mínimo {Text(values.Min())}  ·  média {Text(values.Average())}  ·  máximo {Text(values.Max())}";
     }
 
     /// <summary>Consumo do próprio T9Boost, medido no processo, sem estimativas.</summary>
@@ -488,6 +480,7 @@ public sealed partial class CpuBoostViewModel : PageViewModel
         BiosSettings = BiosGuide.Settings(cpu, Chipsets.FromBoard(h.Motherboard.Model));
         BiosSetting = BiosSettings.FirstOrDefault();
         (ToolName, ToolNote) = BiosGuide.OfficialTool(cpu) is { } tool ? ($"Abrir página do {tool.Name}", tool.Note) : (null, null);
+        FanBoost.Identify(BoardName, h.Motherboard.BiosVersion);
         BuildCapabilities();
         RemindBios();
     }
@@ -508,7 +501,7 @@ public sealed partial class CpuBoostViewModel : PageViewModel
             supported = new HashSet<PowerSetting>();
         }
 
-        Capabilities = [.. Compatibility.Build(new(cpu, Chipsets.FromBoard(h.Motherboard.Model), Services.Performance.Latest?.Sample, Services.CpuSensor.State == CpuSensorState.Running, supported)).Select(c => new CapabilityRow(c.Name, c.LevelText, c.Level switch
+        Capabilities = [.. Compatibility.Build(new(cpu, Chipsets.FromBoard(h.Motherboard.Model), Services.Performance.Latest?.Sample, Services.CpuSensor.State == CpuSensorState.Running, supported) { Cooling = Services.FanBoost.Status }).Select(c => new CapabilityRow(c.Name, c.LevelText, c.Level switch
         {
             SupportLevel.Available => "Good", SupportLevel.Limited => "Warn", SupportLevel.RequiresBios or SupportLevel.RequiresOfficialTool => "Accent", _ => "Muted",
         }, c.Explanation))];

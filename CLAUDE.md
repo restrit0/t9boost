@@ -33,7 +33,8 @@ Leia antes de alterar qualquer coisa. Situação e próximas etapas em [ROADMAP.
 
 - Nunca desative Defender, firewall, Windows Update, Secure Boot ou qualquer proteção. Nunca toque em anticheats, memória ou executáveis de jogos. Nunca use prioridade de tempo real.
 - Nunca grave tokens, segredos ou chaves no repositório ou no executável.
-- CPU Boost: só o plano de energia próprio do T9Boost é alterado, por `PowerProfileManager`. Nunca escreva em tensão, registradores do processador, BIOS ou ventoinhas, nem cite caminhos de menu da BIOS sem a fonte do fabricante. Nenhum ajuste é dado como aplicado sem leitura de volta. Regras em [docs/CPU-BOOST.md](docs/CPU-BOOST.md).
+- CPU Boost: só o plano de energia próprio do T9Boost é alterado, por `PowerProfileManager`. Nunca escreva em tensão, registradores do processador ou BIOS, nem cite caminhos de menu da BIOS sem a fonte do fabricante. Nenhum ajuste é dado como aplicado sem leitura de volta. Regras em [docs/CPU-BOOST.md](docs/CPU-BOOST.md).
+- Fan Boost: ventoinhas só são escritas por `FanEngine`, no processo administrativo `FanControl`, sempre com o aviso do Windows, releitura, mínimos, proteção perto do limite, devolução à BIOS e o vigia `FanGuardian`. Nunca controle bombas, altere tensão ou modo PWM/DC, nem escreva em controlador que a biblioteca não reconheça. Regras em [docs/FAN-BOOST.md](docs/FAN-BOOST.md).
 - Sem ajustes de registro genéricos, limpeza agressiva de RAM, placebo ou promessa de FPS.
 - Windows Glass: o Windhawk é a única exceção a carregar código em outros processos, só nos da lista `GlassCatalog.Processes` e nunca em jogos, Steam ou anticheats. Vem desligado, para durante jogos e nunca é redistribuído. Trocar versão exige novos hashes, a revisão do código-fonte dos módulos e o ciclo de `tests/glass`. Regras em [docs/WINDOWS-GLASS.md](docs/WINDOWS-GLASS.md).
 - Nada de dados fictícios: uma leitura que falha aparece como não disponível.

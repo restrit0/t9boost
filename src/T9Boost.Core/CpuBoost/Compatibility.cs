@@ -24,7 +24,11 @@ public sealed record Capability(string Name, SupportLevel Level, string Explanat
 /// <summary>Tudo o que decide se um recurso existe neste computador.</summary>
 /// <param name="ReaderRunning">O leitor administrativo de sensores está em funcionamento.</param>
 /// <param name="SupportedSettings">Configurações de energia que o Windows aceitou ler no plano atual.</param>
-public sealed record CompatibilityInput(CpuIdentity Cpu, string? Chipset, LiveSample? Sample, bool ReaderRunning, IReadOnlySet<PowerSetting> SupportedSettings);
+public sealed record CompatibilityInput(CpuIdentity Cpu, string? Chipset, LiveSample? Sample, bool ReaderRunning, IReadOnlySet<PowerSetting> SupportedSettings)
+{
+    /// <summary>Situação das ventoinhas, quando o Fan Boost está ativo.</summary>
+    public Fans.CoolingStatus? Cooling { get; init; }
+}
 
 /// <summary>Matriz calculada para este computador. Nenhum recurso é prometido só porque outro modelo da mesma marca o tem.</summary>
 public static class Compatibility
@@ -42,10 +46,19 @@ public static class Compatibility
             Sensor("Frequência efetiva", sample?.CpuEffectiveMhz, reader),
             sample is { Fans.Count: > 0 } ? new("Leitura das ventoinhas", SupportLevel.Available, "Informada pela placa-mãe.")
                 : reader ? new("Leitura das ventoinhas", SupportLevel.NotSupported, "O leitor não reconheceu os sensores desta placa-mãe.") : NeedsReader("Leitura das ventoinhas"),
-            new("Controle das ventoinhas", SupportLevel.RequiresBios, "O T9Boost só lê. Nenhuma interface oficial informa com certeza se um conector alimenta uma ventoinha ou a bomba de um water cooler, e parar a peça errada danifica o computador."),
+            FanControl(input.Cooling),
         ];
         list.AddRange(cpu.Vendor switch { CpuVendor.Amd => Amd(cpu, chipset), CpuVendor.Intel => Intel(cpu, chipset), _ => [new("Ajustes avançados", SupportLevel.Unknown, "Este processador não foi reconhecido.")] });
         return list;
+    }
+
+    private static Capability FanControl(Fans.CoolingStatus? cooling)
+    {
+        const string name = "Controle das ventoinhas";
+        if (cooling is null) return new(name, SupportLevel.Unknown, "Ative o Fan Boost para verificar.");
+        if (cooling.Fans.Any(f => f.State == Fans.FanState.Controlled)) return new(name, SupportLevel.Available, "Comandos conferidos por releitura neste computador.");
+        if (cooling.Fans.Any(f => f.State == Fans.FanState.Refused)) return new(name, SupportLevel.RequiresBios, "A placa-mãe não manteve o valor pedido pelo Windows.");
+        return cooling.Fans.Any(f => f.State is not Fans.FanState.ReadOnly) ? new(name, SupportLevel.Limited, "O controlador é conhecido. A confirmação vem ao aplicar um perfil.") : new(name, SupportLevel.RequiresBios, "Este controlador só permite leitura pelo Windows.");
     }
 
     private static IEnumerable<Capability> Amd(CpuIdentity cpu, string? chipset)

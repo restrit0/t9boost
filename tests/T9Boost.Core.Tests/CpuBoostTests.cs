@@ -73,7 +73,7 @@ public class CpuBoostTests
         Assert.Equal(SupportLevel.Available, Level(mine, "Temperatura"));
         Assert.Equal(SupportLevel.RequiresOfficialTool, Level(mine, "Eco Mode"));
         Assert.Equal(SupportLevel.RequiresBios, Level(mine, "Curve Optimizer"));
-        Assert.Equal(SupportLevel.RequiresBios, Level(mine, "Controle das ventoinhas"));
+        Assert.Equal(SupportLevel.Unknown, Level(mine, "Controle das ventoinhas"));
         Assert.Equal(SupportLevel.NotSupported, Level(mine, "Leitura das ventoinhas"));
 
         var locked = Compatibility.Build(new(CpuIdentity.Parse("Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz", "Intel"), "B365", null, false, new HashSet<PowerSetting>()));
@@ -274,6 +274,24 @@ public class CpuBoostTests
         Assert.InRange(history.Read(CpuMetric.Temperature, TimeSpan.FromMinutes(1), now).Count, 25, 35);
         Assert.Empty(history.Read(CpuMetric.Power, TimeSpan.FromMinutes(5), now)); // O que não foi medido não vira zero.
         Assert.Equal(4400, history.MaximumMhz);
+    }
+
+    [Fact]
+    public void O_periodo_da_sessao_e_o_relatorio_nao_inventam_leituras()
+    {
+        var history = new MetricHistory();
+        for (var i = 0; i < 10800; i += 2) history.Add(Sample(i, i < 5400 ? 80 : 50) with { Fans = i < 5400 ? [new("CPU Fan", 1500, true)] : [] }, i < 60 ? 100 : null);
+        var now = Start.AddSeconds(10799);
+        var session = history.Read(CpuMetric.Temperature, MetricHistory.Session, now);
+        Assert.InRange(session.Count, 100, 120);
+        Assert.Equal((80, 50), ((int)Math.Round(session[0]), (int)Math.Round(session[^1])));
+        Assert.Equal(1500, history.Read(CpuMetric.FanSpeed, MetricHistory.Session, now)[0], 1);
+        Assert.Empty(history.Read(CpuMetric.FanSpeed, TimeSpan.FromMinutes(5), now));
+
+        var lines = history.ToCsv(TimeSpan.FromMinutes(5), now).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.InRange(lines.Length, 145, 152);
+        Assert.All(lines, l => Assert.Equal(7, l.Count(c => c == ';')));
+        Assert.EndsWith(";;", lines[^1], StringComparison.Ordinal);
     }
 
     [Fact]

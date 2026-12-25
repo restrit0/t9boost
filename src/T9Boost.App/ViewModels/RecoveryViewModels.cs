@@ -226,6 +226,18 @@ public sealed partial class RecoveryViewModel(AppServices services, IUserInterfa
             return;
         }
 
+        if (change.Kind == ChangeKind.Fans)
+        {
+            await RunAsync("Devolvendo as ventoinhas à BIOS...", async _ =>
+            {
+                if (Services.FanBoost.State != Windows.Fans.FanSessionState.Running) Ui.Notify("O controle já foi encerrado. Reinicie o PC para garantir o padrão da BIOS.", NoticeKind.Warning);
+                else if ((await Services.FanBoost.RestoreAsync()).Count > 0) Ui.Notify("Nem todas confirmaram a devolução e ficaram em 100%. Reiniciar o PC resolve.", NoticeKind.Warning);
+                else Ui.Notify("Ventoinhas de volta ao controle da BIOS.", NoticeKind.Success);
+            });
+            Reload();
+            return;
+        }
+
         if (new StartupManager(Services.Changes).Revert(change)) Ui.Notify($"{change.Name} volta a abrir com o Windows.", NoticeKind.Success);
         else Ui.Notify("Não foi possível desfazer. Ajuste em Configurações do Windows > Aplicativos > Inicialização.", NoticeKind.Error);
         Reload();

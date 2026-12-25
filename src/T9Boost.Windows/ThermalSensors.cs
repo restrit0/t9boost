@@ -207,8 +207,10 @@ public static class CpuSensors
 
     internal readonly record struct SensorValue(SensorType Type, string Name, double Value);
 
-    private static List<SensorValue> Values(IHardware hardware) =>
-        [.. hardware.Sensors.Where(s => s.Value is { } v && float.IsFinite(v)).Select(s => new SensorValue(s.SensorType, s.Name, s.Value!.Value))];
+    internal static List<SensorValue> Values(IHardware hardware) => Values(hardware.Sensors);
+
+    internal static List<SensorValue> Values(IEnumerable<ISensor> sensors) =>
+        [.. sensors.Where(s => s.Value is { } v && float.IsFinite(v)).Select(s => new SensorValue(s.SensorType, s.Name, s.Value!.Value))];
 
     internal static (IReadOnlyList<FanReading>? Fans, double? Celsius) ReadBoard(IReadOnlyList<SensorValue> sensors)
     {
@@ -254,7 +256,7 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
     private CancellationTokenSource? _stop;
     private Task _run = Task.CompletedTask;
     private (CpuReading Reading, long Stamp)? _last;
-    private volatile bool _taskFailed;
+    private volatile bool _taskFailed, _lent;
 
     public CpuSensorState State { get; private set; }
 
@@ -307,6 +309,32 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
         }
     }
 
+    /// <summary>O Fan Boost vai ler os sensores: este leitor sai de cena, e as leituras passam a chegar por <see cref="Feed"/>.</summary>
+    internal Task LendAsync()
+    {
+        _lent = true;
+        return StopAsync();
+    }
+
+    internal void Feed(CpuReading? reading)
+    {
+        if (reading is null) return;
+        _last = (reading, System.Diagnostics.Stopwatch.GetTimestamp());
+        if (State != CpuSensorState.Running) Set(CpuSensorState.Running);
+    }
+
+    /// <summary>O Fan Boost terminou. Quem quiser a temperatura começa a leitura de novo.</summary>
+    internal void TakeBack()
+    {
+        if (!_lent) return;
+        _lent = false;
+        _last = null;
+        Set(CpuSensorState.Off);
+    }
+
+    /// <summary>As leituras vêm do Fan Boost.</summary>
+    public bool IsLent => _lent;
+
     /// <summary>Para e espera o processo administrativo soltar o driver.</summary>
     public async Task StopAsync()
     {
@@ -319,7 +347,7 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
         CancellationTokenSource stop;
         lock (_gate)
         {
-            if (_stop is not null || operation == ElevatedOperation.CpuSensors && !CpuSensors.IsDriverInstalled) return;
+            if (_lent || _stop is not null || operation == ElevatedOperation.CpuSensors && !CpuSensors.IsDriverInstalled) return;
             stop = _stop = new();
         }
 
@@ -386,6 +414,7 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
         lock (_gate)
             if (_stop == stop) _stop = null;
         stop.Dispose();
+        if (_lent) return;
         (_last, Step) = (null, null);
         Set(result);
     }

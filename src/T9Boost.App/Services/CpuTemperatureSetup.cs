@@ -127,6 +127,7 @@ public sealed class CpuTemperatureSetup(AppServices services)
         if (!await ui.ConfirmAsync(new("Remover o leitor de temperatura?", "O driver PawnIO sai do Windows e a temperatura do processador deixa de aparecer. O resto do painel continua igual.",
                 [new("Outros programas", "Os de ventoinha ou temperatura que usam o PawnIO deixam de ler também")], "Remover"))) return;
         services.Overlay.Save(o => o with { ReadCpuTemperature = false });
+        if (services.CpuSensor.IsLent) await services.FanBoost.RestoreAsync(); // Quem está usando o driver é o Fan Boost.
         await services.CpuSensor.StopAsync();
         try
         {

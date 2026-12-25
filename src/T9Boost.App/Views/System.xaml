@@ -74,7 +74,7 @@
                             <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Mostrar o logotipo" /><TextBlock Style="{StaticResource Caption}" Text="Logotipo do T9Boost no topo do painel." /></StackPanel>
                             <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding ShowLogo}" VerticalAlignment="Center" AutomationProperties.Name="Mostrar o logotipo" />
                         </Grid>
-                        <StackPanel Margin="0,10,0,0"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Indicadores adicionais" Margin="0,0,0,8" /><WrapPanel><CheckBox Content="Tempo de quadro" IsChecked="{Binding ShowFrameTime}" Margin="0,0,22,8" /><CheckBox Content="Frequências" IsChecked="{Binding ShowClocks}" Margin="0,0,22,8" /><CheckBox Content="Memória de vídeo" IsChecked="{Binding ShowVideoMemory}" Margin="0,0,22,8" /><CheckBox Content="Consumo da GPU" IsChecked="{Binding ShowPower}" Margin="0,0,22,8" /></WrapPanel></StackPanel>
+                        <StackPanel Margin="0,10,0,0"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Indicadores adicionais" Margin="0,0,0,8" /><WrapPanel><CheckBox Content="Tempo de quadro" IsChecked="{Binding ShowFrameTime}" Margin="0,0,22,8" /><CheckBox Content="Frequências" IsChecked="{Binding ShowClocks}" Margin="0,0,22,8" /><CheckBox Content="Memória de vídeo" IsChecked="{Binding ShowVideoMemory}" Margin="0,0,22,8" /><CheckBox Content="Consumo da GPU" IsChecked="{Binding ShowPower}" Margin="0,0,22,8" /><CheckBox Content="Ventoinha e refrigeração" IsChecked="{Binding ShowCooling}" Margin="0,0,22,8" /></WrapPanel></StackPanel>
         </StackPanel>
     </DataTemplate>
 

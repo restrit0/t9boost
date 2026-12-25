@@ -181,6 +181,7 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
     public bool ShowFrameTime { get => O.ShowFrameTime; set => Set(o => o with { ShowFrameTime = value }); }
     public bool ShowClocks { get => O.ShowClocks; set => Set(o => o with { ShowClocks = value }); }
     public bool ShowVideoMemory { get => O.ShowVideoMemory; set => Set(o => o with { ShowVideoMemory = value }); }
+    public bool ShowCooling { get => O.ShowCooling; set => Set(o => o with { ShowCooling = value }); }
     public bool ShowPower { get => O.ShowPower; set => Set(o => o with { ShowPower = value }); }
     public double Opacity { get => O.OpacityPercent; set => Set(o => o with { OpacityPercent = (int)value }); }
     public double Scale { get => O.ScalePercent; set => Set(o => o with { ScalePercent = (int)value }); }
@@ -304,9 +305,10 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
         };
         CanRemoveDriver = CpuDriverInstaller.IsOurs && Services.CpuSensor.State != CpuSensorState.Starting;
         var silent = Services.CpuSensor.State == CpuSensorState.Running && Services.CpuSensor.StartsWithoutPrompt;
-        PromptAction = Services.CpuSensor.State != CpuSensorState.Running ? "" : silent ? "Voltar a avisar" : "Abrir sem avisos";
+        PromptAction = Services.CpuSensor.State != CpuSensorState.Running || Services.CpuSensor.IsLent ? "" : silent ? "Voltar a avisar" : "Abrir sem avisos";
         (SensorNote, SensorAction) = (Services.CpuSensor.State, CpuDriverInstaller.Status) switch
         {
+            (CpuSensorState.Running, _) when Services.CpuSensor.IsLent => ("Ativa. Enquanto o Fan Boost controla as ventoinhas, a leitura vem dele.", ""),
             (CpuSensorState.Running, _) when silent => ("Ativa. Abre junto com o T9Boost, sem o aviso do Windows.", "Desativar"),
             (CpuSensorState.Running, _) => ("Ativa. O Windows pede a sua autorização toda vez que o T9Boost abre.", "Desativar"),
             (CpuSensorState.Starting, _) => (Services.CpuSensor.Step ?? "Aguardando a autorização do Windows e a primeira leitura.", "Cancelar"),

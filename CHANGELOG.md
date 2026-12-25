@@ -2,6 +2,26 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.13
+
+**Fan Boost: controle das ventoinhas**
+
+- Nova aba **CPU Boost > Fan Boost**, com temperatura, rotação do cooler, estado da refrigeração e todas as ventoinhas que a placa-mãe informa.
+- **Turbo Cooling**: ventoinhas em 100% por 5, 15, 30 minutos, 1 hora ou até desligar. Só aparece como ligado depois de conferir na placa-mãe, e diz quais ventoinhas responderam.
+- **Perfis** Silencioso, Equilibrado, Desempenho, Jogos e Personalizado, com **curvas que você arrasta no gráfico**, salva, importa e exporta.
+- **Reforço durante os jogos**, opcional: entra no perfil Jogos com a partida e volta depois que o processador esfria.
+- **Proteção térmica**: perto do limite do processador, as ventoinhas vão a 100% em qualquer perfil.
+- **Teste das ventoinhas** com a rotação medida em cada velocidade, e diagnóstico que explica quando a temperatura está alta demais para o uso.
+- **Restaurar padrão** devolve tudo à BIOS. Fechar o T9Boost também. Se algo falhar, as ventoinhas ficam em 100%, nunca lentas.
+
+**Também mudou**
+
+- O histórico ganhou o período **Sessão**, de até 24 horas, e a **exportação em planilha**.
+- O painel flutuante pode mostrar a **rotação do cooler** e o perfil de refrigeração.
+- Com o processador perto do limite, o CPU Boost **não aplica** ajustes que geram mais calor.
+
+O controle depende da placa-mãe e ainda **não foi confirmado em um computador real**. Se a sua não aceitar, o T9Boost avisa e mostra o caminho pela BIOS. Feche antes o Fan Control e o Gigabyte Control Center.
+
 ## 0.1.0-beta.12
 
 **Temperatura do processador sem avisos**

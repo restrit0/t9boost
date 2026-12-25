@@ -198,9 +198,11 @@ public sealed partial class MainViewModel : ObservableObject, IUserInterface
         _noticeTimer.Start();
     }
 
-    public string? PickExecutable(string title)
+    public string? PickExecutable(string title) => PickOpenFile(title, "Programas (*.exe)|*.exe");
+
+    public string? PickOpenFile(string title, string filter)
     {
-        var dialog = new OpenFileDialog { Title = title, Filter = "Programas (*.exe)|*.exe", CheckFileExists = true };
+        var dialog = new OpenFileDialog { Title = title, Filter = filter, CheckFileExists = true };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 

@@ -52,6 +52,12 @@ public enum ElevatedOperation
 
     /// <summary>Cria um ponto de restauração do Windows.</summary>
     RestorePoint,
+
+    /// <summary>
+    /// Controla as ventoinhas da placa-mãe até o canal ser fechado e então devolve tudo à BIOS. Pelo canal recebe perfis, conferidos por
+    /// <see cref="Core.Fans.FanCommand.IsValid"/>. Sempre com o aviso do Windows.
+    /// </summary>
+    FanControl,
 }
 
 public sealed record ElevatedRequest(ElevatedOperation Operation, IReadOnlyList<string> Rules, bool Simulate, string Pipe);
@@ -65,6 +71,7 @@ public sealed record ElevatedMessage
     public IReadOnlyList<DriveHealth>? Drives { get; init; }
     public Core.Performance.CpuReading? Cpu { get; init; }
     public FrameBatch? Frames { get; init; }
+    public Core.Fans.CoolingStatus? Cooling { get; init; }
     public RestorePointResult? RestorePoint { get; init; }
     /// <summary>Uma parte opcional não foi possível, com o motivo pronto para o usuário.</summary>
     public string? Notice { get; init; }
@@ -77,6 +84,7 @@ public sealed record ElevatedMessage
 public sealed record FrameBatch(int Run, IReadOnlyList<Core.Performance.PresentedFrame> Items, bool Ended = false);
 
 [JsonSerializable(typeof(ElevatedMessage))]
+[JsonSerializable(typeof(Core.Fans.FanCommand))]
 public sealed partial class ElevatedJson : JsonSerializerContext;
 
 public static partial class ElevatedProtocol
