@@ -91,6 +91,8 @@ public sealed class CpuBoostService : IDisposable
             await Task.Delay(TimeSpan.FromSeconds(10 * Scale), cancellation).ConfigureAwait(false);
             var before = await MeasureAsync(BenchmarkKind.Full, progress, cancellation).ConfigureAwait(false);
             Store.Save(before);
+            // Quem mais precisa de menos calor pode nem terminar o teste inicial: o caminho direto precisa ser dito.
+            if (before.Stop == StopReason.Temperature) return new TuningOutcome(null, before, null, "O processador chegou perto do limite térmico já no teste inicial, e a carga parou. Nada foi alterado. Aplique o perfil Eco em Perfis e verifique a refrigeração: cooler bem preso, poeira e curva das ventoinhas.");
             if (!before.IsComplete) return new TuningOutcome(null, before, null, Describe(before.Stop) ?? "O teste inicial não terminou.");
             if (before.Errors > 0) return new(null, before, null, "O processador errou cálculos no teste inicial. Nada foi alterado: procure a causa antes de otimizar.");
             var current = Profiles.Current().Profile;
