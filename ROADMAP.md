@@ -25,6 +25,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Painel flutuante abre junto com o Windows (beta.9)
 - [x] Temperatura do processador com instalação guiada do leitor (beta.10)
 - [x] Temperatura do processador sem o aviso do Windows a cada abertura (beta.11)
+- [x] CPU Boost: perfis, otimização inteligente, benchmark, estabilidade e assistente de BIOS (beta.12, [detalhes](docs/CPU-BOOST.md))
 
 ## 1.0: central de análise e otimização
 
@@ -37,7 +38,7 @@ Pedido de 24/12/2026, entregue por etapas. Cada etapa sai em uma versão testada
 - [ ] Programas desatualizados com WinGet
 - [ ] Otimização do Windows, aplicativos em repouso e lista do que pode fechar ao jogar
 - [ ] Diário do PC e crescimento do armazenamento
-- [ ] Temperaturas e Game Boost: restauração e relatório depois da partida
+- [ ] Game Boost: restauração depois da partida (o relatório saiu na beta.12)
 - [ ] Automação e notificações por categoria
 - [ ] Caixa-preta, central de reparo, drivers e saúde dos discos
 - [ ] Intensidade da análise configurável

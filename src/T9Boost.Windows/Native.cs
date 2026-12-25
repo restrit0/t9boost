@@ -102,8 +102,41 @@ internal static unsafe partial class Native
     [LibraryImport("powrprof.dll")]
     internal static partial uint PowerReadFriendlyName(nint root, in Guid scheme, nint subgroup, nint setting, char* buffer, ref uint size);
 
+    [LibraryImport("powrprof.dll")]
+    internal static partial uint PowerSetActiveScheme(nint root, in Guid scheme);
+
+    [LibraryImport("powrprof.dll")]
+    internal static partial uint PowerDuplicateScheme(nint root, in Guid source, ref Guid* destination);
+
+    [LibraryImport("powrprof.dll")]
+    internal static partial uint PowerDeleteScheme(nint root, in Guid scheme);
+
+    [LibraryImport("powrprof.dll", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial uint PowerWriteFriendlyName(nint root, in Guid scheme, nint subgroup, nint setting, string name, uint size);
+
+    [LibraryImport("powrprof.dll", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial uint PowerWriteDescription(nint root, in Guid scheme, nint subgroup, nint setting, string text, uint size);
+
+    [LibraryImport("powrprof.dll")]
+    internal static partial uint PowerReadACValueIndex(nint root, in Guid scheme, in Guid subgroup, in Guid setting, out uint value);
+
+    [LibraryImport("powrprof.dll")]
+    internal static partial uint PowerReadDCValueIndex(nint root, in Guid scheme, in Guid subgroup, in Guid setting, out uint value);
+
+    [LibraryImport("powrprof.dll")]
+    internal static partial uint PowerWriteACValueIndex(nint root, in Guid scheme, in Guid subgroup, in Guid setting, uint value);
+
+    [LibraryImport("powrprof.dll")]
+    internal static partial uint PowerWriteDCValueIndex(nint root, in Guid scheme, in Guid subgroup, in Guid setting, uint value);
+
+    [LibraryImport("powrprof.dll")]
+    internal static partial uint PowerEnumerate(nint root, nint scheme, nint subgroup, uint access, uint index, byte* buffer, ref uint size);
+
     [LibraryImport("kernel32.dll")]
     internal static partial nint LocalFree(nint memory);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    internal static partial nuint SetThreadAffinityMask(nint thread, nuint mask);
 
     [LibraryImport("pdh.dll", EntryPoint = "PdhOpenQueryW")]
     internal static partial uint PdhOpenQuery(nint source, nint user, out nint query);

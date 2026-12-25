@@ -19,6 +19,7 @@ Rodam em Windows Server 2025 x64, uma máquina virtual descartável. Um teste re
 | Jogos | Reconhecimento pela escolha do usuário, pela lista do Windows e pela tela inteira; um processo com nome de jogo pausa as análises; ao fechar, elas voltam | `T9Boost.Windows.Tests` |
 | Medição de FPS | Um programa Direct3D com ritmo conhecido é medido pelo PresentMon e registrado como partida; um usuário comum só mede com a permissão do grupo; autorizar com o jogo aberto mede na hora | `T9Boost.Windows.Tests` e `tests/instalador` |
 | Cálculos de desempenho | FPS, percentis, picos, limites térmicos por modelo, alertas, posição com vários monitores e escalas | `T9Boost.Core.Tests` |
+| CPU Boost | Regras com falha em cada etapa, valor ignorado pelo Windows e queda no meio; plano de energia real criado, ativado, lido, restaurado e apagado; cálculo de teste sem erros; perfis, benchmark, cancelamento e T9Recovery na interface | `T9Boost.Core.Tests`, `T9Boost.Windows.Tests` e autoteste do aplicativo |
 | Painel flutuante | Foco, clique, arraste, atalho, cantos, tamanho, opacidade, cores, 40 aberturas sem vazamento e consumo | autoteste do aplicativo |
 | Análise do PC | Nenhum arquivo contado duas vezes, sempre resta uma cópia, projetos ativos protegidos, links dentro de dependências não seguidos, remoção interrompida concluída | `T9Boost.Core.Tests` |
 | Programas e inicialização | Lista real do Windows, desinstalador que continua em outro processo, desinstalador fechado sem concluir, inicialização desativada e devolvida ao valor original, com chaves descartáveis | `T9Boost.Windows.Tests` |
@@ -42,6 +43,7 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Windows Glass: roteiro em [docs/WINDOWS-GLASS.md](docs/WINDOWS-GLASS.md#conferir-no-seu-computador)
 - [ ] Placa de vídeo: uso, temperatura, frequência, memória e consumo
 - [ ] Temperatura da CPU com o PawnIO e limites térmicos do seu processador e da sua placa
+- [ ] CPU Boost: perfil aplicado na sua conta comum, sem administrador; consumo, tensão, frequência efetiva e ventoinhas; efeito dos perfis na temperatura e no desempenho; interrupção por temperatura; teste de estabilidade longo; perfil mantido depois de reiniciar ([roteiro](docs/CPU-BOOST.md#conferir-no-seu-computador))
 - [ ] Painel sobre o CS2 em janela sem bordas, FPS comparado ao contador do jogo e impacto no FPS com e sem painel
 - [ ] Painel aparecendo sozinho depois de ligar o PC de verdade
 - [ ] Painel em mais de um monitor e nas escalas de 125%, 150% e 200%

@@ -2,6 +2,20 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.12
+
+**CPU Boost**
+
+- Nova página no menu com temperatura, uso por núcleo, frequência, consumo, tensão e ventoinhas, e gráficos de **até 60 minutos**.
+- **Perfis Eco, Equilibrado e Jogos**, aplicados e conferidos no Windows. O seu plano de energia original não é alterado e volta com um clique, ali ou no **T9Recovery**.
+- **Otimização inteligente**: mede, pede a sua autorização, testa e só mantém o que provou o benefício.
+- **Benchmark com antes e depois** e **teste de estabilidade**, que param sozinhos perto do limite térmico.
+- **Diagnóstico térmico** que considera uso, consumo e tempo, e não só a temperatura do momento.
+- **Assistente de BIOS** para Eco Mode, PBO e Curve Optimizer. O T9Boost orienta e testa, mas não altera a BIOS.
+- Ao fechar um jogo, um **resumo da partida** com recomendações.
+
+Consumo, tensão e ventoinhas dependem do seu processador e da sua placa-mãe. O que não puder ser lido aparece como **Indisponível**.
+
 ## 0.1.0-beta.11
 
 **Temperatura do processador sem avisos**

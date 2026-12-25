@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- Única fonte da versão do T9Boost. A tag de release deve ser exatamente "v" + este valor. -->
-    <Version>0.1.0-beta.11</Version>
+    <Version>0.1.0-beta.12</Version>
     <Company>T9Boost</Company>
     <Product>T9Boost</Product>
     <Copyright>T9Boost</Copyright>

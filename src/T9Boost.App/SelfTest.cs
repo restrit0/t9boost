@@ -37,6 +37,7 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
             await PagesAsync("escuro");
             await AnalysisAsync();
             await CycleAsync();
+            await CpuBoostAsync();
             await OverlayAsync();
             services.Settings.Update(s => s with { LightTheme = true });
             Resize(app.Window!.MinWidth, app.Window.MinHeight);

@@ -70,6 +70,8 @@ Filename: "{app}\T9Boost.exe"; Parameters: "--segundo-plano"; Flags: nowait skip
 Filename: "{app}\T9Boost.exe"; Parameters: "--remover-glass"; Flags: runhidden; RunOnceId: "WindowsGlass"
 ; A permissão do leitor de temperatura para abrir sem aviso não pode sobreviver à desinstalação.
 Filename: "{app}\T9Boost.exe"; Parameters: "--remover-tarefa-leitor"; Flags: runhidden; RunOnceId: "TarefaDoLeitor"
+; Religa o plano de energia de antes do CPU Boost e apaga a cópia criada por ele.
+Filename: "{app}\T9Boost.exe"; Parameters: "--restaurar-energia"; Flags: runhidden; RunOnceId: "PlanoDeEnergia"
 Filename: "{app}\T9Boost.exe"; Parameters: "--desativar-inicializacao"; Flags: runhidden; RunOnceId: "Inicializacao"
 
 [UninstallDelete]

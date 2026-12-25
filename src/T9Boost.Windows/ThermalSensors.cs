@@ -150,10 +150,13 @@ public static class CpuSensors
             computer.Open();
             var cpu = computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Cpu) ?? throw new InvalidOperationException("O processador não foi reconhecido.");
             var (answered, silent) = (false, 0);
-            while (true)
+            var board = OpenBoard(computer);
+            (IReadOnlyList<FanReading>? Fans, double? Celsius) boardReading = default;
+            for (long turn = 0; ; turn++)
             {
                 cpu.Update();
-                var reading = Read([.. cpu.Sensors.Where(s => s.Value is { } v && float.IsFinite(v)).Select(s => (s.SensorType == SensorType.Temperature, s.SensorType == SensorType.Power, s.Name, (double)s.Value!.Value))]);
+                if (board is not null && turn % 3 == 0) boardReading = ReadBoard(ref board); // Ventoinhas mudam devagar.
+                var reading = Read(Values(cpu)) is { } r ? r with { Fans = boardReading.Fans, BoardCelsius = boardReading.Celsius } : null;
                 answered |= reading is not null;
                 if (!answered && ++silent == MaximumSilence) throw new InvalidOperationException("O driver está ativo, mas este processador não informou a temperatura.");
                 send(reading);
@@ -166,14 +169,72 @@ public static class CpuSensors
         }
     }
 
-    internal static CpuReading? Read(IReadOnlyList<(bool Temperature, bool Power, string Name, double Value)> sensors)
+    /// <summary>Os sensores da placa-mãe são um complemento: sem eles, a temperatura do processador continua.</summary>
+    private static IHardware? OpenBoard(Computer computer)
+    {
+        try
+        {
+            computer.IsMotherboardEnabled = true;
+            return computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Motherboard) is { SubHardware.Length: > 0 } board ? board : null;
+        }
+        catch (Exception e)
+        {
+            LocalLog.Error("Sensores da placa-mãe.", e);
+            return null;
+        }
+    }
+
+    private static (IReadOnlyList<FanReading>? Fans, double? Celsius) ReadBoard(ref IHardware? board)
+    {
+        try
+        {
+            var values = new List<SensorValue>();
+            foreach (var part in board!.SubHardware)
+            {
+                part.Update();
+                values.AddRange(Values(part));
+            }
+
+            return ReadBoard(values);
+        }
+        catch (Exception e)
+        {
+            LocalLog.Error("Leitura da placa-mãe desativada após falha.", e);
+            board = null;
+            return default;
+        }
+    }
+
+    internal readonly record struct SensorValue(SensorType Type, string Name, double Value);
+
+    private static List<SensorValue> Values(IHardware hardware) =>
+        [.. hardware.Sensors.Where(s => s.Value is { } v && float.IsFinite(v)).Select(s => new SensorValue(s.SensorType, s.Name, s.Value!.Value))];
+
+    internal static (IReadOnlyList<FanReading>? Fans, double? Celsius) ReadBoard(IReadOnlyList<SensorValue> sensors)
+    {
+        // Um conector vazio informa 0. Só o da ventoinha do processador aparece parado, porque isso interessa.
+        var fans = sensors.Where(s => s.Type == SensorType.Fan && s.Value is >= 0 and < 20000).Select(s => new FanReading(s.Name, Math.Round(s.Value), s.Name == "CPU Fan")).Where(f => f.Rpm > 0 || f.IsProcessor).ToList();
+        var celsius = sensors.Where(s => s is { Type: SensorType.Temperature, Name: "System" or "Motherboard" or "Mainboard", Value: > 0 and < 110 }).Select(s => (double?)s.Value).FirstOrDefault();
+        return (fans.Count > 0 ? fans : null, celsius);
+    }
+
+    internal static CpuReading? Read(IReadOnlyList<SensorValue> sensors)
     {
         const string distance = " Distance to TjMax";
-        double? Temperature(string name) => sensors.Where(s => s.Temperature && s.Name == name && s.Value is > 0 and < 130).Select(s => (double?)s.Value).FirstOrDefault();
-        var value = Temperature("CPU Package") ?? Temperature("Core (Tctl/Tdie)") ?? Temperature("Core (Tdie)") ?? Temperature("Core (Tctl)") ?? Temperature("Core Max");
-        if (value is null) return null;
-        var limit = sensors.Where(s => s.Temperature && s.Name.EndsWith(distance, StringComparison.Ordinal)).Select(s => Temperature(s.Name[..^distance.Length]) + s.Value).FirstOrDefault(v => v is not null);
-        return new(value.Value, limit is null ? null : Math.Round(limit.Value), sensors.Where(s => s.Power && s.Name is "CPU Package" or "Package").Select(s => (double?)s.Value).FirstOrDefault());
+        double? Find(SensorType type, double minimum, double maximum, params ReadOnlySpan<string> names)
+        {
+            foreach (var name in names)
+                foreach (var s in sensors)
+                    if (s.Type == type && s.Name == name && s.Value > minimum && s.Value < maximum) return s.Value;
+            return null;
+        }
+
+        if (Find(SensorType.Temperature, 0, 130, "CPU Package", "Core (Tctl/Tdie)", "Core (Tdie)", "Core (Tctl)", "Core Max") is not { } value) return null;
+        var limit = sensors.Where(s => s.Type == SensorType.Temperature && s.Name.EndsWith(distance, StringComparison.Ordinal)).Select(s => Find(SensorType.Temperature, 0, 130, s.Name[..^distance.Length]) + s.Value).FirstOrDefault(v => v is not null);
+        return new(value, limit is null ? null : Math.Round(limit.Value), Find(SensorType.Power, 0, 2000, "CPU Package", "Package"))
+        {
+            Volts = Find(SensorType.Voltage, 0.1, 2.5, "Core (SVI2 TFN)", "CPU Core"), EffectiveMhz = Find(SensorType.Clock, 0, 10000, "Cores (Average Effective)"),
+        };
     }
 }
 

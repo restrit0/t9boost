@@ -16,7 +16,18 @@ public enum ThermalLevel
 public sealed record ThermalLimit(double Celsius, string Source);
 
 /// <summary>Leitura do processador, feita pelo processo administrativo com o driver PawnIO instalado pelo usuário.</summary>
-public sealed record CpuReading(double Temperature, double? LimitCelsius, double? Watts);
+public sealed record CpuReading(double Temperature, double? LimitCelsius, double? Watts)
+{
+    public double? Volts { get; init; }
+    public double? EffectiveMhz { get; init; }
+
+    /// <summary>Informados pela placa-mãe, quando o modelo dela é conhecido pelo LibreHardwareMonitor.</summary>
+    public IReadOnlyList<FanReading>? Fans { get; init; }
+    public double? BoardCelsius { get; init; }
+}
+
+/// <param name="IsProcessor">Conector que a placa reserva para a ventoinha do processador.</param>
+public sealed record FanReading(string Name, double Rpm, bool IsProcessor);
 
 public sealed record DriveTemperature(string Name, double Celsius, double? Warning, double? Critical);
 

@@ -18,6 +18,7 @@ public sealed record SessionRow(GameSessionReport Report, GameSessionReport? Pre
     [
         new("FPS médio", Number(Report.Frames?.Average)), new("Mínimo e máximo", Report.Frames is { } f ? $"{f.Minimum:0} e {f.Maximum:0}" : Missing),
         new("1% low", Number(Report.Frames?.Low1)), new("0,1% low", Number(Report.Frames?.Low01)), new("Picos de frametime", Report.Frames is { } p ? $"{Format.Count(p.Spikes)}, pior {p.WorstMs:0} ms" : Missing),
+        new("Constância (1% low sobre a média)", Load(SessionAdvice.Stability(Report.Frames))),
     ];
 
     public IReadOnlyList<DialogLine> Thermals { get; } =
@@ -25,13 +26,27 @@ public sealed record SessionRow(GameSessionReport Report, GameSessionReport? Pre
         new("CPU, média e máxima", Range(Report.CpuTemperature)), new("GPU, média e máxima", Range(Report.GpuTemperature)),
         new("Uso médio de CPU e GPU", $"{Load(Report.CpuAverage)} e {Load(Report.GpuAverage)}"), new("Pico de memória", Load(Report.MemoryPeakPercent)),
         new("Tempo no limite térmico", Report.CpuThrottledSeconds is null && Report.GpuThrottledSeconds is null ? Missing : $"CPU {Seconds(Report.CpuThrottledSeconds)}, GPU {Seconds(Report.GpuThrottledSeconds)}"),
+        new("Consumo médio de CPU e GPU", Report.CpuWatts is null && Report.GpuWatts is null ? Missing : $"{Watts(Report.CpuWatts)} e {Watts(Report.GpuWatts)}"), new("Frequência média da CPU", Report.CpuAverageMhz is { } mhz ? $"{(mhz / 1000).ToString("0.00", Format.Culture)} GHz" : Missing),
     ];
 
     public string? Comparison => Report.Frames?.Low1 is { } now && Previous?.Frames?.Low1 is { } before && before > 0
         ? $"1% low {Math.Abs(100 * (now / before - 1)):0}% {(now >= before ? "acima" : "abaixo")} da partida anterior. Mapa, servidor e número de jogadores também mudam o resultado."
         : Report.Frames is null ? "O FPS não foi medido nesta partida." : null;
 
+    public IReadOnlyList<string> Advice { get; } = SessionAdvice.For(Report);
+
+    /// <summary>Resumo de uma linha, mostrado quando o jogo fecha.</summary>
+    public static string Summarize(GameSessionReport r)
+    {
+        List<string> parts = [r.Duration.TotalMinutes < 1 ? "menos de 1 min" : $"{r.Duration.TotalMinutes:0} min"];
+        if (r.Frames is { } f) parts.Add($"{f.Average:0} FPS em média");
+        if (r.CpuTemperature is { } c) parts.Add($"CPU até {c.Maximum:0} °C");
+        if (r.GpuTemperature is { } g) parts.Add($"GPU até {g.Maximum:0} °C");
+        return $"{r.Game}: {string.Join(", ", parts)}. {(SessionAdvice.For(r) is [var first, ..] ? first : "O relatório está em Desempenho.")}";
+    }
+
     private const string Missing = "Não disponível";
+    private static string Watts(SensorSummary? s) => s is null ? "não disponível" : $"{s.Average:0} W";
     private static string Number(double? value) => value is { } v ? $"{v:0}" : Missing;
     private static string Load(double? value) => value is { } v ? Format.Percent(v) : Missing;
     private static string Seconds(double? value) => value is { } v ? $"{v:0} s" : "não disponível";

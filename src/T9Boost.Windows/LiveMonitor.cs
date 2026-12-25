@@ -23,7 +23,7 @@ public sealed unsafe class LiveMonitor : IDisposable
     private Computer? _computer;
     private IHardware? _gpu;
     private bool _gpuTried;
-    private nint _query, _performance, _pagesInput;
+    private nint _query, _performance, _limit, _pagesInput;
     private long[] _idle = [], _busy = [];
     private bool _disposed;
 
@@ -45,6 +45,7 @@ public sealed unsafe class LiveMonitor : IDisposable
                 CpuPercent = threads.Count > 0 ? threads.Average() : null,
                 CpuThreads = threads,
                 CpuMhz = _baseMhz * performance / 100,
+                CpuPerformanceLimit = collected ? Counter(_limit) : null,
                 Memory = ReadMemory(),
                 PagesInputPerSecond = collected ? Counter(_pagesInput) : null,
                 Drives = includeDrives ? ReadDrives() : [],
@@ -53,7 +54,7 @@ public sealed unsafe class LiveMonitor : IDisposable
             {
                 var limit = Thermals.ForProcessor(_cpuName, cpu);
                 // No próprio limite o processador reduz a frequência por projeto; sem um limite confiável, nada é afirmado.
-                sample = sample with { CpuTemperature = cpu.Temperature, CpuWatts = cpu.Watts, CpuLimit = limit, CpuThrottling = limit is null ? null : cpu.Temperature >= limit.Celsius - 0.5 };
+                sample = sample with { CpuTemperature = cpu.Temperature, CpuWatts = cpu.Watts, CpuVolts = cpu.Volts, CpuEffectiveMhz = cpu.EffectiveMhz, Fans = cpu.Fans ?? [], BoardTemperature = cpu.BoardCelsius, CpuLimit = limit, CpuThrottling = limit is null ? null : cpu.Temperature >= limit.Celsius - 0.5 };
             }
 
             return includeGpu ? WithGpu(sample) : sample;
@@ -67,6 +68,8 @@ public sealed unsafe class LiveMonitor : IDisposable
         _drivesStamp = System.Diagnostics.Stopwatch.GetTimestamp();
         return _drives = DriveTemperatureReader.Read();
     }
+
+    public static double? NominalMhz => Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "~MHz", null) as int?;
 
     public static MemorySample? ReadMemory()
     {
@@ -99,11 +102,12 @@ public sealed unsafe class LiveMonitor : IDisposable
     {
         if (_query != 0 || Native.PdhOpenQuery(0, 0, out _query) != 0) return;
         if (Native.PdhAddEnglishCounter(_query, @"\Processor Information(_Total)\% Processor Performance", 0, out _performance) != 0) _performance = 0;
+        if (Native.PdhAddEnglishCounter(_query, @"\Processor Information(_Total)\% Performance Limit", 0, out _limit) != 0) _limit = 0;
         if (Native.PdhAddEnglishCounter(_query, @"\Memory\Pages Input/sec", 0, out _pagesInput) != 0) _pagesInput = 0;
         _ = Native.PdhCollectQueryData(_query); // Contadores de taxa precisam de uma leitura inicial.
     }
 
-    private static double? Counter(nint counter) =>
+    internal static double? Counter(nint counter) =>
         counter != 0 && Native.PdhGetFormattedCounterValue(counter, 0x200 /* PDH_FMT_DOUBLE */, 0, out var value) == 0 && value.Status <= 1 ? value.Double : null;
 
     private List<double> ReadThreads()

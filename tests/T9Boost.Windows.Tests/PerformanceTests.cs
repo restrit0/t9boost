@@ -1,3 +1,4 @@
+using LibreHardwareMonitor.Hardware;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
@@ -326,9 +327,16 @@ public sealed class CaptureTests
     [Fact]
     public void Leitura_do_processador_escolhe_o_sensor_certo()
     {
-        Assert.Equal(new CpuReading(62, 100, 45), CpuSensors.Read([(true, false, "CPU Core #1", 60), (true, false, "CPU Core #1 Distance to TjMax", 40), (true, false, "CPU Package", 62), (false, true, "CPU Package", 45)]));
-        Assert.Equal(new CpuReading(71, null, 88), CpuSensors.Read([(true, false, "Core (Tctl/Tdie)", 71), (false, true, "Package", 88)]));
-        Assert.Null(CpuSensors.Read([(true, false, "CPU Package", 0), (false, true, "Package", 10)]));
+        const SensorType t = SensorType.Temperature, p = SensorType.Power, v = SensorType.Voltage, c = SensorType.Clock, f = SensorType.Fan;
+        Assert.Equal(new CpuReading(62, 100, 45) { Volts = 1.2 }, CpuSensors.Read([new(t, "CPU Core #1", 60), new(t, "CPU Core #1 Distance to TjMax", 40), new(t, "CPU Package", 62), new(p, "CPU Package", 45), new(v, "CPU Core", 1.2)]));
+        Assert.Equal(new CpuReading(71, null, 88) { Volts = 1.35, EffectiveMhz = 4100 },
+            CpuSensors.Read([new(t, "Core (Tctl/Tdie)", 71), new(p, "Package", 88), new(v, "Core (SVI2 TFN)", 1.35), new(c, "Cores (Average)", 4600), new(c, "Cores (Average Effective)", 4100)]));
+        Assert.Null(CpuSensors.Read([new(t, "CPU Package", 0), new(p, "Package", 10)]));
+
+        var (fans, board) = CpuSensors.ReadBoard([new(f, "CPU Fan", 0), new(f, "System Fan #1", 812.4), new(f, "System Fan #2", 0), new(t, "System", 38), new(t, "VRM MOS", 55)]);
+        Assert.Equal([new FanReading("CPU Fan", 0, true), new FanReading("System Fan #1", 812, false)], fans!);
+        Assert.Equal(38, board);
+        Assert.Equal((null, null), CpuSensors.ReadBoard([new(f, "Fan #3", 0), new(t, "System", -55)]));
     }
 }
 

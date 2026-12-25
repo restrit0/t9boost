@@ -60,6 +60,22 @@ public static partial class Program
             }
         }
 
+        if (args is ["--restaurar-energia"])
+        {
+            // Também do desinstalador: o plano criado pelo CPU Boost não fica para trás.
+            try
+            {
+                var database = new Core.Persistence.Database(AppPaths.Default.DatabaseFile);
+                var manager = new Core.CpuBoost.PowerProfileManager(new WindowsPowerSchemes(), new(database), new(database), _ => Task.FromResult<double?>(null));
+                manager.RestoreAsync().GetAwaiter().GetResult();
+                return 0;
+            }
+            catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+            {
+                return 1;
+            }
+        }
+
         if (args is ["--autoteste-leitor", var folder, var part]) return SensorSelfTest.Run(folder, part);
         if (args is ["--remover-driver"])
         {

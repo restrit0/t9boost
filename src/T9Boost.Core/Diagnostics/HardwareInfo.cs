@@ -44,6 +44,15 @@ public sealed record LiveSample
     public double? CpuMhz { get; init; }
     public double? CpuTemperature { get; init; }
     public double? CpuWatts { get; init; }
+    public double? CpuVolts { get; init; }
+
+    /// <summary>Frequência média dos núcleos descontando as pausas. Só o leitor administrativo informa.</summary>
+    public double? CpuEffectiveMhz { get; init; }
+
+    /// <summary>Quanto do desempenho nominal o firmware garante agora, em porcentagem. Abaixo de 100, ele está limitando o processador.</summary>
+    public double? CpuPerformanceLimit { get; init; }
+    public IReadOnlyList<FanReading> Fans { get; init; } = [];
+    public double? BoardTemperature { get; init; }
     public ThermalLimit? CpuLimit { get; init; }
 
     /// <summary>Verdadeiro quando o componente está reduzindo o desempenho por temperatura. Nulo quando não há como saber.</summary>

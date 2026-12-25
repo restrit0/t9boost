@@ -67,6 +67,9 @@ public sealed class Journal(Database database)
         Changed?.Invoke();
     }
 
+    /// <summary>Um ajuste de configuração já concluído, para o histórico.</summary>
+    public void RecordAdjustment(string title, string details) => EndSession(BeginSession(OperationKind.Adjust, title, simulated: false), SessionStatus.Completed, 1, 0, 0, 0, details);
+
     public void AddPending(JournalItem item) =>
         database.Execute($"INSERT INTO items({ItemColumns}, state_utc) VALUES($i, $s, $k, $src, $dst, $z, $m, $h, $c, $st, $e, $cr, $x, $cr)",
             ("$i", item.Id), ("$s", item.SessionId), ("$k", item.Kind.ToString()), ("$src", item.Source), ("$dst", item.Destination), ("$z", item.Size),

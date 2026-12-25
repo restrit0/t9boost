@@ -11,6 +11,7 @@ Janela comum do Windows, fora do processo do jogo. Não há injeção de DLL, le
 | Temperatura da GPU | LibreHardwareMonitor, pela biblioteca do driver de vídeo | Nada |
 | Limite e redução por temperatura da GPU | NVML, da NVIDIA | Placa NVIDIA |
 | Temperatura da CPU | LibreHardwareMonitor com o driver PawnIO 2.1.0 ou mais novo | PawnIO, instalado com a sua autorização, e administrador |
+| Consumo, tensão e frequência efetiva da CPU, ventoinhas e temperatura da placa-mãe | Mesmo leitor da temperatura da CPU, somente leitura | Processador e placa-mãe reconhecidos |
 | Temperatura dos discos | Consulta de armazenamento do Windows | Unidade que a informe, em geral NVMe |
 
 Um valor que não pode ser lido aparece como `N/D` ou `—`, com o motivo ao passar o mouse.

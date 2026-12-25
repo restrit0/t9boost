@@ -89,6 +89,7 @@
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                             <ItemsControl Style="{StaticResource Lines}" ItemsSource="{Binding Figures}" /><ItemsControl Grid.Column="2" Style="{StaticResource Lines}" ItemsSource="{Binding Thermals}" />
                                         </Grid>
+                                        <ItemsControl ItemsSource="{Binding Advice}" Focusable="False" Margin="0,6,0,0"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Style="{StaticResource Body}" TextWrapping="Wrap" Text="{Binding}" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                                         <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" Text="{Binding Comparison}" Visibility="{Binding Comparison, Converter={StaticResource Show}}" />
                                     </StackPanel>
                                 </DataTemplate>

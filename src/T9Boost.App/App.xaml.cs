@@ -70,6 +70,10 @@ public partial class App : Application
         {
             if (_services.Guard.RunningGame is null) _tray.Notify("Temperatura alta", message);
         });
+        _services.Sessions.Changed += () => Dispatcher.BeginInvoke(() =>
+        {
+            if (_services.Guard.RunningGame is null && _services.Sessions.Recent(1) is [var last]) Model.Notify(SessionRow.Summarize(last));
+        });
         _services.Overlay.Restore(_startedByWindows);
         _ = MaintainAsync(ApplyStartupDefault());
     }
@@ -216,6 +220,7 @@ public partial class App : Application
             await CheckQuarantineAsync();
             await _services.DetectGamesAsync();
             await _services.Glass.StartAsync();
+            foreach (var notice in await _services.CpuBoost.RecoverAsync()) Model.Notify(notice, NoticeKind.Warning);
             await Task.Delay(TimeSpan.FromSeconds(20), _stop.Token);
             if (startupEnabled) Model.Notify("O painel flutuante agora abre junto com o Windows. Para mudar, use Configurações > Painel flutuante.");
             while (true)

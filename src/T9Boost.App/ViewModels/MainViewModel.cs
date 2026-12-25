@@ -78,7 +78,8 @@ public sealed partial class MainViewModel : ObservableObject, IUserInterface
             [
                 new("Cleaning", "Limpeza", "\uEA99", () => new CleaningViewModel(services, this)), new("OldFiles", "Arquivos antigos", "\uE81C", () => new OldFilesViewModel(services, this)),
                 new("Storage", "Armazenamento", "\uEDA2", () => new StorageViewModel(services, this, (CleaningViewModel)PageOf("Cleaning"), (OldFilesViewModel)PageOf("OldFiles"))), new("Memory", "Memória RAM", "\uE964", () => new MemoryViewModel(services, this)),
-                new("Performance", "Desempenho", "\uEC4A", () => new PerformanceViewModel(services, this)), new("Hardware", "Hardware", "\uE950", () => new HardwareViewModel(services, this)),
+                new("Performance", "Desempenho", "\uEC4A", () => new PerformanceViewModel(services, this)), new("CpuBoost", "CPU Boost", "\uE945", () => new CpuBoostViewModel(services, this)),
+                new("Hardware", "Hardware", "\uE950", () => new HardwareViewModel(services, this)),
             ]),
             new("PERSONALIZAÇÃO", [new("Glass", "Windows Glass", "\uE771", () => new GlassViewModel(services, this))]),
             new("SEGURANÇA",

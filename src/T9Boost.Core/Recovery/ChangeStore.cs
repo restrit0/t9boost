@@ -15,6 +15,9 @@ public enum ChangeKind
 
     /// <summary>Tarefa que abre o leitor de temperatura sem o aviso do Windows.</summary>
     SensorTask,
+
+    /// <summary>Plano de energia do Windows trocado pelo CPU Boost.</summary>
+    Power,
 }
 
 /// <summary>Ajuste de configuração, com o valor anterior para que possa ser desfeito.</summary>

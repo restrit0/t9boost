@@ -14,7 +14,7 @@ public static partial class Shell
     private const string RunName = "T9Boost";
 
     /// <summary>Páginas oficiais de terceiros que o T9Boost pode abrir, comparadas por inteiro.</summary>
-    private static readonly string[] OfficialPages = ["https://pawnio.eu/"];
+    private static readonly string[] OfficialPages = ["https://pawnio.eu/", Core.CpuBoost.BiosGuide.RyzenMaster, Core.CpuBoost.BiosGuide.IntelXtu];
 
     private static readonly string[] SystemTools = ["devmgmt.msc", "eventvwr.msc", "cleanmgr.exe", "dfrgui.exe", "perfmon.exe", "taskmgr.exe"];
 

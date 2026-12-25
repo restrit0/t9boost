@@ -55,6 +55,29 @@ public static unsafe class SystemProbe
         }
     }
 
+    /// <summary>Erros de hardware (WHEA), corrigidos ou não, registrados desde o instante informado. Nulo se o registro não pôde ser lido.</summary>
+    public static int? HardwareErrorsSince(DateTime utc)
+    {
+        try
+        {
+            var query = new EventLogQuery("System", PathType.LogName, $"*[System[Provider[@Name='Microsoft-Windows-WHEA-Logger'] and (Level=1 or Level=2 or Level=3) and TimeCreated[@SystemTime >= '{utc:yyyy-MM-ddTHH:mm:ss.fffZ}']]]");
+            using var reader = new EventLogReader(query);
+            var count = 0;
+            while (count < 1000 && reader.ReadEvent() is { } record)
+            {
+                record.Dispose();
+                count++;
+            }
+
+            return count;
+        }
+        catch (Exception e) when (e is EventLogException or UnauthorizedAccessException)
+        {
+            LocalLog.Warn($"Registro de erros de hardware indisponível: {e.Message}");
+            return null;
+        }
+    }
+
     public static IReadOnlyList<StartupEntry> Startup()
     {
         var entries = new List<StartupEntry>();
