@@ -6,7 +6,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 
 | Versão | Situação |
 | --- | --- |
-| 0.1 | `0.1.0-beta.9` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.9) em 24/12/2026; aguarda validação no computador do usuário |
+| 0.1 | `0.1.0-beta.10` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.10) em 25/12/2026; aguarda validação no computador do usuário |
 | 1.0 | Em andamento, por etapas |
 | 2.0 | Planejada |
 | 3.0 | Planejada |

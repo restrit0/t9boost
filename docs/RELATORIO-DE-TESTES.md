@@ -1,5 +1,17 @@
 # Relatório de testes
 
+## 0.1.0-beta.10
+
+GitHub Actions, em 25/12/2026, nas mesmas máquinas da versão anterior. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
+
+- Testes automatizados aprovados: 222 do núcleo e 78 do Windows, nenhum reprovado ou ignorado. Autoteste da interface e ciclo do Windows Glass aprovados.
+- PawnIO 2.2.0 baixado, conferido, instalado e removido de verdade no Windows Server 2025 x64, a partir do clique em **ver °C** e do **Desfazer** no T9Recovery. Recusar não altera nada.
+- O driver aceitou módulos da biblioteca de sensores. Um PawnIO que já era do usuário não foi removido.
+
+**Defeitos encontrados e corrigidos antes de publicar**: a remoção falhava com a pasta do driver em uso; o `N/D` aparecia junto com **ver °C**; um pedido em modo de simulação poderia instalar de verdade.
+
+**Não verificado**: o valor em graus, porque a máquina virtual esconde o sensor; o aviso do Windows a cada abertura; FACEIT, VAC e qualquer outro anticheat.
+
 ## 0.1.0-beta.9
 
 GitHub Actions, em 24/12/2026, nas mesmas máquinas da versão anterior. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
