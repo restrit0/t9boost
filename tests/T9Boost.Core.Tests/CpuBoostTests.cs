@@ -288,6 +288,10 @@ public class CpuBoostTests
         Assert.Equal(1500, history.Read(CpuMetric.FanSpeed, MetricHistory.Session, now)[0], 1);
         Assert.Empty(history.Read(CpuMetric.FanSpeed, TimeSpan.FromMinutes(5), now));
 
+        var brief = new MetricHistory();
+        for (var i = 0; i < 90; i += 2) brief.Add(Sample(i, 60));
+        Assert.Equal(46, brief.ToCsv(MetricHistory.Session, Start.AddSeconds(89)).Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length);
+
         var lines = history.ToCsv(TimeSpan.FromMinutes(5), now).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
         Assert.InRange(lines.Length, 145, 152);
         Assert.All(lines, l => Assert.Equal(7, l.Count(c => c == ';')));

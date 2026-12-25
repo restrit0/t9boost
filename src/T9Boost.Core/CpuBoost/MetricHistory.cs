@@ -117,9 +117,7 @@ public sealed class MetricHistory
         var counts = new int[buckets];
         lock (_gate)
         {
-            // Uma sessão curta ocupa o gráfico inteiro, em vez de um canto de 24 horas.
-            if (period == Session) period = TimeSpan.FromTicks(Math.Clamp((nowUtc - Oldest(nowUtc)).Ticks, TimeSpan.TicksPerMinute, Session.Ticks));
-            var ring = period > TimeSpan.FromHours(1) ? _session : _recent;
+            var ring = Choose(ref period, nowUtc);
             for (var i = 0; i < ring.Count; i++)
             {
                 var (taken, values) = ring[i];
@@ -139,7 +137,17 @@ public sealed class MetricHistory
         return result;
     }
 
-    private DateTime Oldest(DateTime nowUtc) => _session.Count > 0 ? _session[_session.Count - 1].Taken : _recent.Count > 0 ? _recent[_recent.Count - 1].Taken : nowUtc;
+    /// <summary>Uma sessão curta vira o tempo que ela tem: ocupa o gráfico inteiro e usa as leituras completas, não as médias por minuto.</summary>
+    private Ring Choose(ref TimeSpan period, DateTime nowUtc)
+    {
+        if (period == Session)
+        {
+            var oldest = _session.Count > 0 ? _session[_session.Count - 1].Taken : _recent.Count > 0 ? _recent[_recent.Count - 1].Taken : nowUtc;
+            period = TimeSpan.FromTicks(Math.Clamp((nowUtc - oldest).Ticks, TimeSpan.TicksPerMinute, Session.Ticks));
+        }
+
+        return period > TimeSpan.FromHours(1) ? _session : _recent;
+    }
 
     /// <summary>Planilha com o período pedido. Uma leitura que não existiu fica vazia, e não zero.</summary>
     public string ToCsv(TimeSpan period, DateTime nowUtc)
@@ -147,7 +155,7 @@ public sealed class MetricHistory
         var text = new StringBuilder("Horário;Processador (°C);Uso do processador (%);Frequência (MHz);Consumo (W);Placa de vídeo (°C);Ventoinha do processador (RPM);Velocidade pedida (%)\r\n");
         lock (_gate)
         {
-            var ring = period > TimeSpan.FromHours(1) && _session.Count > 0 ? _session : _recent;
+            var ring = Choose(ref period, nowUtc);
             for (var i = ring.Count - 1; i >= 0; i--)
             {
                 var (taken, values) = ring[i];

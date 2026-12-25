@@ -85,7 +85,8 @@ public sealed class CurveEditor : FrameworkElement
             var at = new Point(X(Math.Clamp(now, FanCurve.MinimumCelsius, FanCurve.MaximumCelsius)), Y(curve.At(now)));
             dc.DrawLine(new Pen(Text, 1) { DashStyle = DashStyles.Dot }, new(at.X, TopEdge), new(at.X, ActualHeight - BottomEdge));
             dc.DrawEllipse(Text, null, at, 4, 4);
-            Label(dc, $"agora {now:0} °C, {curve.At(now):0}%", new(at.X + (at.X > ActualWidth - 150 ? -10 : 10), TopEdge + 9), at.X > ActualWidth - 150 ? TextAlignment.Right : TextAlignment.Left, middle: true);
+            var left = at.X > ActualWidth - 150 || Limit is { } near && X(near) > at.X && X(near) - at.X < 120; // Sem cobrir a linha do limite.
+            Label(dc, $"agora {now:0} °C, {curve.At(now):0}%", new(at.X + (left ? -10 : 10), ActualHeight - BottomEdge - 12), left ? TextAlignment.Right : TextAlignment.Left, middle: true);
         }
 
         if (_selected >= 0 && _selected < curve.Points.Count && IsKeyboardFocused)

@@ -512,7 +512,7 @@ public sealed partial class FanBoostViewModel : PageViewModel
         Reference = Source?.Value switch { FanSource.Graphics => s.GpuTemperature, FanSource.Board => s.BoardTemperature, FanSource.Hottest => s.GpuTemperature is { } gpu && s.CpuTemperature is { } cpu ? Math.Max(gpu, cpu) : s.CpuTemperature ?? s.GpuTemperature, _ => s.CpuTemperature };
         IsActive = status is not null;
         Temperature = s.CpuTemperature is { } t ? $"{t:0} °C" : Missing;
-        TemperatureTint = TemperatureReadout.TintOf(state.Cpu.Level);
+        TemperatureTint = s is { CpuTemperature: { } celsius, CpuLimit: { } known } ? TintOf(FanAdvisor.Classify(celsius, known.Celsius).Kind) : "Muted";
         TemperatureNote = state.Cpu.Maximum is { } max ? $"Máxima {max:0} °C  ·  uso {(s.CpuPercent is { } load ? Format.Percent(load) : "—")}{(s.CpuWatts is { } w ? $"  ·  {w:0} W" : "")}" : "Ative o controle para ler";
         var own = status?.Fans.FirstOrDefault(f => FanNames.RoleOf(f.Name) == FanRole.Processor);
         Cooler = Rpm(own?.Rpm ?? s.Fans.FirstOrDefault(f => f.IsProcessor)?.Rpm);
