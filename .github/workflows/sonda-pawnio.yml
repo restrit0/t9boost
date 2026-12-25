@@ -36,10 +36,10 @@ jobs:
           $t = [Diagnostics.Stopwatch]::StartNew()
           $p = Start-Process .\p-2.2.0.exe '-install','-silent' -PassThru; $null = $p.Handle; $p.WaitForExit(120000); "instalar: $($p.ExitCode) em $($t.Elapsed.TotalSeconds) s"
           Estado 'instalado'
-          $t.Restart(); $p = Start-Process .\p-2.2.0.exe '-install','-silent' -PassThru; $null = $p.Handle; $p.WaitForExit(120000); "instalar de novo: $($p.ExitCode) em $($t.Elapsed.TotalSeconds) s"
-          mkdir lhm | Out-Null; Invoke-WebRequest https://www.nuget.org/api/v2/package/LibreHardwareMonitorLib/0.9.6 -OutFile lhm.zip; Expand-Archive lhm.zip lhm; Get-ChildItem lhm -Recurse -Filter *.dll | ForEach-Object FullName
-          $u = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO' -ErrorAction SilentlyContinue).UninstallString; "desinstalador: $u"
-          $t.Restart(); $p = Start-Process .\p-2.2.0.exe '-uninstall','-silent' -PassThru; $null = $p.Handle; $p.WaitForExit(120000); "remover: $($p.ExitCode) em $($t.Elapsed.TotalSeconds) s"
-          Estado 'removido'
-          $p = Start-Process .\p-2.2.0.exe '-uninstall','-silent' -PassThru; $null = $p.Handle; $p.WaitForExit(120000); "remover de novo: $($p.ExitCode)"
+          (Get-Acl 'C:\Program Files\PawnIO').AccessToString
+          Copy-Item 'C:\Program Files\PawnIO\uninstall.exe' .\copia.exe; "uninstall.exe é o mesmo instalador: $((Get-FileHash copia.exe).Hash)"
+          function Resta { "pasta=$(Test-Path 'C:\Program Files\PawnIO') chave=$(Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO') servico=$((Get-Service PawnIO -ErrorAction SilentlyContinue).Status) dispositivo=$(@(Get-PnpDevice | Where-Object InstanceId -match 'PAWNIO').Count) pacote=$([bool](pnputil /enum-drivers | Select-String 'pawnio')) processos=$((Get-Process | Where-Object { $_.Path -match 'PawnIO|copia' -or $_.Name -match 'p-2' }).Name -join ',') filhos=$((Get-CimInstance Win32_Process | Where-Object CommandLine -match 'uninstall' | ForEach-Object CommandLine) -join ' ; ')" }
+          $t.Restart(); $p = Start-Process 'C:\Program Files\PawnIO\uninstall.exe' '-uninstall','-silent' -PassThru; $null = $p.Handle; $p.WaitForExit(120000); "remover pelo desinstalador: $($p.ExitCode) em $($t.Elapsed.TotalSeconds) s"
+          foreach ($i in 1..12) { "$([int]$t.Elapsed.TotalMilliseconds) ms $(Resta)"; Start-Sleep 1 }
+          $p = Start-Process .\p-2.2.0.exe '-install','-silent' -PassThru; $null = $p.Handle; $p.WaitForExit(120000); "reinstalar: $($p.ExitCode)"; Resta
           exit 0
