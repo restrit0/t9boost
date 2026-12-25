@@ -193,7 +193,9 @@ internal sealed partial class SelfTest
     {
         if (Environment.GetEnvironmentVariable("CI") != "true") return;
         PanelModel.Show(services.Performance.Latest!);
-        Expect(PanelModel.NeedsCpuSensor, "O painel não ofereceu a temperatura do processador.");
+        Panel.UpdateLayout();
+        Expect(PanelModel.NeedsCpuSensor && Panel.FindName("ActivateCpu") is FrameworkElement { IsVisible: true }, "O painel não ofereceu a temperatura do processador.");
+        Expect(Panel.ActualHeight is > 95 and < 125, $"Oferecer a temperatura mudou o tamanho do painel: {Panel.ActualHeight:0}.");
         CapturePanel("painel-10-ver-temperatura");
         PanelModel.ActivateCpuCommand.Execute(null);
         await Task.Delay(600);

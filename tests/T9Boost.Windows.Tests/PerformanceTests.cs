@@ -231,6 +231,7 @@ public sealed class CaptureTests
         if (state == CpuSensorState.Running) Assert.InRange(session.Current!.Temperature, 1, 125);
         else Assert.Equal("O driver está ativo, mas este processador não informou a temperatura.", session.Error);
         await session.StopAsync();
+        AssertDriverAnswers();
         Assert.Empty(Directory.GetFiles(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp"), "PawnIO_setup.exe", SearchOption.AllDirectories));
 
         // Sem a marca do T9Boost, o driver é do usuário e não sai.
@@ -242,8 +243,31 @@ public sealed class CaptureTests
         Assert.DoesNotContain(await runner.RunAsync(ElevatedOperation.CpuDriverRemove, [], false, null, default), m => m.Error is not null);
         Assert.Equal(CpuDriverStatus.Missing, CpuDriverInstaller.Status);
         Assert.False(CpuDriverInstaller.IsOurs);
+        Assert.False(Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PawnIO")));
         using var left = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\T9Boost\PawnIO");
         Assert.Null(left);
+    }
+
+    /// <summary>
+    /// Prova que a biblioteca de sensores conversa com esta versão do driver mesmo quando a máquina virtual esconde a temperatura:
+    /// o driver precisa aceitar ao menos um dos módulos assinados que ela carrega.
+    /// </summary>
+    private static void AssertDriverAnswers()
+    {
+        var type = typeof(LibreHardwareMonitor.PawnIo.PawnIo);
+        var load = type.GetMethod("LoadModuleFromResource", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        var modules = type.Assembly.GetManifestResourceNames().Where(n => n.EndsWith(".bin", StringComparison.Ordinal)).ToList();
+        var accepted = new List<string>();
+        foreach (var module in modules)
+        {
+            var driver = (LibreHardwareMonitor.PawnIo.PawnIo)load.Invoke(null, [type.Assembly, module])!;
+            if (!driver.IsLoaded) continue;
+            accepted.Add(module);
+            driver.Close();
+        }
+
+        Console.WriteLine($"PawnIO aceitou {accepted.Count} de {modules.Count}: {string.Join(", ", accepted)}");
+        Assert.NotEmpty(accepted);
     }
 
     [Fact]

@@ -68,9 +68,10 @@ public static class CpuDriverInstaller
         var uninstaller = Path.Combine(InstalledDirectory, "uninstall.exe");
         if (!Signature.IsValid(uninstaller, CpuDriver.Signer)) throw new InvalidOperationException("O desinstalador do PawnIO não foi reconhecido. Remova o PawnIO em Aplicativos instalados.");
         var code = Run(uninstaller, "-uninstall -silent");
-        if (code is not (Success or RestartRequired) || !WaitFor(() => Status == CpuDriverStatus.Missing))
-            throw new InvalidOperationException($"O driver não foi removido (código {code}). Feche outros programas de temperatura e tente de novo.");
-        Disown();
+        var removed = WaitFor(() => Status == CpuDriverStatus.Missing);
+        if (removed) Disown();
+        if (!removed) throw new InvalidOperationException($"O driver não foi removido (código {code}). Feche outros programas de temperatura e tente de novo.");
+        if (code is not (Success or RestartRequired)) throw new InvalidOperationException($"O driver foi removido, mas sobraram arquivos em {InstalledDirectory} (código {code}).");
     }
 
     private static void Disown()
@@ -94,7 +95,8 @@ public static class CpuDriverInstaller
 
     private static int Run(string file, string arguments)
     {
-        using var process = Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(file) })!;
+        // A pasta de trabalho fica em uso pelo processo: se fosse a do driver, o desinstalador não conseguiria apagá-la.
+        using var process = Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.SystemDirectory })!;
         // Nunca encerrado à força: interromper a instalação de um driver no meio é pior do que esperar.
         process.WaitForExit();
         return process.ExitCode;
