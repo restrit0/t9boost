@@ -3,6 +3,7 @@
     <Project Path="src/T9Boost.App/T9Boost.App.csproj" />
     <Project Path="src/T9Boost.Core/T9Boost.Core.csproj" />
     <Project Path="src/T9Boost.Elevated/T9Boost.Elevated.csproj" />
+    <Project Path="src/T9Boost.Launcher/T9Boost.Launcher.csproj" />
     <Project Path="src/T9Boost.Windows/T9Boost.Windows.csproj" />
   </Folder>
   <Folder Name="/tests/">

@@ -23,9 +23,16 @@ public sealed class CpuTemperatureSetup(AppServices services)
 
         if (status == CpuDriverStatus.Ready)
         {
-            if (services.Settings.Current.Overlay.ReadCpuTemperature || await ui.ConfirmAsync(new("Ler a temperatura do processador?", "Um processo pequeno do T9Boost, só de leitura, precisa rodar como administrador enquanto o T9Boost estiver aberto.",
-                    [new("Aviso do Windows", "Toda vez que o T9Boost abrir"), new("Durante jogos", "O aviso não aparece sozinho")], "Ativar")))
-                Report(ui, await StartAsync(sensor.InstallAsync));
+            if (sensor.StartsWithoutPrompt || services.Settings.Current.Overlay.ReadCpuTemperature)
+            {
+                Report(ui, await StartAsync(sensor.StartAsync));
+                return;
+            }
+
+            var silent = SilentOption();
+            if (await ui.ConfirmAsync(new("Ler a temperatura do processador?", "Um processo pequeno do T9Boost, só de leitura, precisa rodar como administrador enquanto o T9Boost estiver aberto.",
+                    [new("Como desfazer", "Nesta opção ou no T9Recovery")], "Ativar", Option: silent)))
+                await ActivateAsync(ui, silent.IsOn);
             return;
         }
 
@@ -36,20 +43,71 @@ public sealed class CpuTemperatureSetup(AppServices services)
             return;
         }
 
+        var option = SilentOption();
         if (!await ui.ConfirmAsync(new("Mostrar a temperatura do processador?", "O Windows não oferece essa leitura. O T9Boost vai baixar e instalar o PawnIO, um driver gratuito e de código aberto, assinado pela Microsoft.",
-                [new("Origem", "Página oficial do projeto, com o arquivo conferido antes de instalar"), new("Aviso do Windows", "Agora e toda vez que o T9Boost abrir"), new("Como desfazer", "Nesta opção ou no T9Recovery")], "Instalar e ativar",
-                Footnote: "Se você joga FACEIT, confira antes: ele já bloqueou versões antigas deste driver. Não foi testado com o VAC."))) return;
+                [new("Origem", "Página oficial do projeto, com o arquivo conferido antes de instalar"), new("Como desfazer", "Nesta opção ou no T9Recovery")], "Instalar e ativar",
+                Footnote: "Se você joga FACEIT, confira antes: ele já bloqueou versões antigas deste driver. Não foi testado com o VAC.", Option: option))) return;
 
         // Registrado antes de mudar: se algo interromper, o T9Recovery já tem como desfazer.
-        var change = Registered() is null ? services.Changes.Add(ChangeKind.Driver, CpuDriver.Name, CpuDriver.Name, "Sem o driver", CpuDriver.Version.ToString()) : null;
+        var change = Registered(ChangeKind.Driver) is null ? services.Changes.Add(ChangeKind.Driver, CpuDriver.Name, CpuDriver.Name, "Sem o driver", CpuDriver.Version.ToString()) : null;
         try
         {
-            Report(ui, await StartAsync(sensor.InstallAsync));
+            await ActivateAsync(ui, option.IsOn);
         }
         finally
         {
             if (change is not null && !CpuDriverInstaller.IsOurs) services.Changes.Forget(change.Id);
         }
+    }
+
+    private static DialogOption SilentOption() => new("Não pedir autorização de novo", true,
+        "O Windows avisa só agora. Depois, o leitor abre sozinho como administrador, e só ele.", "O Windows vai pedir a sua autorização toda vez que o T9Boost abrir.", offIsDanger: false);
+
+    private async Task ActivateAsync(IUserInterface ui, bool silent)
+    {
+        var change = silent && Registered(ChangeKind.SensorTask) is null
+            ? services.Changes.Add(ChangeKind.SensorTask, "Leitor de temperatura", SensorTask.TaskName, "Com o aviso do Windows", "Sem o aviso do Windows") : null;
+        try
+        {
+            Report(ui, await StartAsync(() => services.CpuSensor.InstallAsync(silent)));
+        }
+        finally
+        {
+            if (change is not null && !SensorTask.Exists) services.Changes.Forget(change.Id);
+        }
+    }
+
+    /// <summary>Quem já lê a temperatura com o aviso passa a dispensá-lo, com uma última autorização.</summary>
+    public async Task DispensePromptAsync(IUserInterface ui)
+    {
+        if (!await ui.ConfirmAsync(new("Abrir o leitor sem avisos?", "O leitor de temperatura passa a abrir sozinho como administrador. Ele só lê a temperatura, e o resto do T9Boost continua sem essa permissão.",
+                [new("Aviso do Windows", "Só mais uma vez, agora"), new("Como desfazer", "Nesta opção ou no T9Recovery")], "Abrir sem avisos"))) return;
+        await services.CpuSensor.StopAsync();
+        await ActivateAsync(ui, silent: true);
+    }
+
+    /// <summary>Retira a permissão permanente. A leitura em andamento continua até o T9Boost fechar.</summary>
+    public async Task RestorePromptAsync(IUserInterface ui)
+    {
+        try
+        {
+            var messages = await services.Elevated.RunAsync(ElevatedOperation.CpuTaskRemove, [], simulate: false, null, default);
+            if (messages.FirstOrDefault(m => m.Error is not null)?.Error is { } error) ui.Notify(error, NoticeKind.Error);
+            else ui.Notify("O Windows volta a pedir autorização para ler a temperatura.", NoticeKind.Success);
+        }
+        catch (ElevationDeclinedException)
+        {
+            ui.Notify($"A autorização do Windows não foi concedida. {Unchanged}", NoticeKind.Warning);
+        }
+
+        Settle();
+    }
+
+    /// <summary>O registro do T9Recovery acompanha o que existe de fato no Windows.</summary>
+    private void Settle()
+    {
+        if (!CpuDriverInstaller.IsOurs && Registered(ChangeKind.Driver) is { } driver) services.Changes.MarkReverted(driver.Id);
+        if (!SensorTask.Exists && Registered(ChangeKind.SensorTask) is { } task) services.Changes.MarkReverted(task.Id);
     }
 
     public void Deactivate()
@@ -81,10 +139,10 @@ public sealed class CpuTemperatureSetup(AppServices services)
             ui.Notify($"A autorização do Windows não foi concedida. O driver continua instalado.", NoticeKind.Warning);
         }
 
-        if (!CpuDriverInstaller.IsOurs && Registered() is { } change) services.Changes.MarkReverted(change.Id);
+        Settle();
     }
 
-    private SettingChange? Registered() => services.Changes.Active().FirstOrDefault(c => c.Kind == ChangeKind.Driver);
+    private SettingChange? Registered(ChangeKind kind) => services.Changes.Active().FirstOrDefault(c => c.Kind == kind);
 
     private async Task<CpuSensorState> StartAsync(Func<Task<CpuSensorState>> start)
     {
@@ -96,7 +154,8 @@ public sealed class CpuTemperatureSetup(AppServices services)
 
     private void Report(IUserInterface ui, CpuSensorState state)
     {
-        if (state == CpuSensorState.Running) ui.Notify("Temperatura do processador ativa.", NoticeKind.Success);
+        if (state == CpuSensorState.Running && services.CpuSensor.Notice is { } notice) ui.Notify($"Temperatura do processador ativa. {notice}", NoticeKind.Warning);
+        else if (state == CpuSensorState.Running) ui.Notify("Temperatura do processador ativa.", NoticeKind.Success);
         else if (state == CpuSensorState.Declined) ui.Notify($"A autorização do Windows não foi concedida. {Unchanged}", NoticeKind.Warning);
         else if (services.CpuSensor.Error is { } error) ui.Notify(error, NoticeKind.Error);
     }

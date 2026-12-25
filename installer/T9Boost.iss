@@ -68,6 +68,8 @@ Filename: "{app}\T9Boost.exe"; Parameters: "--segundo-plano"; Flags: nowait skip
 [UninstallRun]
 ; Devolve a aparência original do Windows e apaga o Windhawk baixado pelo T9Boost. O do usuário não é tocado.
 Filename: "{app}\T9Boost.exe"; Parameters: "--remover-glass"; Flags: runhidden; RunOnceId: "WindowsGlass"
+; A permissão do leitor de temperatura para abrir sem aviso não pode sobreviver à desinstalação.
+Filename: "{app}\T9Boost.exe"; Parameters: "--remover-tarefa-leitor"; Flags: runhidden; RunOnceId: "TarefaDoLeitor"
 Filename: "{app}\T9Boost.exe"; Parameters: "--desativar-inicializacao"; Flags: runhidden; RunOnceId: "Inicializacao"
 
 [UninstallDelete]

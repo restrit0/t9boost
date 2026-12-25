@@ -10,6 +10,7 @@ Use [Security > Report a vulnerability](https://github.com/restrit0/t9boost/secu
 - **Driver.** O único que o T9Boost instala é o PawnIO, para a temperatura do processador, e só quando você pede. Versão, endereço, SHA-256 e assinante são fixados no código; o arquivo é conferido em uma pasta em que só administradores escrevem. Detalhes em [docs/PAINEL-FLUTUANTE.md](docs/PAINEL-FLUTUANTE.md#temperatura-do-processador).
 - **Escopo restrito.** Só pastas autorizadas são analisadas. Links simbólicos, junctions e pontos de montagem não são seguidos, e o caminho real é conferido antes de cada operação.
 - **Sem perda silenciosa.** Arquivos do usuário vão para a quarentena com registro prévio. A restauração nunca sobrescreve.
+- **Leitor de temperatura sem aviso.** Opcional. Uma tarefa do Windows, que só administradores alteram, abre apenas a leitura da temperatura, por um iniciador nativo que descarta o ambiente do usuário. Só é criada em Arquivos de Programas. Detalhes em [docs/PAINEL-FLUTUANTE.md](docs/PAINEL-FLUTUANTE.md#abrir-sem-o-aviso-do-windows).
 - **Quarentena privada.** A pasta dá acesso somente ao usuário, ao sistema e aos administradores.
 - **Sem telemetria.** As conexões são com o GitHub, por HTTPS, para consultar e baixar versões e, só se você ativar o Windows Glass, com o GitHub e `mods.windhawk.net` para baixar o Windhawk e os módulos.
 - **Downloads fixados.** O Windhawk e cada módulo só são usados se o SHA-256 for o que está no código do T9Boost; o instalador também precisa ter a assinatura digital do autor.

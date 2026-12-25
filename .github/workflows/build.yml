@@ -45,6 +45,10 @@ jobs:
             dotnet publish $projeto -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -p:DebugType=none -p:RestoreLockedMode=false -o publish
             if ($LASTEXITCODE) { exit 1 }
           }
+          # Nativo de propósito: é aberto como administrador sem aviso e não pode carregar o .NET com o ambiente do usuário.
+          dotnet publish src/T9Boost.Launcher -c Release -r win-x64 -p:PublishAot=true -p:DebugType=none -p:RestoreLockedMode=false -o publish
+          if ($LASTEXITCODE) { exit 1 }
+          if ((Test-Path publish/T9Boost.Leitor.dll) -or -not (Test-Path publish/T9Boost.Leitor.exe)) { throw 'O iniciador do leitor não foi publicado como executável nativo.' }
           '{0:N1} MB em {1} arquivos' -f ((Get-ChildItem publish -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), (Get-ChildItem publish -Recurse -File).Count
 
       # Medidor de quadros da Intel (licença MIT), distribuído sem alterações junto com o T9Boost.
@@ -87,6 +91,14 @@ jobs:
       - name: Medição de FPS por um usuário comum
         if: ${{ !cancelled() }}
         run: ./tests/instalador/Testar-MedicaoSemAdministrador.ps1 -PresentMon (Resolve-Path publish/PresentMon.exe)
+
+      - name: Leitor de temperatura sem aviso, por um usuário sem elevação
+        if: ${{ !cancelled() }}
+        run: |
+          $pawnio = "$env:RUNNER_TEMP\PawnIO_leitor.exe"
+          Invoke-WebRequest https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe -OutFile $pawnio
+          if ((Get-FileHash $pawnio).Hash -ne '1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032') { throw 'O PawnIO baixado não confere com o hash esperado.' }
+          ./tests/instalador/Testar-LeitorSemAviso.ps1 -Publicado (Resolve-Path publish) -Instalador $pawnio
 
       - name: Autoteste da interface publicada
         if: ${{ !cancelled() }} # Mostra todas as falhas de uma vez; a execução continua reprovada.

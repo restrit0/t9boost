@@ -46,6 +46,21 @@ public static partial class Program
 
         if (args is [Windows.Glass.WindowsInterface.RunArgument]) return GlassCommands.Run(remove: false);
         if (args is ["--remover-glass"]) return GlassCommands.Run(remove: true);
+        if (args is ["--remover-tarefa-leitor"])
+        {
+            // Também do desinstalador: a permissão permanente nunca sobrevive ao T9Boost.
+            try
+            {
+                SensorTask.Remove();
+                return 0;
+            }
+            catch (Exception e) when (SensorTask.IsExpected(e))
+            {
+                return 1;
+            }
+        }
+
+        if (args is ["--autoteste-leitor", var folder, var part]) return SensorSelfTest.Run(folder, part);
         if (args is ["--remover-driver"])
         {
             // Usado pelo desinstalador, que já é administrador e já perguntou.

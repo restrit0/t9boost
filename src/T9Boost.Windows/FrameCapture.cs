@@ -188,14 +188,19 @@ public static unsafe partial class PerformanceLogGroup
 /// <summary>Concede ou retira a permissão de medir FPS para o usuário que abriu o T9Boost, mesmo que outro administrador tenha aprovado o aviso.</summary>
 public static class FrameCapturePermission
 {
+    public static void Set(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, bool allowed) => PerformanceLogGroup.Set(PipePeer.User(pipe), allowed);
+}
+
+internal static class PipePeer
+{
     /// <summary>O usuário é descoberto pelo dono do outro lado do canal; ninguém o informa por parâmetro.</summary>
-    public static void Set(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, bool allowed)
+    public static SecurityIdentifier User(Microsoft.Win32.SafeHandles.SafePipeHandle pipe)
     {
         if (!Native.GetNamedPipeServerProcessId(pipe, out var server)) throw new Win32Exception();
         using var process = Native.OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, server);
         if (process.IsInvalid || !Native.OpenProcessToken(process, 0x0008 /* TOKEN_QUERY */, out var token)) throw new Win32Exception();
         using (token)
         using (var identity = new WindowsIdentity(token.DangerousGetHandle()))
-            PerformanceLogGroup.Set(identity.User ?? throw new InvalidOperationException("O usuário do T9Boost não foi identificado."), allowed);
+            return identity.User ?? throw new InvalidOperationException("O usuário do T9Boost não foi identificado.");
     }
 }

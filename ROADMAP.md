@@ -24,6 +24,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 
 - [x] Painel flutuante abre junto com o Windows (beta.9)
 - [x] Temperatura do processador com instalação guiada do leitor (beta.10)
+- [x] Temperatura do processador sem o aviso do Windows a cada abertura (beta.11)
 
 ## 1.0: central de análise e otimização
 

@@ -39,8 +39,12 @@ internal static partial class Program
                     case ElevatedOperation.Clean: Clean(request, Send); break;
                     case ElevatedOperation.DriveHealth: Send(new() { Drives = DriveHealthReader.Read() }); break;
                     case ElevatedOperation.CpuSensors: CpuSensors.Stream(reading => Send(new() { Cpu = reading })); break;
-                    case ElevatedOperation.CpuDriverInstall: InstallCpuDriver(Send); break;
-                    case ElevatedOperation.CpuDriverRemove: CpuDriverInstaller.Remove(); break;
+                    case ElevatedOperation.CpuDriverInstall: InstallCpuDriver(request, pipe.SafePipeHandle, Send); break;
+                    case ElevatedOperation.CpuDriverRemove:
+                        SensorTask.Remove(); // Primeiro: sem o driver, a permissão não teria para que existir.
+                        CpuDriverInstaller.Remove();
+                        break;
+                    case ElevatedOperation.CpuTaskRemove: SensorTask.Remove(); break;
                     case ElevatedOperation.MeasureFrames: FrameServer.Run(pipe, Send); break;
                     case ElevatedOperation.RevokeFrameCapture: FrameCapturePermission.Set(pipe.SafePipeHandle, allowed: false); break;
                     case ElevatedOperation.GlassApply: ApplyGlass(request, Send); break;
@@ -89,11 +93,29 @@ internal static partial class Program
         InstalledGlass.ApplyAsync(request.Rules, http, new Relay(text => send(new() { Progress = text })), default).GetAwaiter().GetResult();
     }
 
-    private static void InstallCpuDriver(Action<ElevatedMessage> send)
+    private static void InstallCpuDriver(ElevatedRequest request, Microsoft.Win32.SafeHandles.SafePipeHandle pipe, Action<ElevatedMessage> send)
     {
         using (var http = new HttpClient())
             CpuDriverInstaller.InstallAsync(http, new Relay(text => send(new() { Progress = text })), default).GetAwaiter().GetResult();
-        CpuSensors.Stream(reading => send(new() { Cpu = reading }));
+        var allow = request.Rules.Count > 0;
+        CpuSensors.Stream(reading =>
+        {
+            // Só depois da primeira leitura: não faz sentido manter uma permissão para um processador que não informa a temperatura.
+            if (allow && reading is not null)
+            {
+                allow = false;
+                try
+                {
+                    CpuSensors.AllowWithoutPrompt(pipe);
+                }
+                catch (Exception e)
+                {
+                    send(new() { Notice = e is InvalidOperationException ? e.Message : "O Windows não aceitou a permissão permanente, então o aviso continua aparecendo." }); // A leitura funciona mesmo assim.
+                }
+            }
+
+            send(new() { Cpu = reading });
+        });
     }
 
     private static RuleResult ComponentStore(CleaningRule rule, bool simulate, IProgress<string> progress)

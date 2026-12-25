@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Publicado com PublishAot=true: um executável nativo, sem o .NET que poderia ser redirecionado por variáveis de ambiente do usuário. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>T9Boost.Leitor</AssemblyName>
+    <RootNamespace>T9Boost.Launcher</RootNamespace>
+    <AssemblyTitle>T9Boost - temperatura do processador</AssemblyTitle>
+    <Description>T9Boost - temperatura do processador</Description>
+    <ApplicationIcon>..\..\assets\t9boost.ico</ApplicationIcon>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <IsAotCompatible>true</IsAotCompatible>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <StackTraceSupport>false</StackTraceSupport>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+</Project>

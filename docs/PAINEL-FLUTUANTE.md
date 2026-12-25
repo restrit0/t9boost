@@ -48,7 +48,23 @@ Como a instalação é feita:
 2. O arquivo só é executado se o SHA-256 for o fixado no T9Boost e a assinatura digital for do autor. Endereço, versão e hash não vêm de fora do aplicativo.
 3. O mesmo processo começa a ler, sem pedir outra autorização.
 
-Depois disso, um processo somente de leitura roda como administrador enquanto o T9Boost estiver aberto. O aviso do Windows aparece uma vez por abertura, nunca sozinho com um jogo aberto. O acesso ao driver continua restrito a administradores.
+Depois disso, um processo somente de leitura roda como administrador enquanto o T9Boost estiver aberto. O acesso ao driver continua restrito a administradores.
+
+### Abrir sem o aviso do Windows
+
+Com **Não pedir autorização de novo** marcado, o Windows avisa só na primeira vez. O T9Boost cria no Agendador de Tarefas a tarefa `T9Boost\Temperatura do processador`, que não tem horário e só começa quando ele pede. É a única exceção à regra de pedir autorização a cada operação administrativa, e estes são os limites:
+
+- **Só leitura.** A tarefa abre o `T9Boost.Leitor.exe`, que aceita apenas o nome de um canal e só sabe iniciar a operação `CpuSensors`. Limpeza, instalação e as demais operações continuam com aviso.
+- **Ambiente limpo.** O Windows entrega às tarefas as variáveis de ambiente do usuário, e algumas fazem o .NET carregar código. O iniciador é nativo e as descarta.
+- **Arquivos fechados.** A tarefa só é criada se o T9Boost estiver em Arquivos de Programas e se nada na pasta puder ser alterado sem administrador. Em outra pasta, o aviso continua.
+- **Tarefa fechada.** O usuário pode vê-la e iniciá-la. Só administradores a alteram ou apagam.
+- **Conta comum.** Se outra pessoa é o administrador do PC, o aviso continua.
+
+Ela só é criada depois da primeira leitura bem-sucedida. Para desfazer: **Voltar a avisar**, T9Recovery ou desinstalar o T9Boost. Sem ela, o aviso aparece uma vez por abertura, nunca sozinho com um jogo aberto. Se a tarefa falhar, o painel volta a mostrar **ver °C**.
+
+Qualquer programa da sua conta pode iniciar a tarefa. O que ele consegue com isso é ler a temperatura.
+
+### Remover e conviver com outros programas
 
 - **Remover**: em **Remover leitor**, no T9Recovery ou ao desinstalar o T9Boost, que pergunta. É usado o desinstalador oficial, que para o driver e apaga a pasta e o registro; o Windows guarda uma cópia inativa do pacote no repositório de drivers.
 - **PawnIO que já existia**: é aproveitado e nunca é removido. Versões anteriores à 2.1.0 não são usadas.

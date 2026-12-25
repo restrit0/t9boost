@@ -49,6 +49,7 @@ Write-Host '== Instalação'
 Conferir ((Instalar "/DIR=`"$pasta`"", '/TASKS="area,inicializacao"') -eq 0) 'instala em pasta escolhida, mesmo após uma tentativa interrompida'
 Conferir (Test-Path $executavel) 'executável presente'
 Conferir (Test-Path (Join-Path $pasta 'T9Boost.Elevado.exe')) 'processo administrativo presente'
+Conferir (Test-Path (Join-Path $pasta 'T9Boost.Leitor.exe')) 'iniciador do leitor de temperatura presente'
 Conferir (Test-Path (Join-Path $pasta 'PresentMon.exe')) 'medidor de quadros presente'
 Conferir ((Get-Item $executavel).VersionInfo.ProductVersion -eq $Versao) 'versão do executável'
 Conferir ((Get-ItemProperty $registro).DisplayVersion -eq $Versao) 'registrado em aplicativos instalados com a versão'
@@ -145,6 +146,8 @@ Conferir ((Executar $executavel '--remover-driver') -eq 0 -and -not (Test-Path $
 Conferir (-not (Test-Path 'HKLM:\SOFTWARE\T9Boost')) 'nenhuma chave fica para trás'
 
 Write-Host '== Desinstalação com o aplicativo aberto'
+# Uma permissão permanente criada pelo T9Boost não pode sobreviver a ele.
+Register-ScheduledTask 'Temperatura do processador' -TaskPath '\T9Boost' -Action (New-ScheduledTaskAction -Execute (Join-Path $pasta 'T9Boost.Leitor.exe') -Argument '$(Arg0)') | Out-Null
 [void](Executar $executavel '--ativar-inicializacao')
 Conferir ($null -ne (Inicializacao)) 'inicialização registrada antes de desinstalar'
 $desinstalador = (Get-ItemProperty $registro).UninstallString.Trim('"')
@@ -154,5 +157,6 @@ Conferir (Aguardar { -not (Test-Path $executavel) }) 'remove o programa'
 Conferir (-not (Test-Path $registro)) 'remove da lista de aplicativos'
 Conferir (-not (Test-Path $atalhos[1])) 'remove o atalho do Menu Iniciar'
 Conferir ($null -eq (Inicializacao)) 'remove a inicialização com o Windows'
+Conferir ($null -eq (Get-ScheduledTask 'Temperatura do processador' -ErrorAction SilentlyContinue)) 'remove a permissão do leitor de temperatura'
 Conferir ((Get-Content (Join-Path $quarentena 'pessoal.t9q')) -eq 'arquivo pessoal') 'mantém arquivos em quarentena'
 Conferir (Test-Path (Join-Path $dados 't9boost.db')) 'mantém configurações e histórico'

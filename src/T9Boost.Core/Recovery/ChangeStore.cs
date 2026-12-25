@@ -12,6 +12,9 @@ public enum ChangeKind
 
     /// <summary>Driver de leitura da temperatura do processador, instalado a pedido do usuário.</summary>
     Driver,
+
+    /// <summary>Tarefa que abre o leitor de temperatura sem o aviso do Windows.</summary>
+    SensorTask,
 }
 
 /// <summary>Ajuste de configuração, com o valor anterior para que possa ser desfeito.</summary>

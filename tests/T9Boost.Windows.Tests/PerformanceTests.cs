@@ -216,6 +216,50 @@ public sealed class CaptureTests
         Assert.Contains(messages, m => m.Error?.Contains("PawnIO", StringComparison.Ordinal) == true);
     }
 
+    [WindowsFact]
+    public void Permissao_permanente_so_vale_para_o_iniciador_e_em_pasta_protegida()
+    {
+        const string launcher = @"C:\Program Files\T9Boost\T9Boost.Leitor.exe";
+        var definition = SensorTask.Definition("S-1-5-21-1-2-3-1001", launcher);
+        Assert.True(SensorTask.Matches(definition, launcher));
+        Assert.False(SensorTask.Matches(definition, @"C:\Outra\T9Boost.Leitor.exe"));
+        Assert.False(SensorTask.Matches(definition.Replace("$(Arg0)", "$(Arg0) x", StringComparison.Ordinal), launcher));
+        Assert.False(SensorTask.Matches(definition.Replace("</Actions>", "<Exec><Command>cmd.exe</Command></Exec></Actions>", StringComparison.Ordinal), launcher));
+        Assert.Contains("<Triggers", definition, StringComparison.Ordinal);
+        Assert.DoesNotContain("Trigger>", definition, StringComparison.Ordinal);
+
+        var programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        Assert.False(SensorTask.IsProtected(programs));
+        Assert.False(SensorTask.IsProtected(Path.GetTempPath()));
+        Assert.False(SensorTask.IsProtected(Path.Combine(programs, "..", "Windows")));
+
+        var folder = Directory.CreateDirectory(Path.Combine(programs, "T9Boost Proteção"));
+        try
+        {
+            var inside = Path.Combine(folder.CreateSubdirectory("pt-BR").FullName, "recurso.dll");
+            File.WriteAllText(inside, "");
+            Assert.True(SensorTask.IsProtected(folder.FullName));
+
+            // Basta um arquivo aberto a outros programas para recusar.
+            var security = new FileInfo(inside).GetAccessControl();
+            security.AddAccessRule(new(new System.Security.Principal.SecurityIdentifier("S-1-5-32-545"), System.Security.AccessControl.FileSystemRights.Write, System.Security.AccessControl.AccessControlType.Allow));
+            new FileInfo(inside).SetAccessControl(security);
+            Assert.False(SensorTask.IsProtected(folder.FullName));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [WindowsFact(NeedsElevatedHelper = "Exige T9BOOST_PUBLISH com o T9Boost publicado.")]
+    public async Task Somente_a_leitura_da_temperatura_pode_dispensar_o_aviso()
+    {
+        var runner = new ElevatedRunner(ElevatedTests.HelperDirectory!);
+        foreach (var operation in Enum.GetValues<ElevatedOperation>().Where(o => o != ElevatedOperation.CpuSensors))
+            await Assert.ThrowsAsync<ArgumentException>(() => runner.RunAsync(operation, [], false, null, default, withoutPrompt: true));
+    }
+
     /// <summary>Instala um driver de verdade: só na máquina descartável do pipeline.</summary>
     [WindowsFact(NeedsElevatedHelper = "Exige T9BOOST_PUBLISH com o T9Boost publicado.")]
     public async Task Driver_oficial_e_instalado_usado_e_removido_e_o_do_usuario_fica()
@@ -224,12 +268,15 @@ public sealed class CaptureTests
         Assert.Equal(CpuDriverStatus.Missing, CpuDriverInstaller.Status);
         var runner = new ElevatedRunner(ElevatedTests.HelperDirectory!);
         using var session = new CpuSensorSession(runner);
-        var state = await session.InstallAsync().WaitAsync(TimeSpan.FromSeconds(100));
+        var state = await session.InstallAsync(automatic: true).WaitAsync(TimeSpan.FromSeconds(100));
         Assert.True(CpuDriverInstaller.Status == CpuDriverStatus.Ready, $"{state}: {session.Error}");
         Assert.True(CpuDriverInstaller.IsOurs);
         // Máquinas virtuais costumam esconder o sensor. As duas respostas honestas são um valor plausível ou a explicação.
         if (state == CpuSensorState.Running) Assert.InRange(session.Current!.Temperature, 1, 125);
         else Assert.Equal("O driver está ativo, mas este processador não informou a temperatura.", session.Error);
+        // A pasta de testes aceita gravação de qualquer programa: ali a permissão permanente não pode ser criada.
+        Assert.False(SensorTask.Exists);
+        Assert.False(session.StartsWithoutPrompt);
         await session.StopAsync();
         AssertDriverAnswers();
         Assert.Empty(Directory.GetFiles(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp"), "PawnIO_setup.exe", SearchOption.AllDirectories));

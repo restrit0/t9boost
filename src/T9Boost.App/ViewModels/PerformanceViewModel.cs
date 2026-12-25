@@ -201,6 +201,7 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
     [ObservableProperty] private string _framesAction = "";
     [ObservableProperty] private string _sensorNote = "";
     [ObservableProperty] private string _sensorAction = "";
+    [ObservableProperty] private string _promptAction = "";
     [ObservableProperty] private bool _canRemoveDriver;
 
     public override void OnShown()
@@ -262,6 +263,15 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
         Refresh();
     });
 
+    /// <summary>Dispensa o aviso do Windows na leitura do processador, ou volta a exigi-lo.</summary>
+    [RelayCommand]
+    private Task Prompt() => RunAsync("Aguardando a autorização do Windows...", async _ =>
+    {
+        if (Services.CpuSensor.StartsWithoutPrompt) await Services.CpuTemperature.RestorePromptAsync(Ui);
+        else await Services.CpuTemperature.DispensePromptAsync(Ui);
+        Refresh();
+    });
+
     private void OnChanged() => _dispatcher.BeginInvoke(Refresh);
 
     private void Refresh()
@@ -278,8 +288,11 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
             _ => ("Falta a sua autorização. O FPS aparece na hora.", "Autorizar"),
         };
         CanRemoveDriver = CpuDriverInstaller.IsOurs && Services.CpuSensor.State != CpuSensorState.Starting;
+        var silent = Services.CpuSensor.State == CpuSensorState.Running && Services.CpuSensor.StartsWithoutPrompt;
+        PromptAction = Services.CpuSensor.State != CpuSensorState.Running ? "" : silent ? "Voltar a avisar" : "Abrir sem avisos";
         (SensorNote, SensorAction) = (Services.CpuSensor.State, CpuDriverInstaller.Status) switch
         {
+            (CpuSensorState.Running, _) when silent => ("Ativa. Abre junto com o T9Boost, sem o aviso do Windows.", "Desativar"),
             (CpuSensorState.Running, _) => ("Ativa. O Windows pede a sua autorização toda vez que o T9Boost abre.", "Desativar"),
             (CpuSensorState.Starting, _) => (Services.CpuSensor.Step ?? "Aguardando a autorização do Windows e a primeira leitura.", "Cancelar"),
             (CpuSensorState.Declined, _) => ("A autorização de administrador não foi concedida.", "Tentar de novo"),

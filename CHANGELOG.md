@@ -2,6 +2,16 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.11
+
+**Temperatura do processador sem avisos**
+
+- Autorize **uma única vez** e a temperatura da CPU passa a aparecer sozinha sempre, como a da GPU, inclusive ao ligar o PC.
+- **Só o leitor de temperatura** ganha essa permissão. Ele apenas lê, e o resto do T9Boost continua sem administrador.
+- Já usava com o aviso? Clique em **Configurações > Painel flutuante > Temperatura do processador > Abrir sem avisos**.
+- **Dá para desfazer** no mesmo lugar, em **Voltar a avisar**, ou no **T9Recovery**. Desinstalar o T9Boost também remove a permissão.
+- Se o T9Boost for aberto com um jogo em andamento, a temperatura aparece mesmo assim.
+
 ## 0.1.0-beta.10
 
 **Temperatura do processador**

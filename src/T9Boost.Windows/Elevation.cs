@@ -22,11 +22,17 @@ public enum ElevatedOperation
     /// <summary>Lê temperatura e consumo do processador até o canal ser fechado. Não altera nada.</summary>
     CpuSensors,
 
-    /// <summary>Instala o driver fixado em <see cref="Core.Performance.CpuDriver"/>, se ele faltar, e segue com a leitura acima.</summary>
+    /// <summary>
+    /// Instala o driver fixado em <see cref="Core.Performance.CpuDriver"/>, se ele faltar, e segue com a leitura acima.
+    /// Com <see cref="ElevatedProtocol.Automatic"/>, também cria a tarefa que dispensa o aviso nas próximas leituras.
+    /// </summary>
     CpuDriverInstall,
 
     /// <summary>Remove o driver, somente se foi o T9Boost que o instalou.</summary>
     CpuDriverRemove,
+
+    /// <summary>Remove a tarefa que dispensa o aviso. A leitura volta a pedir autorização.</summary>
+    CpuTaskRemove,
 
     /// <summary>
     /// Inclui o usuário do T9Boost no grupo do Windows que pode medir FPS, o que vale a partir da próxima entrada, e mede enquanto isso.
@@ -60,6 +66,8 @@ public sealed record ElevatedMessage
     public Core.Performance.CpuReading? Cpu { get; init; }
     public FrameBatch? Frames { get; init; }
     public RestorePointResult? RestorePoint { get; init; }
+    /// <summary>Uma parte opcional não foi possível, com o motivo pronto para o usuário.</summary>
+    public string? Notice { get; init; }
     public string? Error { get; init; }
     public bool Finished { get; init; }
 }
@@ -74,6 +82,7 @@ public sealed partial class ElevatedJson : JsonSerializerContext;
 public static partial class ElevatedProtocol
 {
     public const string ExecutableName = "T9Boost.Elevado.exe";
+    public const string Automatic = "automatico";
 
     public static string Format(ElevatedRequest r) =>
         $"--operacao {r.Operation} --regras {(r.Rules.Count == 0 ? "-" : string.Join(',', r.Rules))} --simular {r.Simulate} --canal {r.Pipe}";
@@ -89,7 +98,8 @@ public static partial class ElevatedProtocol
         {
             ElevatedOperation.Clean => rules.Length > 0 && rules.All(r => CleaningCatalog.Find(r) is { RequiresElevation: true }),
             ElevatedOperation.GlassApply => !simulate && Core.Glass.GlassPlan.FromTokens(rules) is not null,
-            ElevatedOperation.CpuDriverInstall or ElevatedOperation.CpuDriverRemove => !simulate && rules.Length == 0,
+            ElevatedOperation.CpuDriverInstall => !simulate && rules is [] or [Automatic],
+            ElevatedOperation.CpuDriverRemove or ElevatedOperation.CpuTaskRemove => !simulate && rules.Length == 0,
             _ => rules.Length == 0,
         };
         if (!accepted) return null;
@@ -125,12 +135,20 @@ public sealed class ElevatedRunner(string directory)
     }
 
     /// <param name="received">Usado em leituras contínuas: recebe cada mensagem na hora, em vez de acumulá-la.</param>
+    /// <param name="withoutPrompt">Aciona <see cref="SensorTask"/> em vez de pedir autorização. Só existe para a leitura do processador.</param>
     /// <param name="connected">Usado quando a operação recebe pedidos: entrega o lado de escrita do canal.</param>
-    public async Task<IReadOnlyList<ElevatedMessage>> RunAsync(ElevatedOperation operation, IReadOnlyList<string> rules, bool simulate, IProgress<string>? progress, CancellationToken cancellation, Action<ElevatedMessage>? received = null, Action<StreamWriter>? connected = null)
+    public async Task<IReadOnlyList<ElevatedMessage>> RunAsync(ElevatedOperation operation, IReadOnlyList<string> rules, bool simulate, IProgress<string>? progress, CancellationToken cancellation, Action<ElevatedMessage>? received = null, Action<StreamWriter>? connected = null, bool withoutPrompt = false)
     {
         var pipeName = "T9Boost-" + Guid.NewGuid().ToString("N");
         // CurrentUserOnly recusaria o caso de um administrador diferente aprovar a elevação; a identidade é conferida pelo processo.
         await using var pipe = new NamedPipeServerStream(pipeName, connected is null ? PipeDirection.In : PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance);
+        if (withoutPrompt)
+        {
+            if (operation != ElevatedOperation.CpuSensors) throw new ArgumentException("Esta operação sempre pede autorização.", nameof(withoutPrompt));
+            SensorTask.Run(pipeName);
+            return await ReceiveAsync(pipe, ProcessPathMatches, WaitForExit, progress, cancellation, received, connected).ConfigureAwait(false);
+        }
+
         Process process;
         try
         {
@@ -145,34 +163,45 @@ public sealed class ElevatedRunner(string directory)
         }
 
         using (process)
+            return await ReceiveAsync(pipe, client => client == process.Id, _ => process.WaitForExit(6000), progress, cancellation, received, connected).ConfigureAwait(false);
+    }
+
+    /// <summary>Pela tarefa, quem abre o processo é o Windows: o que prova a identidade é o executável, que só administradores podem trocar.</summary>
+    private bool ProcessPathMatches(uint client) => Core.Files.PathGuard.Comparer.Equals(ProcessProbe.PathOf(client), ExecutablePath);
+
+    private static void WaitForExit(uint client)
+    {
+        for (var i = 0; i < 60 && ProcessProbe.PathOf(client) is not null; i++) Thread.Sleep(100);
+    }
+
+    private static async Task<IReadOnlyList<ElevatedMessage>> ReceiveAsync(NamedPipeServerStream pipe, Func<uint, bool> isOurs, Action<uint> waitForExit, IProgress<string>? progress, CancellationToken cancellation, Action<ElevatedMessage>? received, Action<StreamWriter>? connected)
+    {
+        using var connect = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        connect.CancelAfter(TimeSpan.FromSeconds(30));
+        await pipe.WaitForConnectionAsync(connect.Token).ConfigureAwait(false);
+        if (!Native.GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var client) || !isOurs(client))
+            throw new InvalidOperationException("Um processo desconhecido tentou se conectar ao canal administrativo.");
+
+        connected?.Invoke(new StreamWriter(pipe, leaveOpen: true) { AutoFlush = true });
+        var messages = new List<ElevatedMessage>();
+        using var reader = new StreamReader(pipe);
+        // Uma leitura contínua termina quando o canal fecha. Espera o processo sair, para não prender o executável durante uma atualização.
+        using var ending = new Ending(received is null ? null : () =>
         {
-            using var connect = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            connect.CancelAfter(TimeSpan.FromSeconds(30));
-            await pipe.WaitForConnectionAsync(connect.Token).ConfigureAwait(false);
-            if (!Native.GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var client) || client != process.Id)
-                throw new InvalidOperationException("Um processo desconhecido tentou se conectar ao canal administrativo.");
-
-            connected?.Invoke(new StreamWriter(pipe, leaveOpen: true) { AutoFlush = true });
-            var messages = new List<ElevatedMessage>();
-            using var reader = new StreamReader(pipe);
-            // Uma leitura contínua termina quando o canal fecha. Espera o processo sair, para não prender o executável durante uma atualização.
-            using var ending = new Ending(received is null ? null : () =>
-            {
-                pipe.Dispose();
-                process.WaitForExit(6000);
-            });
-            while (await reader.ReadLineAsync(cancellation).ConfigureAwait(false) is { } line)
-            {
-                var message = JsonSerializer.Deserialize(line, ElevatedJson.Default.ElevatedMessage)!;
-                if (message.Progress is not null) progress?.Report(message.Progress);
-                else if (received is not null) received(message);
-                else messages.Add(message);
-                if (message.Finished) return messages;
-            }
-
-            LocalLog.Error("O processo administrativo terminou sem confirmar a conclusão.");
-            messages.Add(new() { Error = "O processo administrativo foi interrompido antes de terminar." });
-            return messages;
+            pipe.Dispose();
+            waitForExit(client);
+        });
+        while (await reader.ReadLineAsync(cancellation).ConfigureAwait(false) is { } line)
+        {
+            var message = JsonSerializer.Deserialize(line, ElevatedJson.Default.ElevatedMessage)!;
+            if (message.Progress is not null) progress?.Report(message.Progress);
+            else if (received is not null) received(message);
+            else messages.Add(message);
+            if (message.Finished) return messages;
         }
+
+        LocalLog.Error("O processo administrativo terminou sem confirmar a conclusão.");
+        messages.Add(new() { Error = "O processo administrativo foi interrompido antes de terminar." });
+        return messages;
     }
 }

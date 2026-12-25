@@ -204,6 +204,7 @@ internal sealed partial class SelfTest
         app.Model.AnswerCommand.Execute("false");
         await Task.Delay(300);
         Expect(CpuDriverInstaller.Status == CpuDriverStatus.Missing && services.Changes.Active().Count == 0, "Recusar a instalação do leitor alterou algo.");
+        Expect(!SensorTask.Exists, "Uma permissão permanente existia sem pedido.");
         PanelModel.ActivateCpuCommand.Execute(null);
         await Task.Delay(400);
         app.Model.AnswerCommand.Execute("true");
@@ -212,11 +213,20 @@ internal sealed partial class SelfTest
         _measures["temperatura_cpu"] = $"{services.CpuSensor.State} {services.CpuSensor.Current?.Temperature:0} {services.CpuSensor.Error}";
         Expect(CpuDriverInstaller.IsOurs, $"O leitor não foi instalado: {services.CpuSensor.Error}");
         Expect(services.Settings.Current.Overlay.ReadCpuTemperature == (services.CpuSensor.State == CpuSensorState.Running), "A preferência não corresponde ao resultado da leitura.");
+        Expect(SensorTask.Exists == services.Changes.Active().Any(c => c.Kind == Core.Recovery.ChangeKind.SensorTask), "O T9Recovery não corresponde à permissão permanente.");
         app.Model.Navigate("Settings");
         await Task.Delay(400);
         Scroll(app.Window!, 420);
         await Task.Delay(300);
         Capture("painel-12-leitor-instalado");
+        // A máquina virtual não informa a temperatura: aqui só se confere se a linha comporta os três botões.
+        if (app.Model.Page is SettingsViewModel { Overlay: { } overlay })
+        {
+            (overlay.SensorNote, overlay.SensorAction, overlay.PromptAction) = ("Ativa. O Windows pede a sua autorização toda vez que o T9Boost abre.", "Desativar", "Abrir sem avisos");
+            await Task.Delay(200);
+            Capture("painel-14-abrir-sem-avisos");
+        }
+
         app.Model.Navigate("Recovery");
         await Task.Delay(500);
         Capture("painel-13-recovery-leitor");

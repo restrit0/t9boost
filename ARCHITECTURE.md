@@ -15,6 +15,7 @@ T9Boost.Core  (regras, sem dependência do Windows)
 | `src/T9Boost.Core` | Proteção, análise de arquivos, movimento seguro, catálogo de limpeza, diagnóstico, diário, configurações e verificação de atualizações |
 | `src/T9Boost.Windows` | NTFS, pastas conhecidas, WMI, contadores, sensores, processos, Lixeira, integração com o Explorador e elevação |
 | `src/T9Boost.Elevated` | Processo administrativo. Aceita somente as operações de `ElevatedOperation` |
+| `src/T9Boost.Launcher` | `T9Boost.Leitor.exe`, nativo: aberto pela tarefa do Agendador, inicia somente a leitura da temperatura do processador |
 | `src/T9Boost.App` | Janela, páginas, bandeja, temas e autoteste |
 | `tools/T9Boost.Release` | Manifesto e verificação da publicação, usado só no pipeline |
 | `installer` | Script do Inno Setup |

@@ -163,6 +163,7 @@ public sealed record ChangeRow(SettingChange Change)
     {
         ChangeKind.Glass => "Windows Glass: aparência do Windows alterada",
         ChangeKind.Driver => $"{Change.Name}: driver da temperatura do processador instalado",
+        ChangeKind.SensorTask => "Leitor de temperatura: abre como administrador sem o aviso do Windows",
         _ => $"{Change.Name}: não abre mais com o Windows",
     };
 }
@@ -201,6 +202,13 @@ public sealed partial class RecoveryViewModel(AppServices services, IUserInterfa
         if (change.Kind == ChangeKind.Driver)
         {
             await RunAsync("Removendo o leitor de temperatura...", _ => Services.CpuTemperature.RemoveAsync(Ui));
+            Reload();
+            return;
+        }
+
+        if (change.Kind == ChangeKind.SensorTask)
+        {
+            await RunAsync("Restaurando o aviso do Windows...", _ => Services.CpuTemperature.RestorePromptAsync(Ui));
             Reload();
             return;
         }
