@@ -55,7 +55,7 @@ internal sealed class IniModuleStore(string engineData) : IGlassModuleStore
     {
         if (!Exists(id)) return;
         // Troca apenas esta linha: o restante do arquivo continua como está.
-        var lines = File.ReadAllText(FileOf(id)).Split("\r\n");
+        var lines = Patiently(() => File.ReadAllText(FileOf(id))).Split("\r\n");
         for (var i = 0; i < lines.Length; i++)
             if (lines[i].StartsWith("Disabled=", StringComparison.OrdinalIgnoreCase)) lines[i] = disabled ? "Disabled=1" : "Disabled=0";
         Save(FileOf(id), string.Join("\r\n", lines));
@@ -63,8 +63,8 @@ internal sealed class IniModuleStore(string engineData) : IGlassModuleStore
 
     public void Delete(string id)
     {
-        File.Delete(FileOf(id));
-        File.Delete(Path.Combine(engineData, "ModsWritable", id + ".ini"));
+        Patiently(() => File.Delete(FileOf(id)));
+        Patiently(() => File.Delete(Path.Combine(engineData, "ModsWritable", id + ".ini")));
     }
 
     internal static void Save(string file, IniDocument document, bool overwrite = true)
@@ -72,7 +72,7 @@ internal sealed class IniModuleStore(string engineData) : IGlassModuleStore
         if (overwrite || !File.Exists(file)) Save(file, document.ToString());
     }
 
-    private IniDocument Read(string id) => IniDocument.Parse(File.ReadAllText(FileOf(id)));
+    private IniDocument Read(string id) => IniDocument.Parse(Patiently(() => File.ReadAllText(FileOf(id))));
     private static IEnumerable<KeyValuePair<string, string>> Pairs(IEnumerable<GlassSetting> settings) => settings.Select(s => new KeyValuePair<string, string>(s.Name, s.Value));
 
     // Troca de uma vez: o motor lê o arquivo assim que ele muda e não pode encontrar metade.
@@ -81,7 +81,25 @@ internal sealed class IniModuleStore(string engineData) : IGlassModuleStore
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         var temporary = file + ".novo";
         File.WriteAllText(temporary, text, IniDocument.Encoding);
-        File.Move(temporary, file, overwrite: true);
+        Patiently(() => File.Move(temporary, file, overwrite: true));
+    }
+
+    private static void Patiently(Action action) => Patiently(() => { action(); return true; });
+
+    /// <summary>O motor abre estes arquivos por instantes ao notar uma mudança, e o Windows recusa a troca enquanto isso. Uma recusa que dura é um erro de verdade.</summary>
+    private static T Patiently<T>(Func<T> action)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return action();
+            }
+            catch (Exception e) when (attempt < 30 && e is (UnauthorizedAccessException or IOException { HResult: unchecked((int)0x80070020) or unchecked((int)0x80070021) }))
+            {
+                Thread.Sleep(100);
+            }
+        }
     }
 }
 

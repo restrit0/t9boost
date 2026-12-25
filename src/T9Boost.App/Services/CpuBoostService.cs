@@ -200,7 +200,7 @@ public sealed class CpuBoostService : IDisposable
         }
     }
 
-    private void OnUpdated(PerformanceState state)
+    internal void OnUpdated(PerformanceState state)
     {
         History.Add(state.Sample);
         Advisor.Add(state.Sample);

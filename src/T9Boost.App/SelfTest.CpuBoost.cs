@@ -71,11 +71,48 @@ internal sealed partial class SelfTest
             Capture($"cpu-{tab.ToLowerInvariant()}");
         }
 
+        foreach (var offset in new[] { 640, 1280 })
+        {
+            Scroll(app.Window!, offset);
+            await Task.Delay(300);
+            Capture($"cpu-advanced-{offset}");
+        }
+
+        Scroll(app.Window!, 0);
+
         // O que a página custa enquanto está à vista, com leituras a cada segundo.
         page.SetTabCommand.Execute("Overview");
         await Task.Delay(1500);
         _measures["memoria_cpu_boost_mb"] = PrivateMegabytes();
         _measures["cpu_cpu_boost_percentual"] = await CpuAsync(TimeSpan.FromSeconds(10));
+    }
+
+    private async Task CpuReadingsAsync()
+    {
+        app.Model.Navigate("CpuBoost");
+        var (boost, page) = (services.CpuBoost, (CpuBoostViewModel)app.Model.Page);
+        page.SetTabCommand.Execute("Overview");
+        await Task.Delay(600);
+
+        // Leituras inventadas, só para fotografar a página como fica com os sensores que a máquina virtual não tem.
+        PerformanceState? state = null;
+        for (var i = 90; i >= 0; i--)
+        {
+            state = services.Performance.Process(new()
+            {
+                TakenUtc = DateTime.UtcNow.AddSeconds(-i), CpuPercent = 22 + i % 7, CpuThreads = [.. Enumerable.Range(0, 16).Select(t => (t * 13 + i) % 60d)], CpuMhz = 4450, CpuEffectiveMhz = 3900, CpuTemperature = 84 + i % 4, CpuWatts = 78, CpuVolts = 1.331,
+                CpuPerformanceLimit = 100, CpuThrottling = false, CpuLimit = new(90, "teste"), Fans = [new("CPU Fan", 1480, true), new("System Fan #1", 910, false)], BoardTemperature = 41, GpuPercent = 12, GpuTemperature = 48,
+            });
+            boost.OnUpdated(state);
+        }
+
+        page.Show(state!);
+        Expect(page is { HasTemperature: true, Power: "78 W" } && page.Fans is not null && page.Temperature.Text.Contains("84", StringComparison.Ordinal), "As leituras do processador não chegaram à página.");
+        Expect(page.Capabilities.Any(c => c.Name == "Temperatura do processador" && c.Level == "Disponível"), "A compatibilidade não percebeu a leitura ativa.");
+        Capture("cpu-leituras");
+        Scroll(app.Window!, 640);
+        Capture("cpu-leituras-2");
+        Scroll(app.Window!, 0);
     }
 
     private async Task ApplyAsync(CpuBoostViewModel page, CpuProfile profile, string answer)

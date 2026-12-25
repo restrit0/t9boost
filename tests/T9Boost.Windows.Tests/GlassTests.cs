@@ -43,6 +43,29 @@ public sealed class GlassTests : IDisposable
         Assert.False(store.IsOurs(GlassCatalog.Taskbar.Id));
     }
 
+    /// <summary>O motor lê o arquivo ao notar a mudança. Trocar ou apagar nesse instante era recusado pelo Windows.</summary>
+    [Fact]
+    public async Task Arquivo_em_leitura_pelo_motor_e_trocado_assim_que_liberado()
+    {
+        var store = new IniModuleStore(_folder);
+        store.Write(Plan(GlassPart.Taskbar));
+        var file = Path.Combine(_folder, "Mods", GlassCatalog.Taskbar.Id + ".ini");
+        foreach (var action in new Action[] { () => store.Write(Plan(GlassPart.Taskbar), disabled: true), () => store.Delete(GlassCatalog.Taskbar.Id) })
+        {
+            Task pending;
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                pending = Task.Run(action);
+                await Task.Delay(500);
+                Assert.False(pending.IsCompleted);
+            }
+
+            await pending.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+
+        Assert.False(store.Exists(GlassCatalog.Taskbar.Id));
+    }
+
     [Fact]
     public void Windhawk_existente_e_lido_dos_arquivos_dele()
     {

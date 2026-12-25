@@ -492,6 +492,9 @@ public sealed partial class CpuBoostViewModel : PageViewModel
         RemindBios();
     }
 
+    /// <summary>Ligar ou perder o leitor muda o que dá para verificar.</summary>
+    partial void OnHasTemperatureChanged(bool value) => BuildCapabilities();
+
     private void BuildCapabilities()
     {
         if (_cpu is not { } cpu || _hardware is not { } h) return;

@@ -3,10 +3,7 @@
     <DataTemplate DataType="{x:Type vm:CpuBoostViewModel}">
         <ScrollViewer Style="{StaticResource PageScroll}">
             <StackPanel MaxWidth="1100">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="Ativar temperatura" Command="{Binding ActivateSensorCommand}" VerticalAlignment="Center" Visibility="{Binding HasTemperature, Converter={StaticResource Show}, ConverterParameter=not}" />
-                    <StackPanel><TextBlock Style="{StaticResource PageTitle}" Text="CPU Boost" /><TextBlock Style="{StaticResource PageSubtitle}" Text="{Binding Processor}" /></StackPanel>
-                </DockPanel>
+                <StackPanel><TextBlock Style="{StaticResource PageTitle}" Text="CPU Boost" /><TextBlock Style="{StaticResource PageSubtitle}" Text="{Binding Processor}" /></StackPanel>
                 <Border Style="{StaticResource SegmentBar}" Margin="0,16,0,0">
                     <WrapPanel>
                         <RadioButton Style="{StaticResource Segment}" GroupName="CpuBoost" Content="Visão geral" Command="{Binding SetTabCommand}" CommandParameter="Overview" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Overview'}" />

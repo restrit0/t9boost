@@ -39,6 +39,7 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
             await CycleAsync();
             await CpuBoostAsync();
             await OverlayAsync();
+            await CpuReadingsAsync();
             services.Settings.Update(s => s with { LightTheme = true });
             Resize(app.Window!.MinWidth, app.Window.MinHeight);
             await PagesAsync("claro");

@@ -4,6 +4,14 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## 0.1.0-beta.12
 
+**Temperatura do processador sem avisos**
+
+- Autorize **uma única vez** e a temperatura da CPU passa a aparecer sozinha sempre, como a da GPU, inclusive ao ligar o PC.
+- **Só o leitor de temperatura** ganha essa permissão. Ele apenas lê, e o resto do T9Boost continua sem administrador.
+- Já usava com o aviso? Clique em **Configurações > Painel flutuante > Temperatura do processador > Abrir sem avisos**.
+- **Dá para desfazer** no mesmo lugar, em **Voltar a avisar**, ou no **T9Recovery**. Desinstalar o T9Boost também remove a permissão.
+- Se o T9Boost for aberto com um jogo em andamento, a temperatura aparece mesmo assim.
+
 **CPU Boost**
 
 - Nova página no menu com temperatura, uso por núcleo, frequência, consumo, tensão e ventoinhas, e gráficos de **até 60 minutos**.
@@ -14,17 +22,11 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - **Assistente de BIOS** para Eco Mode, PBO e Curve Optimizer. O T9Boost orienta e testa, mas não altera a BIOS.
 - Ao fechar um jogo, um **resumo da partida** com recomendações.
 
+**Também corrigido**
+
+- O **Windows Glass** podia falhar ao aplicar um efeito quando o Windhawk lia o arquivo de configuração no mesmo instante. Agora ele espera a vez.
+
 Consumo, tensão e ventoinhas dependem do seu processador e da sua placa-mãe. O que não puder ser lido aparece como **Indisponível**.
-
-## 0.1.0-beta.11
-
-**Temperatura do processador sem avisos**
-
-- Autorize **uma única vez** e a temperatura da CPU passa a aparecer sozinha sempre, como a da GPU, inclusive ao ligar o PC.
-- **Só o leitor de temperatura** ganha essa permissão. Ele apenas lê, e o resto do T9Boost continua sem administrador.
-- Já usava com o aviso? Clique em **Configurações > Painel flutuante > Temperatura do processador > Abrir sem avisos**.
-- **Dá para desfazer** no mesmo lugar, em **Voltar a avisar**, ou no **T9Recovery**. Desinstalar o T9Boost também remove a permissão.
-- Se o T9Boost for aberto com um jogo em andamento, a temperatura aparece mesmo assim.
 
 ## 0.1.0-beta.10
 
