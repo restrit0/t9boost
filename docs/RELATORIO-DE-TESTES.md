@@ -1,5 +1,17 @@
 # Relatório de testes
 
+## 0.1.0-beta.12
+
+GitHub Actions, em 25/12/2026, nas mesmas máquinas da versão anterior. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
+
+- Testes automatizados aprovados: 270 do núcleo e 90 do Windows, nenhum reprovado ou ignorado. Autoteste da interface e ciclo do Windows Glass aprovados.
+- CPU Boost no Windows Server 2025 x64: plano de energia real copiado, ativado, lido de volta, restaurado e apagado; perfis Eco e Jogos, desfazer, restauração pelo T9Recovery, benchmark, cancelamento e recusa do teste de estabilidade sem temperatura.
+- Página do CPU Boost aberta: 108 a 113 MB e de 0,1% a 0,6% de CPU, em três execuções. Na bandeja: 87 MB.
+
+**Defeitos encontrados e corrigidos antes de publicar**: o Windows Glass falhava se o Windhawk lesse a configuração durante a gravação, o que reprovou a publicação da beta.11, que não saiu; a compatibilidade não mudava ao ligar o leitor de temperatura.
+
+**Não verificado**: temperatura, consumo, tensão e ventoinhas reais; efeito dos perfis (na máquina virtual a frequência não mudou); troca de plano por um usuário comum; interrupção por temperatura e teste de estabilidade em um processador real.
+
 ## 0.1.0-beta.10
 
 GitHub Actions, em 25/12/2026, nas mesmas máquinas da versão anterior. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
