@@ -1,5 +1,18 @@
 # Relatório de testes
 
+## 0.1.0-beta.13
+
+GitHub Actions, em 25/12/2026, nas mesmas máquinas da versão anterior.
+
+- Testes automatizados aprovados: 309 do núcleo e 100 do Windows, nenhum reprovado ou ignorado. Autoteste da interface e ciclo do Windows Glass aprovados.
+- Fan Boost, com controlador simulado só nos testes: curvas, proteção, recusa da placa-mãe, falha de leitura, conflito, suspensão, devolução e retirada de ventoinha durante o Turbo.
+- Fan Boost no Windows Server 2025 x64, sem ventoinhas: processo administrativo recusando o hardware, vigia publicado, cancelamento sem alterações, editor de curvas e relatório.
+- Página do Fan Boost aberta, sem controle ativo: 128 MB e 0,12% de CPU. CPU Boost: 114 MB. Na bandeja: 90 MB. Na versão anterior: 108 a 113 MB no CPU Boost e 87 MB na bandeja.
+
+**Defeitos encontrados e corrigidos antes de publicar**: a aba nova era montada mesmo escondida; o relatório da sessão saía quase vazio nos primeiros minutos; retirar a última ventoinha, ou uma durante o Turbo, não a soltava.
+
+**Não verificado**: leitura e controle de ventoinhas em uma placa-mãe real, efeito na temperatura, vigia e suspensão com hardware, e o consumo dos processos administrativos com o controle ativo.
+
 ## 0.1.0-beta.12
 
 GitHub Actions, em 25/12/2026, nas mesmas máquinas da versão anterior. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
