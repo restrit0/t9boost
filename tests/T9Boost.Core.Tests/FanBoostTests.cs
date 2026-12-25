@@ -69,6 +69,24 @@ public class FanBoostTests
         }
     }
 
+    [Fact]
+    public void Retirar_uma_ventoinha_a_solta_na_hora_inclusive_a_ultima_e_no_meio_do_turbo()
+    {
+        var now = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        CoolingStatus status = new("Simulado", FanProfile.Balanced, true, now.AddMinutes(4.5), [new("/a", "CPU Fan", 900, 50, 50, FanState.Controlled), new("/b", "System Fan #1", 900, 50, 50, FanState.Controlled)]);
+        var all = new FanSettings().Update(status, 90, now);
+        Assert.Equal([FanRequest.Plan, FanRequest.Turbo], all.Select(c => c.Request));
+        Assert.Equal((2, 5), (all[1].Fans!.Count, all[1].Minutes));
+        Assert.All(all, c => Assert.True(c.IsValid(90)));
+
+        var one = new FanSettings().With(new("/a", FanNames.WaterCooler));
+        var left = one.Update(status, 90, now);
+        Assert.Equal(["/b"], left[0].Plan!.Fans.Select(f => f.Id));
+        Assert.Equal(["/b"], left[1].Fans!);
+        Assert.Equal([FanRequest.Release, FanRequest.EndTurbo], one.With(new("/b", Managed: false)).Update(status, 90, now).Select(c => c.Request));
+        Assert.Empty(one.Update(status with { Profile = FanProfile.Bios, IsTurbo = false }, 90, now));
+    }
+
     // ---- Controle
 
     [Fact]

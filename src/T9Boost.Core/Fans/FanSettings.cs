@@ -61,6 +61,21 @@ public sealed record FanSettings
     /// <summary>Ventoinhas que o T9Boost pode controlar neste computador.</summary>
     public IReadOnlyList<FanStatus> Managed(IEnumerable<FanStatus> fans) => [.. fans.Where(f => f.State != FanState.ReadOnly && Of(f.Id) is { Managed: true } own && FanNames.RoleOf(f.Name, own.Label) != FanRole.Pump)];
 
+    /// <summary>
+    /// Pedidos que levam uma mudança de preferência ao que já está em vigor. Uma ventoinha retirada, ou marcada como bomba, é solta na
+    /// hora, inclusive no meio do Turbo ou quando era a última.
+    /// </summary>
+    public IReadOnlyList<FanCommand> Update(CoolingStatus status, double? limit, DateTime nowUtc)
+    {
+        List<FanCommand> commands = [];
+        if (status.Profile != FanProfile.Bios) commands.Add(PlanFor(status.Profile, status.Fans, limit) is { } plan ? new(FanRequest.Plan) { Plan = plan } : new(FanRequest.Release));
+        if (!status.IsTurbo) return commands;
+        var fans = Managed(status.Fans).Select(f => f.Id).ToList();
+        if (fans.Count == 0) commands.Add(new(FanRequest.EndTurbo));
+        else commands.Add(new(FanRequest.Turbo) { Fans = fans, Minutes = status.TurboUntilUtc is { } until ? Math.Max(1, (int)Math.Ceiling((until - nowUtc).TotalMinutes)) : null });
+        return commands;
+    }
+
     /// <returns>Nulo no perfil da BIOS ou sem nenhuma ventoinha para controlar.</returns>
     public FanPlan? PlanFor(FanProfile profile, IEnumerable<FanStatus> fans, double? limit)
     {

@@ -349,8 +349,8 @@ public sealed class FanEngine(IFanHardware hardware)
         { Stopped: true } => FanState.Stopped,
         { Owned: true, Confirmed: true, Restores: 0 } => FanState.Controlled,
         { Owned: true, Restores: 0 } => FanState.Applying,
-        { Reading.Rpm: 0 } => FanState.NoRotation,
         { Reading.CanControl: false } => FanState.ReadOnly,
+        { Reading.Rpm: 0 } => FanState.NoRotation,
         _ => FanState.Automatic,
     };
 }

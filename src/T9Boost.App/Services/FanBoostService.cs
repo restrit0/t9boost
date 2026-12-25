@@ -137,7 +137,8 @@ public sealed class FanBoostService : IDisposable
     /// <summary>Reenvia o perfil em uso depois de uma mudança nas preferências.</summary>
     public void Refresh()
     {
-        if (Status is { Profile: not FanProfile.Bios } status) Send(status.Profile);
+        if (Status is not { } status) return;
+        foreach (var command in Options.Update(status, _hub.Latest?.Sample.CpuLimit?.Celsius, DateTime.UtcNow)) Require(_session.Send(command));
     }
 
     /// <summary>Na abertura: o T9Boost pode ter sido fechado à força com o controle ativo.</summary>
