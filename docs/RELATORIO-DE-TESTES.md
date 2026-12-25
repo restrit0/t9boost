@@ -2,7 +2,7 @@
 
 ## 0.1.0-beta.13
 
-GitHub Actions, em 25/12/2026, nas mesmas máquinas da versão anterior.
+GitHub Actions, em 25/12/2026, nas mesmas máquinas da versão anterior. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
 
 - Testes automatizados aprovados: 309 do núcleo e 100 do Windows, nenhum reprovado ou ignorado. Autoteste da interface e ciclo do Windows Glass aprovados.
 - Fan Boost, com controlador simulado só nos testes: curvas, proteção, recusa da placa-mãe, falha de leitura, conflito, suspensão, devolução e retirada de ventoinha durante o Turbo.
