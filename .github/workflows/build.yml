@@ -46,7 +46,7 @@ jobs:
             if ($LASTEXITCODE) { exit 1 }
           }
           # Nativo de propósito: é aberto como administrador sem aviso e não pode carregar o .NET com o ambiente do usuário.
-          dotnet publish src/T9Boost.Launcher -c Release -r win-x64 -p:PublishAot=true -p:DebugType=none -p:RestoreLockedMode=false -o publish
+          dotnet publish src/T9Boost.Launcher -c Release -r win-x64 --self-contained true -p:PublishAot=true -p:DebugType=none -p:RestoreLockedMode=false -o publish
           if ($LASTEXITCODE) { exit 1 }
           if ((Test-Path publish/T9Boost.Leitor.dll) -or -not (Test-Path publish/T9Boost.Leitor.exe)) { throw 'O iniciador do leitor não foi publicado como executável nativo.' }
           '{0:N1} MB em {1} arquivos' -f ((Get-ChildItem publish -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), (Get-ChildItem publish -Recurse -File).Count
