@@ -1,0 +1,90 @@
+name: Sonda temporária
+on:
+  push:
+    paths: [".github/workflows/sonda.yml"]
+permissions:
+  contents: read
+jobs:
+  energia:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - shell: pwsh
+        run: |
+          chcp 65001 | Out-Null
+          powercfg /list
+          powercfg /qh SCHEME_CURRENT SUB_PROCESSOR | Select-String -Pattern 'GUID|Index|Friendly' | Out-String -Width 200 | Set-Content q.txt
+          powercfg /qh SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 be337238-0d82-4146-a960-4f3749d470c7
+          powercfg /qh SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 36687f9e-e3a5-4dbf-b1dc-15eb381c6863
+          powercfg /qh SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 94d3a615-a899-4ac5-ae2b-e4d8f634367f
+          powercfg /qh SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 893dee8e-2bef-41e0-89c6-b55d0929964c
+          powercfg /qh SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 bc5038f7-23e0-4960-96da-33abaf5935ec
+          powercfg /aliases | Select-String 'PERFBOOST|PERFEPP|PROCTHROTTLE|SYSCOOLPOL|SUB_PROC'
+          typeperf -qx "Processor Information" | Select-String '_Total'
+          typeperf "\Processor Information(_Total)\% Performance Limit" "\Processor Information(_Total)\Performance Limit Flags" "\Processor Information(_Total)\% Processor Performance" -sc 3
+      - shell: pwsh
+        run: |
+          Set-Content prova.cs @'
+          using System; using System.Runtime.InteropServices; using System.Security.Principal;
+          class P {
+            [DllImport("powrprof")] static extern uint PowerGetActiveScheme(IntPtr r, out IntPtr s);
+            [DllImport("powrprof")] static extern uint PowerSetActiveScheme(IntPtr r, ref Guid s);
+            [DllImport("powrprof")] static extern uint PowerDuplicateScheme(IntPtr r, ref Guid s, ref IntPtr d);
+            [DllImport("powrprof")] static extern uint PowerDeleteScheme(IntPtr r, ref Guid s);
+            [DllImport("powrprof", CharSet=CharSet.Unicode)] static extern uint PowerWriteFriendlyName(IntPtr r, ref Guid s, IntPtr g, IntPtr t, string b, uint n);
+            [DllImport("powrprof")] static extern uint PowerWriteACValueIndex(IntPtr r, ref Guid s, ref Guid g, ref Guid t, uint v);
+            [DllImport("powrprof")] static extern uint PowerReadACValueIndex(IntPtr r, ref Guid s, ref Guid g, ref Guid t, out uint v);
+            [DllImport("powrprof")] static extern uint PowerGetUserConfiguredACPowerMode(out Guid g);
+            static void Main() {
+              Console.WriteLine("admin " + new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator));
+              IntPtr p; Console.WriteLine("ativo " + PowerGetActiveScheme(IntPtr.Zero, out p)); var o = Marshal.PtrToStructure<Guid>(p); Console.WriteLine(o);
+              var g = new Guid("54533251-82be-4824-96c1-47b60b740d00"); var b = new Guid("be337238-0d82-4146-a960-4f3749d470c7");
+              var mine = Guid.NewGuid(); var m = Marshal.AllocHGlobal(16); Marshal.StructureToPtr(mine, m, false);
+              Console.WriteLine("duplicar " + PowerDuplicateScheme(IntPtr.Zero, ref o, ref m)); Console.WriteLine(Marshal.PtrToStructure<Guid>(m) + " " + mine);
+              Console.WriteLine("nome " + PowerWriteFriendlyName(IntPtr.Zero, ref mine, IntPtr.Zero, IntPtr.Zero, "T9Boost prova", 28));
+              uint v; Console.WriteLine("ler " + PowerReadACValueIndex(IntPtr.Zero, ref mine, ref g, ref b, out v) + " = " + v);
+              Console.WriteLine("gravar " + PowerWriteACValueIndex(IntPtr.Zero, ref mine, ref g, ref b, 0));
+              Console.WriteLine("ler " + PowerReadACValueIndex(IntPtr.Zero, ref mine, ref g, ref b, out v) + " = " + v);
+              Console.WriteLine("ativar " + PowerSetActiveScheme(IntPtr.Zero, ref mine));
+              PowerGetActiveScheme(IntPtr.Zero, out p); Console.WriteLine("ativo agora " + Marshal.PtrToStructure<Guid>(p));
+              Console.WriteLine("apagar ativo " + PowerDeleteScheme(IntPtr.Zero, ref mine));
+              Console.WriteLine("voltar " + PowerSetActiveScheme(IntPtr.Zero, ref o));
+              Console.WriteLine("apagar " + PowerDeleteScheme(IntPtr.Zero, ref mine));
+              Console.WriteLine("ler apagado " + PowerReadACValueIndex(IntPtr.Zero, ref mine, ref g, ref b, out v) + " = " + v);
+              try { Guid u; Console.WriteLine("modo " + PowerGetUserConfiguredACPowerMode(out u) + " " + u); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+            }
+          }
+          '@
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo prova.cs
+          .\prova.exe
+          "--- usuário comum"
+          $senha = 'T9!' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+          net user t9comum $senha /add | Out-Null
+          New-Item C:\t9p -ItemType Directory -Force | Out-Null; Copy-Item prova.exe C:\t9p; icacls C:\t9p /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
+          $c = [pscredential]::new('t9comum', (ConvertTo-SecureString $senha -AsPlainText -Force))
+          Start-Process cmd.exe -ArgumentList '/c','C:\t9p\prova.exe > C:\t9p\s.txt 2>&1' -Credential $c -WorkingDirectory C:\t9p -Wait
+          Get-Content C:\t9p\s.txt
+  paginas:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $a = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+          foreach ($p in 'options-for-perf-state-engine-perfboostmode','options-for-perf-state-engine-perfenergypreference','options-for-perf-state-engine-perfepp','static-configuration-options-for-the-performance-state-engine','configure-processor-power-management-options') {
+            "=== $p"
+            try { $t = (Invoke-WebRequest "https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/$p" -UserAgent $a -TimeoutSec 30).Content
+              $t = $t -replace '(?s)<script.*?</script>|<style.*?</style>','' -replace '<[^>]+>',' ' -replace '\s+',' '; $i = [Math]::Max(0,$t.IndexOf('Applies to')); $t.Substring($i, [Math]::Min(6000,$t.Length-$i)) } catch { "$_" }
+          }
+          $txt = (Get-ChildItem 'C:\Program Files\Git' -Recurse -Filter pdftotext.exe | Select-Object -First 1).FullName; "pdftotext $txt"
+          foreach ($u in 'https://www.gigabyte.com/FileUpload/Global/WebPage/954/images/B550_A520%20BIOS_e_Web.pdf','https://www.amd.com/content/dam/amd/en/documents/products/software-tools/faq-curve-optimizer.pdf','https://download.gigabyte.com/FileList/Manual/mb_manual_b550m-aorus-elite_1001_e.pdf') {
+            "=== $u"
+            curl.exe -sSL -m 60 -A $a -o d.pdf -w "%{http_code} %{size_download}`n" $u
+            & $txt -layout -enc UTF-8 d.pdf d.txt 2>$null
+            if (Test-Path d.txt) { $l = Get-Content d.txt; "$($l.Count) linhas"; $l | Select-String -Pattern 'Overdrive|PBO|Curve|Eco|AMD Overclocking|AMD CBS|Smart Fan|Tweaker|Advanced CPU|Core Performance Boost|Restart to|<Delete>|PPT|Load Optimized|Clear CMOS|Q-Flash|F7|Settings\\' -Context 1,2 | Select-Object -First 90 | ForEach-Object { $_.ToString() }; Remove-Item d.txt }
+          }
+          foreach ($u in 'https://www.amd.com/en/products/processors/desktops/ryzen/5000-series/amd-ryzen-7-5800x.html','https://docs.amd.com/r/en-US/68886-ryzen-master-user-guide/CPU','https://www.amd.com/en/products/software/ryzen-master.html') {
+            "=== $u"
+            try { $t = (Invoke-WebRequest $u -UserAgent $a -TimeoutSec 40).Content -replace '(?s)<script.*?</script>|<style.*?</style>','' -replace '<[^>]+>',' ' -replace '\s+',' '; [regex]::Matches($t,'(?i).{0,160}(Tjmax|Max\. Operating Temp|Eco.?Mode|Curve Optimizer|Default TDP|Unlocked).{0,260}') | Select-Object -First 12 | ForEach-Object Value } catch { "$_" }
+          }
