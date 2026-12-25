@@ -203,6 +203,25 @@ public sealed class OverlayTests
         Assert.Equal((0, 0), OverlayPlacement.Resolve(new() { Corner = ScreenCorner.Free, X = double.NaN, Y = -4 }, Main, 350, 110));
     }
 
+    [Theory]
+    [InlineData(null, CpuDriverStatus.Missing)]
+    [InlineData("texto", CpuDriverStatus.Missing)]
+    [InlineData("2.0.1.0", CpuDriverStatus.Outdated)]
+    [InlineData("2.1.0.0", CpuDriverStatus.Ready)]
+    [InlineData("2.2.0.0", CpuDriverStatus.Ready)]
+    public void Driver_do_processador_e_classificado_pela_versao(string? registered, CpuDriverStatus expected) => Assert.Equal(expected, CpuDriver.Classify(registered));
+
+    [Fact]
+    public void Ajuste_de_uma_versao_mais_nova_nao_impede_o_T9Recovery()
+    {
+        using var box = new Sandbox();
+        var changes = new Core.Recovery.ChangeStore(box.Database);
+        var driver = changes.Add(Core.Recovery.ChangeKind.Driver, "PawnIO", "PawnIO", "", "2.2.0");
+        changes.Add(Core.Recovery.ChangeKind.Startup, "Outro", "x", "", "");
+        box.Database.Execute("UPDATE changes SET kind='Futuro' WHERE name='Outro'");
+        Assert.Equal(driver.Id, Assert.Single(changes.Active()).Id);
+    }
+
     [Fact]
     public void Inicializacao_com_o_Windows_e_ligada_uma_unica_vez_para_quem_ja_usava()
     {

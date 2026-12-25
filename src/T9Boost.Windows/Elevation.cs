@@ -22,6 +22,12 @@ public enum ElevatedOperation
     /// <summary>Lê temperatura e consumo do processador até o canal ser fechado. Não altera nada.</summary>
     CpuSensors,
 
+    /// <summary>Instala o driver fixado em <see cref="Core.Performance.CpuDriver"/>, se ele faltar, e segue com a leitura acima.</summary>
+    CpuDriverInstall,
+
+    /// <summary>Remove o driver, somente se foi o T9Boost que o instalou.</summary>
+    CpuDriverRemove,
+
     /// <summary>
     /// Inclui o usuário do T9Boost no grupo do Windows que pode medir FPS, o que vale a partir da próxima entrada, e mede enquanto isso.
     /// Pelo canal recebe apenas o número do processo a medir. Desfeito pela operação seguinte.
@@ -83,6 +89,7 @@ public static partial class ElevatedProtocol
         {
             ElevatedOperation.Clean => rules.Length > 0 && rules.All(r => CleaningCatalog.Find(r) is { RequiresElevation: true }),
             ElevatedOperation.GlassApply => !simulate && Core.Glass.GlassPlan.FromTokens(rules) is not null,
+            ElevatedOperation.CpuDriverInstall or ElevatedOperation.CpuDriverRemove => !simulate && rules.Length == 0,
             _ => rules.Length == 0,
         };
         if (!accepted) return null;

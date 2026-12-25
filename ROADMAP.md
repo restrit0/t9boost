@@ -23,6 +23,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 ## 0.1: ajustes pedidos depois do uso
 
 - [x] Painel flutuante abre junto com o Windows (beta.9)
+- [x] Temperatura do processador com instalação guiada do leitor (beta.10)
 
 ## 1.0: central de análise e otimização
 
@@ -67,7 +68,7 @@ Pedido de 24/12/2026, entregue por etapas. Cada etapa sai em uma versão testada
 ## Problemas e limitações conhecidos
 
 - Sem certificado de assinatura de código: o SmartScreen avisa na primeira execução.
-- A temperatura do processador depende do driver PawnIO, que o T9Boost não instala. Sem ele, aparece como não disponível.
+- A temperatura do processador depende do driver PawnIO, instalado só quando o usuário pede. Sem ele, o painel oferece **ver °C**.
 - Limites térmicos da AMD só para modelos confirmados; ampliar a tabela quando houver acesso às especificações.
 - O painel não aparece em tela cheia exclusiva.
 - Em muitos computadores o Windows não atualiza a data de último acesso. Nesse caso a confiança do item é menor e a interface informa.

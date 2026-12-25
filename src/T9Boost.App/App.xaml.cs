@@ -42,6 +42,11 @@ public partial class App : Application
         ApplyTheme(_services.Settings.Current.LightTheme);
         _services.Settings.Changed += s => ApplyTheme(s.LightTheme);
         _services.Overlay = new OverlayController(_services);
+        _services.CpuTemperatureRequested = () =>
+        {
+            ShowWindow();
+            _ = _services.CpuTemperature.ActivateAsync(Model);
+        };
         if (_selfTest is not null)
         {
             _ = new SelfTest(this, _services, _selfTest).RunAsync();

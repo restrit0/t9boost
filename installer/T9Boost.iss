@@ -138,7 +138,14 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Dados: String;
+  Codigo: Integer;
 begin
+  { Outros programas podem usar o driver de temperatura: só sai se o T9Boost o instalou e o usuário concordar. }
+  if (CurUninstallStep = usUninstall) and not UninstallSilent and RegKeyExists(HKLM64, 'SOFTWARE\T9Boost\PawnIO') then
+    if MsgBox('Deseja remover também o driver PawnIO, que o T9Boost instalou para ler a temperatura do processador?' + #13#10#13#10 +
+      'Se outro programa de temperatura ou de ventoinhas passou a usá-lo, responda Não.', mbConfirmation, MB_YESNO) = IDYES then
+      if not Exec(ExpandConstant('{app}\T9Boost.exe'), '--remover-driver', '', SW_HIDE, ewWaitUntilTerminated, Codigo) or (Codigo <> 0) then
+        MsgBox('O driver não foi removido. Remova o PawnIO em Aplicativos instalados.', mbInformation, MB_OK);
   if (CurUninstallStep <> usPostUninstall) or UninstallSilent then
     Exit;
   Dados := ExpandConstant('{localappdata}\T9Boost');

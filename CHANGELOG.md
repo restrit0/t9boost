@@ -2,6 +2,17 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.10
+
+**Temperatura do processador**
+
+- Clique em **ver °C**, embaixo da CPU no painel, e o T9Boost instala o leitor para você. A temperatura aparece na mesma hora, com uma única autorização do Windows.
+- Usa o **PawnIO**, driver gratuito e de código aberto, assinado pela Microsoft. Vem do endereço oficial e é conferido antes de instalar.
+- **Dá para desfazer** em **Configurações > Painel flutuante > Remover leitor** ou no **T9Recovery**. Um PawnIO que já era seu nunca é removido.
+- Nada é instalado ou removido com um jogo aberto.
+- Correção: um PawnIO instalado com o T9Boost aberto só era percebido depois de reabrir o aplicativo.
+- Se o processador não informar a temperatura, o painel agora explica em vez de ficar esperando.
+
 ## 0.1.0-beta.9
 
 **Painel flutuante com o Windows**

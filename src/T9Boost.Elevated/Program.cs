@@ -39,6 +39,8 @@ internal static partial class Program
                     case ElevatedOperation.Clean: Clean(request, Send); break;
                     case ElevatedOperation.DriveHealth: Send(new() { Drives = DriveHealthReader.Read() }); break;
                     case ElevatedOperation.CpuSensors: CpuSensors.Stream(reading => Send(new() { Cpu = reading })); break;
+                    case ElevatedOperation.CpuDriverInstall: InstallCpuDriver(Send); break;
+                    case ElevatedOperation.CpuDriverRemove: CpuDriverInstaller.Remove(); break;
                     case ElevatedOperation.MeasureFrames: FrameServer.Run(pipe, Send); break;
                     case ElevatedOperation.RevokeFrameCapture: FrameCapturePermission.Set(pipe.SafePipeHandle, allowed: false); break;
                     case ElevatedOperation.GlassApply: ApplyGlass(request, Send); break;
@@ -85,6 +87,13 @@ internal static partial class Program
     {
         using var http = new HttpClient();
         InstalledGlass.ApplyAsync(request.Rules, http, new Relay(text => send(new() { Progress = text })), default).GetAwaiter().GetResult();
+    }
+
+    private static void InstallCpuDriver(Action<ElevatedMessage> send)
+    {
+        using (var http = new HttpClient())
+            CpuDriverInstaller.InstallAsync(http, new Relay(text => send(new() { Progress = text })), default).GetAwaiter().GetResult();
+        CpuSensors.Stream(reading => send(new() { Cpu = reading }));
     }
 
     private static RuleResult ComponentStore(CleaningRule rule, bool simulate, IProgress<string> progress)

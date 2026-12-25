@@ -201,6 +201,7 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
     [ObservableProperty] private string _framesAction = "";
     [ObservableProperty] private string _sensorNote = "";
     [ObservableProperty] private string _sensorAction = "";
+    [ObservableProperty] private bool _canRemoveDriver;
 
     public override void OnShown()
     {
@@ -243,30 +244,23 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
     });
 
     [RelayCommand]
-    private async Task Sensor()
+    private Task Sensor()
     {
-        if (O.ReadCpuTemperature && Services.CpuSensor.State is CpuSensorState.Running or CpuSensorState.Starting)
+        if (Services.CpuSensor.State is CpuSensorState.Running or CpuSensorState.Starting)
         {
-            Set(o => o with { ReadCpuTemperature = false });
-            Services.CpuSensor.Stop();
-            return;
+            Services.CpuTemperature.Deactivate();
+            return Task.CompletedTask;
         }
 
-        if (!CpuSensors.IsDriverInstalled)
-        {
-            if (await Ui.ConfirmAsync(new("A temperatura do processador precisa de um driver", "O Windows não oferece essa leitura. Ela depende do PawnIO, um driver assinado e de código aberto, feito por terceiros. O T9Boost não instala drivers: se quiser, você baixa e instala pelo site oficial e depois volta aqui.",
-                    [new("Versão mínima", CpuSensors.MinimumDriver.ToString()), new("Sem ele", "Todo o resto do painel funciona")], "Abrir site oficial",
-                    Footnote: "Alguns anticheats, como o do FACEIT, já recusaram versões antigas deste driver. Se você joga nessas plataformas, confira antes. Para remover, use Aplicativos instalados no Windows.")))
-                _ = Shell.OpenTool("https://pawnio.eu/");
-            Refresh();
-            return;
-        }
-
-        if (!O.ReadCpuTemperature && !await Ui.ConfirmAsync(new("Ler a temperatura do processador?", "Um processo pequeno do T9Boost, só de leitura, precisa rodar como administrador enquanto o T9Boost estiver aberto.",
-                [new("Aviso do Windows", "Uma vez a cada abertura do T9Boost"), new("Durante jogos", "O aviso nunca aparece")], "Ativar"))) return;
-        Set(o => o with { ReadCpuTemperature = true });
-        Services.CpuSensor.Start();
+        return Services.CpuTemperature.ActivateAsync(Ui);
     }
+
+    [RelayCommand]
+    private Task RemoveDriver() => RunAsync("Removendo o leitor de temperatura...", async _ =>
+    {
+        await Services.CpuTemperature.RemoveAsync(Ui);
+        Refresh();
+    });
 
     private void OnChanged() => _dispatcher.BeginInvoke(Refresh);
 
@@ -283,15 +277,17 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
             (CaptureAccess.NeedsSignIn, _) => ("Autorizada. Até você reiniciar o PC, o Windows pergunta a cada abertura do T9Boost.", "Ativar agora"),
             _ => ("Falta a sua autorização. O FPS aparece na hora.", "Autorizar"),
         };
-        (SensorNote, SensorAction) = !CpuSensors.IsDriverInstalled ? ("Não disponível: depende de um driver que o T9Boost não instala.", "Saiba como")
-            : Services.CpuSensor.State switch
-            {
-                CpuSensorState.Running => ("Ativa.", "Desativar"),
-                CpuSensorState.Starting => ("Aguardando a autorização do Windows.", "Cancelar"),
-                CpuSensorState.Declined => ("A autorização de administrador não foi concedida.", "Tentar de novo"),
-                CpuSensorState.Failed => ("O processador não respondeu. Os detalhes estão no registro local.", "Tentar de novo"),
-                _ => ("Desligada.", "Ativar"),
-            };
+        CanRemoveDriver = CpuDriverInstaller.IsOurs && Services.CpuSensor.State != CpuSensorState.Starting;
+        (SensorNote, SensorAction) = (Services.CpuSensor.State, CpuDriverInstaller.Status) switch
+        {
+            (CpuSensorState.Running, _) => ("Ativa. O Windows pede a sua autorização toda vez que o T9Boost abre.", "Desativar"),
+            (CpuSensorState.Starting, _) => (Services.CpuSensor.Step ?? "Aguardando a autorização do Windows e a primeira leitura.", "Cancelar"),
+            (CpuSensorState.Declined, _) => ("A autorização de administrador não foi concedida.", "Tentar de novo"),
+            (CpuSensorState.Failed, _) => (Services.CpuSensor.Error ?? "O leitor não respondeu.", "Tentar de novo"),
+            (_, CpuDriverStatus.Missing) => ("O Windows não oferece esta leitura. O T9Boost instala o leitor para você, com a sua autorização.", "Instalar e ativar"),
+            (_, CpuDriverStatus.Outdated) => ("Há uma versão antiga do PawnIO, instalada por outro programa. Atualize por ele ou remova o PawnIO em Aplicativos instalados.", ""),
+            _ => ("Desligada.", "Ativar"),
+        };
         HotkeyNote = O.Hotkey.Length == 0 ? "Sem atalho. Clique no campo e pressione a combinação." : Services.Overlay.IsHotkeyRegistered || !O.Enabled ? "Mostra ou oculta o painel, inclusive durante o jogo. Apague com Backspace." : "Outro programa já usa esta combinação. Escolha outra.";
         OnPropertyChanged(string.Empty);
     }

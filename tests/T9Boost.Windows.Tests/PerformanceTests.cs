@@ -216,6 +216,36 @@ public sealed class CaptureTests
         Assert.Contains(messages, m => m.Error?.Contains("PawnIO", StringComparison.Ordinal) == true);
     }
 
+    /// <summary>Instala um driver de verdade: só na máquina descartável do pipeline.</summary>
+    [WindowsFact(NeedsElevatedHelper = "Exige T9BOOST_PUBLISH com o T9Boost publicado.")]
+    public async Task Driver_oficial_e_instalado_usado_e_removido_e_o_do_usuario_fica()
+    {
+        if (Environment.GetEnvironmentVariable("CI") != "true") return;
+        Assert.Equal(CpuDriverStatus.Missing, CpuDriverInstaller.Status);
+        var runner = new ElevatedRunner(ElevatedTests.HelperDirectory!);
+        using var session = new CpuSensorSession(runner);
+        var state = await session.InstallAsync().WaitAsync(TimeSpan.FromSeconds(100));
+        Assert.True(CpuDriverInstaller.Status == CpuDriverStatus.Ready, $"{state}: {session.Error}");
+        Assert.True(CpuDriverInstaller.IsOurs);
+        // Máquinas virtuais costumam esconder o sensor. As duas respostas honestas são um valor plausível ou a explicação.
+        if (state == CpuSensorState.Running) Assert.InRange(session.Current!.Temperature, 1, 125);
+        else Assert.Equal("O driver está ativo, mas este processador não informou a temperatura.", session.Error);
+        await session.StopAsync();
+        Assert.Empty(Directory.GetFiles(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp"), "PawnIO_setup.exe", SearchOption.AllDirectories));
+
+        // Sem a marca do T9Boost, o driver é do usuário e não sai.
+        Microsoft.Win32.Registry.LocalMachine.DeleteSubKeyTree(@"SOFTWARE\T9Boost\PawnIO");
+        Assert.DoesNotContain(await runner.RunAsync(ElevatedOperation.CpuDriverRemove, [], false, null, default), m => m.Error is not null);
+        Assert.Equal(CpuDriverStatus.Ready, CpuDriverInstaller.Status);
+
+        using (var key = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(@"SOFTWARE\T9Boost\PawnIO")) key.SetValue("Versao", "2.2.0.0");
+        Assert.DoesNotContain(await runner.RunAsync(ElevatedOperation.CpuDriverRemove, [], false, null, default), m => m.Error is not null);
+        Assert.Equal(CpuDriverStatus.Missing, CpuDriverInstaller.Status);
+        Assert.False(CpuDriverInstaller.IsOurs);
+        using var left = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\T9Boost\PawnIO");
+        Assert.Null(left);
+    }
+
     [Fact]
     public void Sem_o_medidor_o_acesso_e_informado_como_ausente() => Assert.Equal(CaptureAccess.Missing, new FrameCapture(Path.GetTempPath()).Access);
 

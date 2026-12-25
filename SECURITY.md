@@ -7,6 +7,7 @@ Use [Security > Report a vulnerability](https://github.com/restrit0/t9boost/secu
 ## O que o T9Boost garante
 
 - **Privilégio mínimo.** O aplicativo roda como usuário comum. Operações administrativas abrem um processo separado, com aviso do Windows, que aceita somente operações enumeradas e identificadores de regras. Ele não recebe caminhos nem comandos.
+- **Driver.** O único que o T9Boost instala é o PawnIO, para a temperatura do processador, e só quando você pede. Versão, endereço, SHA-256 e assinante são fixados no código; o arquivo é conferido em uma pasta em que só administradores escrevem. Detalhes em [docs/PAINEL-FLUTUANTE.md](docs/PAINEL-FLUTUANTE.md#temperatura-do-processador).
 - **Escopo restrito.** Só pastas autorizadas são analisadas. Links simbólicos, junctions e pontos de montagem não são seguidos, e o caminho real é conferido antes de cada operação.
 - **Sem perda silenciosa.** Arquivos do usuário vão para a quarentena com registro prévio. A restauração nunca sobrescreve.
 - **Quarentena privada.** A pasta dá acesso somente ao usuário, ao sistema e aos administradores.

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Runtime.InteropServices;
 using T9Boost.App.Services;
 using T9Boost.Core.Common;
@@ -45,6 +46,20 @@ public static partial class Program
 
         if (args is [Windows.Glass.WindowsInterface.RunArgument]) return GlassCommands.Run(remove: false);
         if (args is ["--remover-glass"]) return GlassCommands.Run(remove: true);
+        if (args is ["--remover-driver"])
+        {
+            // Usado pelo desinstalador, que já é administrador e já perguntou.
+            try
+            {
+                CpuDriverInstaller.Remove();
+                return 0;
+            }
+            catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or System.Security.SecurityException or System.ComponentModel.Win32Exception)
+            {
+                return 1;
+            }
+        }
+
         if (args is ["--autoteste-glass", var results, var stage]) return GlassSelfTest.Run(results, stage);
 
         using var mutex = new Mutex(initiallyOwned: true, MutexName, out var first);

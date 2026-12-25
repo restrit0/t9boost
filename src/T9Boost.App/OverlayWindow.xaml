@@ -65,7 +65,10 @@
                         </Button>
                     </StackPanel>
                     <StackPanel>
-                        <TextBlock Style="{StaticResource Label}" Text="CPU" /><TextBlock Style="{StaticResource Value}" Text="{Binding Cpu}" /><ContentPresenter Content="{Binding CpuTemperature}" ContentTemplate="{StaticResource Temperature}" />
+                        <TextBlock Style="{StaticResource Label}" Text="CPU" /><TextBlock Style="{StaticResource Value}" Text="{Binding Cpu}" /><ContentPresenter Content="{Binding CpuTemperature}" ContentTemplate="{StaticResource Temperature}" Visibility="{Binding NeedsCpuSensor, Converter={StaticResource Show}, ConverterParameter=not}" />
+                        <Button x:Name="ActivateCpu" Command="{Binding ActivateCpuCommand}" Focusable="False" Cursor="Hand" HorizontalAlignment="Center" ToolTip="{Binding CpuTemperature.Tip}" AutomationProperties.Name="Mostrar a temperatura do processador" Visibility="{Binding NeedsCpuSensor, Converter={StaticResource Show}}">
+                            <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="6,0"><TextBlock Style="{StaticResource Detail}" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" TextDecorations="Underline" Text="ver °C" /></Border></ControlTemplate></Button.Template>
+                        </Button>
                     </StackPanel>
                     <StackPanel>
                         <TextBlock Style="{StaticResource Label}" Text="GPU" /><TextBlock Style="{StaticResource Value}" Text="{Binding Gpu}" /><ContentPresenter Content="{Binding GpuTemperature}" ContentTemplate="{StaticResource Temperature}" />

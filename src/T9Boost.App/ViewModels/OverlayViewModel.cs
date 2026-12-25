@@ -52,6 +52,7 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
     [ObservableProperty] private string _fpsDetail = "sem jogo";
     [ObservableProperty] private string _fpsTip = "";
     [ObservableProperty] private bool _needsPermission;
+    [ObservableProperty] private bool _needsCpuSensor;
     [ObservableProperty] private string _cpu = "—";
     [ObservableProperty] private string _gpu = "—";
     [ObservableProperty] private string _memory = "—";
@@ -90,6 +91,15 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
     }
 
     [RelayCommand] private void Authorize() => services.FrameSession.Start();
+
+    /// <summary>Com tudo já autorizado antes, só falta o aviso do Windows. Na primeira vez, a janela principal explica o que será instalado.</summary>
+    [RelayCommand]
+    private void ActivateCpu()
+    {
+        if (services.Settings.Current.Overlay.ReadCpuTemperature && CpuSensors.IsDriverInstalled) services.CpuSensor.Start();
+        else services.CpuTemperatureRequested?.Invoke();
+    }
+
     [RelayCommand] private void Close() => controller.Close();
     [RelayCommand] private void ToggleMinimized() => controller.Save(o => o with { IsMinimized = !o.IsMinimized });
 
@@ -120,6 +130,7 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
         Memory = Percent(s.Memory?.UsedPercent);
         MemoryDetail = s.Memory is { } m ? $"{m.Used / 1073741824.0:0.0} GB" : "N/D";
         CpuTemperature.Set(state.Cpu, MissingCpu(), IsExpanded);
+        NeedsCpuSensor = state.Cpu.Current is null && services.CpuSensor.State is (CpuSensorState.Off or CpuSensorState.Declined);
         GpuTemperature.Set(state.Gpu, "A placa de vídeo não informou a temperatura.", IsExpanded);
         IsBoosting = state.Activity is not null;
         Status = state.Activity is { } game ? $"{game.Name}: análises do T9Boost suspensas" : "Nenhum jogo aberto";
@@ -138,9 +149,12 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
         _ => ("—", "aguardando", "O jogo ainda não apresentou quadros."),
     };
 
-    private string MissingCpu() => services.CpuSensor.State == CpuSensorState.Starting ? "Aguardando a primeira leitura."
-        : !CpuSensors.IsDriverInstalled ? "O Windows não informa esta temperatura sem um driver. Veja em Configurações, Painel flutuante."
-        : "Leitura desligada. Ative em Configurações, Painel flutuante.";
+    private string MissingCpu() => services.CpuSensor.State switch
+    {
+        CpuSensorState.Starting => services.CpuSensor.Step ?? "Aguardando a primeira leitura.",
+        CpuSensorState.Failed => services.CpuSensor.Error ?? "O leitor não respondeu.",
+        _ => "Clique para mostrar a temperatura do processador. O Windows pede a sua autorização.",
+    };
 
     private static string DescribeExtras(OverlaySettings o, PerformanceState state)
     {

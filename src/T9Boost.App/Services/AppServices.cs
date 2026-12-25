@@ -45,6 +45,7 @@ public sealed class AppServices : IDisposable
         CpuSensor = new CpuSensorSession(Elevated);
         Monitor.CpuSensor = () => CpuSensor.Current;
         Performance = new PerformanceHub(Feed, Settings, Guard, Capture, FrameSession, Sessions, CpuSensor);
+        CpuTemperature = new CpuTemperatureSetup(this);
         Glass = new GlassService(paths, Settings, Changes, Journal, Guard, Elevated);
         Guard.Added = () => Settings.Current.AddedGames;
         Guard.Ignored = () => Settings.Current.IgnoredGames;
@@ -83,7 +84,11 @@ public sealed class AppServices : IDisposable
     public ElevatedFrameSession FrameSession { get; }
     public CpuSensorSession CpuSensor { get; }
     public PerformanceHub Performance { get; }
+    public CpuTemperatureSetup CpuTemperature { get; }
     public GlassService Glass { get; }
+
+    /// <summary>Abre a janela principal na instalação do leitor de temperatura. Definido junto com a interface.</summary>
+    public Action? CpuTemperatureRequested { get; set; }
 
     /// <summary>Painel flutuante. Criado junto com a interface.</summary>
     public OverlayController Overlay { get; internal set; } = null!;

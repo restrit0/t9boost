@@ -9,6 +9,9 @@ public enum ChangeKind
 
     /// <summary>Aparência do Windows alterada pelo Windows Glass.</summary>
     Glass,
+
+    /// <summary>Driver de leitura da temperatura do processador, instalado a pedido do usuário.</summary>
+    Driver,
 }
 
 /// <summary>Ajuste de configuração, com o valor anterior para que possa ser desfeito.</summary>
@@ -18,6 +21,9 @@ public sealed record SettingChange(string Id, ChangeKind Kind, string Name, stri
 /// <summary>Registra cada ajuste antes de ele acontecer.</summary>
 public sealed class ChangeStore(Database database)
 {
+    /// <summary>Um ajuste criado por uma versão mais nova é ignorado, e não apagado, depois de voltar para esta.</summary>
+    private static readonly string Known = string.Join(',', Enum.GetNames<ChangeKind>().Select(k => $"'{k}'"));
+
     private const string Columns = "id, kind, name, target, original, applied, created_utc, reverted_utc";
 
     public SettingChange Add(ChangeKind kind, string name, string target, string original, string applied)
@@ -33,6 +39,6 @@ public sealed class ChangeStore(Database database)
 
     public void MarkReverted(string id) => database.Execute("UPDATE changes SET reverted_utc=$t WHERE id=$i", ("$t", DateTime.UtcNow.Ticks), ("$i", id));
 
-    public IReadOnlyList<SettingChange> Active() => database.Query($"SELECT {Columns} FROM changes WHERE reverted_utc IS NULL ORDER BY created_utc DESC",
+    public IReadOnlyList<SettingChange> Active() => database.Query($"SELECT {Columns} FROM changes WHERE reverted_utc IS NULL AND kind IN ({Known}) ORDER BY created_utc DESC",
         r => new SettingChange(r.GetString(0), Enum.Parse<ChangeKind>(r.GetString(1)), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5), Database.FromTicks(r.GetInt64(6)), null));
 }

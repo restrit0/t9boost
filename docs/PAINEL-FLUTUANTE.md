@@ -10,7 +10,7 @@ Janela comum do Windows, fora do processo do jogo. Não há injeção de DLL, le
 | CPU, GPU e memória | Monitoramento que o T9Boost já tinha (`LiveMonitor`) | Nada |
 | Temperatura da GPU | LibreHardwareMonitor, pela biblioteca do driver de vídeo | Nada |
 | Limite e redução por temperatura da GPU | NVML, da NVIDIA | Placa NVIDIA |
-| Temperatura da CPU | LibreHardwareMonitor com o driver PawnIO 2.1.0 ou mais novo | PawnIO instalado por você e autorização de administrador |
+| Temperatura da CPU | LibreHardwareMonitor com o driver PawnIO 2.1.0 ou mais novo | PawnIO, instalado com a sua autorização, e administrador |
 | Temperatura dos discos | Consulta de armazenamento do Windows | Unidade que a informe, em geral NVMe |
 
 Um valor que não pode ser lido aparece como `N/D` ou `—`, com o motivo ao passar o mouse.
@@ -40,9 +40,21 @@ net localgroup "Usuários de log de desempenho" SEU_USUARIO /delete
 
 ## Temperatura do processador
 
-O Windows não oferece essa leitura. Ela depende do [PawnIO](https://pawnio.eu/), driver assinado, de código aberto e de terceiros. **O T9Boost não o instala.** Com ele presente e a leitura ativada, um processo do T9Boost somente de leitura roda como administrador enquanto o aplicativo estiver aberto. O aviso do Windows aparece uma vez por abertura, nunca com um jogo aberto.
+O Windows não oferece essa leitura. Ela depende do [PawnIO](https://pawnio.eu/), driver de código aberto feito por terceiros e assinado pela Microsoft. O T9Boost o instala somente quando você clica em **ver °C** no painel, ou em **Instalar e ativar** nas Configurações, e confirma.
 
-O anticheat do FACEIT [já recusou versões do PawnIO](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/discussions/2195) anteriores à 2.1.0, por isso as antigas não são usadas. Se você joga em plataformas com anticheat próprio, confira antes de instalar.
+Como a instalação é feita:
+
+1. Um processo administrativo do T9Boost, autorizado por você, baixa a versão 2.2.0 do endereço oficial, para uma pasta em que só administradores escrevem.
+2. O arquivo só é executado se o SHA-256 for o fixado no T9Boost e a assinatura digital for do autor. Endereço, versão e hash não vêm de fora do aplicativo.
+3. O mesmo processo começa a ler, sem pedir outra autorização.
+
+Depois disso, um processo somente de leitura roda como administrador enquanto o T9Boost estiver aberto. O aviso do Windows aparece uma vez por abertura, nunca sozinho com um jogo aberto. O acesso ao driver continua restrito a administradores.
+
+- **Remover**: em **Remover leitor**, no T9Recovery ou ao desinstalar o T9Boost, que pergunta. É usado o desinstalador oficial, que para o driver e apaga a pasta e o registro; o Windows guarda uma cópia inativa do pacote no repositório de drivers.
+- **PawnIO que já existia**: é aproveitado e nunca é removido. Versões anteriores à 2.1.0 não são usadas.
+- **Com um jogo aberto**, nada é instalado ou removido.
+
+O FACEIT [recusava versões anteriores à 2.1.0](https://github.com/namazso/PawnIO.Setup/issues/1). Não há teste do T9Boost com FACEIT nem com VAC. Se você joga em plataformas com anticheat próprio, confira antes.
 
 ## Cores térmicas
 

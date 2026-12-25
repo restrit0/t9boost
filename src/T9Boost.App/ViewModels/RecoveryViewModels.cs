@@ -159,7 +159,12 @@ public sealed partial class QuarantineViewModel(AppServices services, IUserInter
 /// <summary>Um ajuste em vigor, descrito pelo efeito que ele tem.</summary>
 public sealed record ChangeRow(SettingChange Change)
 {
-    public string Title => Change.Kind == ChangeKind.Glass ? "Windows Glass: aparência do Windows alterada" : $"{Change.Name}: não abre mais com o Windows";
+    public string Title => Change.Kind switch
+    {
+        ChangeKind.Glass => "Windows Glass: aparência do Windows alterada",
+        ChangeKind.Driver => $"{Change.Name}: driver da temperatura do processador instalado",
+        _ => $"{Change.Name}: não abre mais com o Windows",
+    };
 }
 
 public sealed partial class RecoveryViewModel(AppServices services, IUserInterface ui) : RestoringViewModel(services, ui)
@@ -189,6 +194,13 @@ public sealed partial class RecoveryViewModel(AppServices services, IUserInterfa
                 await Services.Glass.DisableAsync();
                 Ui.Notify("Aparência original restaurada.", NoticeKind.Success);
             });
+            Reload();
+            return;
+        }
+
+        if (change.Kind == ChangeKind.Driver)
+        {
+            await RunAsync("Removendo o leitor de temperatura...", _ => Services.CpuTemperature.RemoveAsync(Ui));
             Reload();
             return;
         }

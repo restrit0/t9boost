@@ -132,6 +132,18 @@ Conferir (Aguardar { $null -ne (Get-Process PresentMon -ErrorAction SilentlyCont
 Conferir ((Get-Process T9Boost).MainWindowHandle -eq 0) 'não abre janela sobre o jogo'
 Stop-Process -Id $partida.Id
 
+Write-Host '== Driver de temperatura instalado pelo T9Boost'
+$pawnio = Join-Path $env:RUNNER_TEMP 'PawnIO_setup.exe'
+Invoke-WebRequest https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe -OutFile $pawnio
+Conferir ((Get-FileHash $pawnio).Hash -eq '1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032') 'instalador oficial do PawnIO confere'
+Conferir ((Executar $pawnio '-install', '-silent') -eq 0) 'driver instalado'
+$driver = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO'
+Conferir ((Executar $executavel '--remover-driver') -eq 0 -and (Test-Path $driver)) 'o driver que o usuário instalou não é removido'
+[void](New-Item 'HKLM:\SOFTWARE\T9Boost\PawnIO' -Force)
+Set-ItemProperty 'HKLM:\SOFTWARE\T9Boost\PawnIO' Versao '2.2.0.0'
+Conferir ((Executar $executavel '--remover-driver') -eq 0 -and -not (Test-Path $driver)) 'o driver que o T9Boost instalou é removido'
+Conferir (-not (Test-Path 'HKLM:\SOFTWARE\T9Boost')) 'nenhuma chave fica para trás'
+
 Write-Host '== Desinstalação com o aplicativo aberto'
 [void](Executar $executavel '--ativar-inicializacao')
 Conferir ($null -ne (Inicializacao)) 'inicialização registrada antes de desinstalar'

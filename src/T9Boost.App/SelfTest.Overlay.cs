@@ -46,6 +46,7 @@ internal sealed partial class SelfTest
         await PositionAsync();
         await InputAsync(focused);
         await AppearanceAsync();
+        await CpuTemperatureAsync();
         await LifecycleAsync();
     }
 
@@ -185,6 +186,49 @@ internal sealed partial class SelfTest
         for (var i = 0; i < 100 && services.FrameSession.State != FrameSessionState.Off; i++) await Task.Delay(100);
         Expect(services.FrameSession.State == FrameSessionState.Off, "A medição administrativa não terminou.");
         await services.Elevated.RunAsync(ElevatedOperation.RevokeFrameCapture, [], simulate: false, null, default);
+    }
+
+    /// <summary>Do clique no painel até desfazer no T9Recovery, com o driver de verdade. Só em máquina descartável.</summary>
+    private async Task CpuTemperatureAsync()
+    {
+        if (Environment.GetEnvironmentVariable("CI") != "true") return;
+        PanelModel.Show(services.Performance.Latest!);
+        Expect(PanelModel.NeedsCpuSensor, "O painel não ofereceu a temperatura do processador.");
+        CapturePanel("painel-10-ver-temperatura");
+        PanelModel.ActivateCpuCommand.Execute(null);
+        await Task.Delay(600);
+        Expect(app.Model.Dialog is not null, "O painel não abriu a explicação do leitor de temperatura.");
+        Capture("painel-11-instalar-leitor");
+        app.Model.AnswerCommand.Execute("false");
+        await Task.Delay(300);
+        Expect(CpuDriverInstaller.Status == CpuDriverStatus.Missing && services.Changes.Active().Count == 0, "Recusar a instalação do leitor alterou algo.");
+        PanelModel.ActivateCpuCommand.Execute(null);
+        await Task.Delay(400);
+        app.Model.AnswerCommand.Execute("true");
+        for (var i = 0; i < 700 && services.CpuSensor.State is CpuSensorState.Off or CpuSensorState.Starting; i++) await Task.Delay(100);
+        await Task.Delay(1500);
+        _measures["temperatura_cpu"] = $"{services.CpuSensor.State} {services.CpuSensor.Current?.Temperature:0} {services.CpuSensor.Error}";
+        Expect(CpuDriverInstaller.IsOurs, $"O leitor não foi instalado: {services.CpuSensor.Error}");
+        Expect(services.Settings.Current.Overlay.ReadCpuTemperature == (services.CpuSensor.State == CpuSensorState.Running), "A preferência não corresponde ao resultado da leitura.");
+        app.Model.Navigate("Settings");
+        await Task.Delay(400);
+        Scroll(app.Window!, 420);
+        await Task.Delay(300);
+        Capture("painel-12-leitor-instalado");
+        app.Model.Navigate("Recovery");
+        await Task.Delay(500);
+        Capture("painel-13-recovery-leitor");
+        var recovery = (RecoveryViewModel)app.Model.Page;
+        var row = recovery.Changes.FirstOrDefault(c => c.Change.Kind == Core.Recovery.ChangeKind.Driver);
+        Expect(row is not null, "O T9Recovery não mostra o driver instalado.");
+        if (row is null) return;
+        var removing = recovery.RevertCommand.ExecuteAsync(row);
+        await Task.Delay(400);
+        app.Model.AnswerCommand.Execute("true");
+        await removing;
+        Expect(CpuDriverInstaller.Status == CpuDriverStatus.Missing && services.Changes.Active().All(c => c.Kind != Core.Recovery.ChangeKind.Driver), "Desfazer no T9Recovery não removeu o driver.");
+        app.Model.Navigate("Home");
+        await Task.Delay(300);
     }
 
     private async Task LifecycleAsync()

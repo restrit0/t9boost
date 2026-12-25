@@ -52,3 +52,7 @@ OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
 ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
 OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+## PawnIO
+
+Driver de leitura do hardware, de namazso, sob a GPL-2.0 com exceção para programas que se comunicam com ele pela interface de dispositivo. O T9Boost não o distribui: baixa o instalador oficial, sem alterações, somente quando o usuário pede a temperatura do processador. Código em https://github.com/namazso/PawnIO.

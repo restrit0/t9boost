@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using LibreHardwareMonitor.Hardware;
-using LibreHardwareMonitor.PawnIo;
 using T9Boost.Core.Common;
 using T9Boost.Core.Performance;
 
@@ -128,15 +127,15 @@ public static unsafe class DriveTemperatureReader
 }
 
 /// <summary>
-/// Sensores do processador. Roda somente no processo administrativo e depende do driver PawnIO, assinado e instalado pelo próprio usuário:
-/// o T9Boost não distribui nem instala drivers.
+/// Sensores do processador. Roda somente no processo administrativo e depende do driver PawnIO, instalado pelo usuário ou, com a
+/// autorização dele, por <see cref="CpuDriverInstaller"/>.
 /// </summary>
 public static class CpuSensors
 {
-    /// <summary>As versões anteriores eram recusadas por alguns sistemas anticheat.</summary>
-    public static readonly Version MinimumDriver = new(2, 1, 0);
+    /// <summary>Leituras seguidas sem resposta até concluir que o processador não informa a temperatura.</summary>
+    private const int MaximumSilence = 15;
 
-    public static bool IsDriverInstalled => PawnIo.IsInstalled && PawnIo.Version >= MinimumDriver;
+    public static bool IsDriverInstalled => CpuDriverInstaller.Status == CpuDriverStatus.Ready;
 
     /// <summary>Envia uma leitura por segundo até o canal ser fechado por quem pediu.</summary>
     public static void Stream(Action<CpuReading?> send)
@@ -147,10 +146,14 @@ public static class CpuSensors
         {
             computer.Open();
             var cpu = computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Cpu) ?? throw new InvalidOperationException("O processador não foi reconhecido.");
+            var (answered, silent) = (false, 0);
             while (true)
             {
                 cpu.Update();
-                send(Read([.. cpu.Sensors.Where(s => s.Value is { } v && float.IsFinite(v)).Select(s => (s.SensorType == SensorType.Temperature, s.SensorType == SensorType.Power, s.Name, (double)s.Value!.Value))]));
+                var reading = Read([.. cpu.Sensors.Where(s => s.Value is { } v && float.IsFinite(v)).Select(s => (s.SensorType == SensorType.Temperature, s.SensorType == SensorType.Power, s.Name, (double)s.Value!.Value))]);
+                answered |= reading is not null;
+                if (!answered && ++silent == MaximumSilence) throw new InvalidOperationException("O driver está ativo, mas este processador não informou a temperatura.");
+                send(reading);
                 Thread.Sleep(1000);
             }
         }
@@ -189,22 +192,63 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
     private (CpuReading Reading, long Stamp)? _last;
 
     public CpuSensorState State { get; private set; }
+
+    /// <summary>Motivo da última falha, pronto para o usuário.</summary>
+    public string? Error { get; private set; }
+
+    /// <summary>Etapa da instalação em andamento.</summary>
+    public string? Step { get; private set; }
+
     public event Action? Changed;
 
     /// <summary>Uma leitura antiga não é repetida como se fosse atual.</summary>
     public CpuReading? Current => _last is { } last && System.Diagnostics.Stopwatch.GetElapsedTime(last.Stamp) < TimeSpan.FromSeconds(5) ? last.Reading : null;
 
-    public void Start()
+    public void Start() => Begin(install: false);
+
+    /// <summary>Instala o driver, se faltar, e começa a ler, tudo com uma única autorização. Termina na primeira leitura ou na falha.</summary>
+    public async Task<CpuSensorState> InstallAsync()
+    {
+        await _run.ConfigureAwait(false);
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Check()
+        {
+            if (State != CpuSensorState.Starting) ended.TrySetResult();
+        }
+
+        Changed += Check;
+        try
+        {
+            Begin(install: true);
+            Check();
+            await ended.Task.ConfigureAwait(false);
+            return State;
+        }
+        finally
+        {
+            Changed -= Check;
+        }
+    }
+
+    /// <summary>Para e espera o processo administrativo soltar o driver.</summary>
+    public async Task StopAsync()
+    {
+        Stop();
+        await _run.ConfigureAwait(false);
+    }
+
+    private void Begin(bool install)
     {
         CancellationTokenSource stop;
         lock (_gate)
         {
-            if (_stop is not null || !CpuSensors.IsDriverInstalled) return;
+            if (_stop is not null || !install && !CpuSensors.IsDriverInstalled) return;
             stop = _stop = new();
         }
 
+        (Error, Step) = (null, null);
         Set(CpuSensorState.Starting);
-        _run = RunAsync(stop);
+        _run = RunAsync(stop, install ? ElevatedOperation.CpuDriverInstall : ElevatedOperation.CpuSensors);
     }
 
     public void Stop()
@@ -222,12 +266,12 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
         _run.Wait(TimeSpan.FromSeconds(4));
     }
 
-    private async Task RunAsync(CancellationTokenSource stop)
+    private async Task RunAsync(CancellationTokenSource stop, ElevatedOperation operation)
     {
         var result = CpuSensorState.Off;
         try
         {
-            await Task.Run(() => runner.RunAsync(ElevatedOperation.CpuSensors, [], false, null, stop.Token, message =>
+            await Task.Run(() => runner.RunAsync(operation, [], false, new Steps(this), stop.Token, message =>
             {
                 if (message.Error is { } error) throw new InvalidOperationException(error);
                 if (message.Cpu is not { } reading) return;
@@ -246,14 +290,24 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
         catch (Exception e)
         {
             LocalLog.Error("Leitura da temperatura do processador.", e);
+            Error = e is InvalidOperationException ? e.Message : "O leitor não respondeu. Os detalhes estão no registro local.";
             result = CpuSensorState.Failed;
         }
 
         lock (_gate)
             if (_stop == stop) _stop = null;
         stop.Dispose();
-        _last = null;
+        (_last, Step) = (null, null);
         Set(result);
+    }
+
+    private sealed class Steps(CpuSensorSession session) : IProgress<string>
+    {
+        public void Report(string value)
+        {
+            session.Step = value;
+            session.Changed?.Invoke();
+        }
     }
 
     private void Set(CpuSensorState state)
