@@ -39,7 +39,16 @@ As anotações ficam em `%LocalAppData%\T9Boost\anotacoes.txt` e não saem do co
 
 ## Consumo medido
 
-CONSUMO
+No Windows Server 2025 do GitHub Actions, com os oito widgets do padrão abertos e a janela principal fechada:
+
+| Situação | Memória | CPU |
+| --- | --- | --- |
+| Só a bandeja, sem widgets | 94,6 a 96,9 MB | 0 a 0,1% |
+| Widgets à vista | 107 a 109 MB | 0,05 a 0,08% |
+| Widgets à vista, em baixo consumo | igual | 0 a 0,05% |
+| Widgets cobertos por outro programa | igual | 0 a 0,05% |
+
+Abrir e fechar todos os widgets 20 vezes não deixou memória nem objetos gráficos para trás. Essas máquinas não têm placa de vídeo, então o uso de GPU não foi medido. Os widgets são desenhados pelo processador, em áreas pequenas e quase paradas.
 
 ## Conferir no seu computador
 

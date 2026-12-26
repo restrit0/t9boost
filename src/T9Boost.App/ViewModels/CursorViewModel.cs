@@ -246,7 +246,8 @@ public sealed partial class CursorViewModel : PageViewModel
             row.Show(draft.For(row.Role));
         }
 
-        Size = Level(draft);
+        // O tamanho pode ter mudado enquanto os arquivos eram abertos: vale o rascunho de agora, não o do começo.
+        Size = Level(_draft);
         ShowSize();
         HasChanges = Differs();
     }

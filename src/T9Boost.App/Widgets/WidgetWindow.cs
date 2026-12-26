@@ -112,6 +112,12 @@ internal sealed class WidgetWindow : Window
     public void Place()
     {
         if (_handle == 0 || _grab is not null || _placing || !GetWindowRect(_handle, out var r)) return;
+        if (_stretch is not null)
+        {
+            ShowGlass(); // Esticando, o canto oposto fica parado; o lugar novo é calculado ao soltar.
+            return;
+        }
+
         _placing = true;
         var screen = OverlayPlacement.Choose(Screens.All(), _look.Monitor);
         var (x, y) = WidgetPlacement.Resolve(_look, screen, r.Width, r.Height);

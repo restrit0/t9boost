@@ -178,7 +178,9 @@ internal sealed partial class SelfTest
         var weather = Widget(WidgetKind.Weather);
         var before = weather.Bounds;
         foreach (var kind in shown) Widget(kind).Update(sample);
-        await app.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        // Antes da próxima leitura real, que tem prioridade menor e trocaria o exemplo; duas vezes, porque o tamanho novo pede outra posição.
+        for (var i = 0; i < 2; i++) await app.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
+        Thread.Sleep(200); // A imagem é composta em outra linha; esta não pode receber a leitura seguinte.
         Expect(weather.Bounds.Height > before.Height, "A previsão de exemplo não mudou o tamanho do widget.");
         CaptureScreen("widgets-7-exemplos");
         foreach (var kind in shown) Widget(kind).Update(Desk.Feed);
