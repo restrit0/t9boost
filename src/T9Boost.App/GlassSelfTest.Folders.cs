@@ -327,7 +327,7 @@ internal sealed partial class GlassSelfTest
     private async Task PanelMatchAsync()
     {
         const int reach = 90;
-        var split = 0; // No espaço livre à esquerda do primeiro botão, que muda com a largura da tela.
+        var split = 0; // No espaço livre à esquerda do primeiro botão, que muda com a largura da tela e quando o Windows encolhe a barra.
         var bar = FindWindow("Shell_TrayWnd", null);
         ComparisonWindow? back = null;
         Window? panel = null;
@@ -337,21 +337,13 @@ internal sealed partial class GlassSelfTest
         {
             foreach (var (opacity, amount) in new[] { (45, 18), (45, 5), (20, 40), (70, 0) })
             {
-                var settings = _settings with { Dock = new DockSettings().Preset(TaskbarMode.Glass, GlassLevel.Light) with { Opacity = opacity, Blur = amount, Hidden = TaskbarItems.Widgets } };
+                var settings = _settings with { Dock = new DockSettings().Preset(TaskbarMode.Glass, GlassLevel.Light) with { Opacity = opacity, Blur = amount, Hidden = TaskbarItems.Widgets | TaskbarItems.Search | TaskbarItems.TaskView } };
                 var name = $"painel_e_barra_{opacity}_{amount}";
                 ExpectActive(await _manager.ApplyAsync(settings, null, default).ConfigureAwait(false), name);
                 var fill = PanelFill.For(settings, WindowsInterface.IsTaskbarDark, WindowsInterface.HasEffects)!.Value;
                 WindowInterop.GetWindowRect(bar, out var area);
                 var top = area.Top - 180;
-                if (split == 0)
-                {
-                    await Task.Delay(1500).ConfigureAwait(false);
-                    split = (int)Math.Min(150, Elements().Min(e => e.Current.BoundingRectangle.Left) / 2);
-                    Check(split > reach, $"painel e barra: há espaço livre na barra para comparar ({split})");
-                }
-
-                back ??= await (await _interface!.InvokeAsync(() => OpenComparisonAsync(name, split, area.Top - 260, area.Right, area.Bottom - area.Top + 260))).ConfigureAwait(false);
-                behind = back.Handle;
+                await Task.Delay(1500).ConfigureAwait(false);
                 await _interface!.InvokeAsync(() =>
                 {
                     if (panel is null)
@@ -369,6 +361,21 @@ internal sealed partial class GlassSelfTest
                 double[]? ofBar = null, ofPanel = null;
                 for (var i = 0; i < 12 && ofPanel is null; i++)
                 {
+                    if (back is null || !IsFree())
+                    {
+                        split = (int)Math.Min(150, FirstButton() / 2);
+                        _measures[name + "_divisa"] = $"{split}, primeiro botão em {FirstButton():0}";
+                        if (split <= reach + 4)
+                        {
+                            await Task.Delay(1500).ConfigureAwait(false); // Os botões ainda estão se ajeitando.
+                            continue;
+                        }
+
+                        if (back is { } old) await _interface.InvokeAsync(old.Close);
+                        back = await (await _interface.InvokeAsync(() => OpenComparisonAsync(name, split, area.Top - 260, area.Right, area.Bottom - area.Top + 260))).ConfigureAwait(false);
+                        behind = back.Handle;
+                    }
+
                     await _interface.InvokeAsync(() =>
                     {
                         SetWindowPos(above, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
@@ -384,7 +391,7 @@ internal sealed partial class GlassSelfTest
                     if (!InSight()) (ofBar, ofPanel) = (null, null);
 
                     // Entre o painel e a barra e logo acima do painel aparece a própria imagem de comparação.
-                    bool InSight() => Shows(bar, middle) && Shows(above, top + 49) && HasReference(back, name, area.Top - 8, split - reach, split + reach)
+                    bool InSight() => IsFree() && Shows(bar, middle) && Shows(above, top + 49) && HasReference(back, name, area.Top - 8, split - reach, split + reach)
                         && HasReference(back, name, top + 98 + 8, split - reach, split + reach) && HasReference(back, name, top - 8, split - reach, split + reach);
                 }
 
@@ -409,6 +416,10 @@ internal sealed partial class GlassSelfTest
                 back?.Close();
             });
         }
+
+        static double FirstButton() => Elements().Select(e => e.Current.BoundingRectangle.Left).DefaultIfEmpty().Min();
+
+        bool IsFree() => FirstButton() > split + reach + 4;
 
         bool Shows(nint window, int y) => new[] { split - reach, split, split + reach }.All(x => GetAncestor(WindowFromPoint(new() { X = x, Y = y }), 2) == window);
 
