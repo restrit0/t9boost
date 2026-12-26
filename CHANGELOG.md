@@ -2,14 +2,6 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
-## 0.1.0-beta.24
-
-**Painel flutuante igual à barra**
-
-- O desfoque do painel agora usa a **mesma intensidade** que você escolhe para a barra, de 1 a 60 px, e não mais a intensidade única do Windows.
-- A **borda** do painel também segue a da barra: aparece na barra flutuante e some na barra de ponta a ponta.
-- Com a economia de energia do Windows ligada, os dois ficam com a cor inteira.
-
 ## 0.1.0-beta.23
 
 **Temperatura do processador: autorizou uma vez, não pede mais**
@@ -25,11 +17,10 @@ A permissão vale só para ler a temperatura. Para retirar: **Voltar a avisar**,
 
 - O painel de FPS, CPU, GPU e RAM agora segue o **Windows Glass**: estilo, opacidade, desfoque e tom são os que você escolhe para a barra em **Glass & Dock**. Não há nada a mais para configurar.
 - **Mudou, apareceu**: cada ajuste surge no painel na hora, antes mesmo de clicar em Aplicar. Descartar ou desativar o Windows Glass devolve o painel original.
-- O **desfoque é de verdade**, feito pelo Windows, e acompanha o que passa atrás do painel.
+- O **desfoque é de verdade** e usa a **mesma intensidade da barra**, de 1 a 60 px. Ele acompanha o que passa atrás do painel.
+- A **borda** clara também segue a da barra: aparece na barra flutuante e some na barra de ponta a ponta.
 - Só o fundo muda. Textos, números, logotipo, tamanho e posição continuam iguais.
 - Durante um jogo, com **Suspender durante jogos** ligado, o painel mantém a cor e a opacidade e desliga só o desfoque.
-
-O Windows oferece uma intensidade de desfoque. De 15 px para cima, o painel usa essa intensidade inteira; abaixo disso, ela entra mais fraca.
 
 ## 0.1.0-beta.21
 

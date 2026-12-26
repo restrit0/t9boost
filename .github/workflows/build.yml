@@ -104,6 +104,9 @@ jobs:
         if: ${{ !cancelled() }} # Mostra todas as falhas de uma vez; a execução continua reprovada.
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Resolução original mantida: $_" }
+          # Sem placa de vídeo, o Windows troca todo desfoque por cor sólida. Ligado só nesta máquina, como no ciclo do Windows Glass, para medir o efeito.
+          New-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\DWM' -Name ForceEffectMode -Value 2 -PropertyType DWord -Force | Out-Null
+          Stop-Process -Name dwm -Force; Start-Sleep 6
           $saida = 'C:\t9-autoteste'
           $env:T9BOOST_DATA = 'C:\t9-autoteste-dados'
           $env:T9BOOST_JOGO_DE_TESTE = Resolve-Path tests/T9Boost.JogoDeTeste/bin/Release/net10.0-windows

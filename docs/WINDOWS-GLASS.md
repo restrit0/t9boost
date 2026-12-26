@@ -83,7 +83,7 @@ O painel de desempenho usa o mesmo fundo da barra, lido das mesmas preferências
 - **Como o desfoque é feito**: uma janela vazia do próprio T9Boost fica logo abaixo do painel, com a mesma conta do módulo da barra: o pincel de fundo do compositor do Windows (`CreateBackdropBrush`) e um desfoque gaussiano do Direct2D (`BlurEffect`). Não há captura de tela, processo novo nem código em outro programa. A janela só existe enquanto há desfoque. Implementação em `BackdropWindow`.
 - **Prova de igualdade**: o ciclo do Windows Glass lê na tela a barra de verdade e o fundo do painel sobre a mesma imagem, ponto a ponto, em quatro ajustes.
 - **Sem suporte**: se o Windows recusar o efeito, o painel fica com a cor e a opacidade, e o motivo vai para o registro local.
-- **Efeitos de transparência desligados no Windows**, ou economia de energia ligada: onde haveria desfoque, a cor fica inteira.
+- **Efeitos de transparência desligados no Windows**, economia de energia ligada ou PC sem placa de vídeo: onde haveria desfoque, a cor fica inteira.
 - **Durante um jogo**, com a suspensão ligada, só o desfoque sai. Com ela desligada, ele continua e tem um custo na placa de vídeo, que só pode ser medido no seu computador.
 - **Windhawk que você já usava**: se a barra é personalizada por você nele, o painel mantém a aparência original.
 - Com pouca opacidade, a leitura depende do que estiver atrás.

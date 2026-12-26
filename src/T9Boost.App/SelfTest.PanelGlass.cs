@@ -43,8 +43,7 @@ internal sealed partial class SelfTest
         try
         {
             theme.SetValue("SystemUsesLightTheme", 0);
-            // Pelo caminho que avisa o Windows: só o valor no registro não religa os efeitos, e sem eles o compositor pinta preto no lugar do desfoque.
-            _measures["transparencia_da_maquina"] = transparency?.ToString() ?? "sem valor";
+            _measures["placa_de_video_nivel"] = RenderCapability.Tier >> 16;
             WindowsInterface.Transparency = 1;
             app.Model.Navigate("Home");
             Configure(o => o with { Corner = ScreenCorner.Free, X = 0.4, Y = 0.4, OpacityPercent = 85, ScalePercent = 100 });

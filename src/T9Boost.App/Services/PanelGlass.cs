@@ -1,3 +1,4 @@
+using System.Windows.Media;
 using System.Windows.Threading;
 using T9Boost.Core.Glass;
 using T9Boost.Core.Persistence;
@@ -63,6 +64,9 @@ public sealed class PanelGlass : IDisposable
         Changed?.Invoke();
     }
 
+    /// <summary>Sem placa de vídeo, o Windows pinta preto no lugar do desfoque. A cor inteira é a troca que ele mesmo faz nas suas telas.</summary>
+    private static bool HasEffects => WindowsInterface.HasEffects && (RenderCapability.Tier >> 16 > 0 || WindowsInterface.ForcesEffects);
+
     private PanelFill? Read()
     {
         var wanted = _editing ?? _settings.Current.Glass;
@@ -71,6 +75,6 @@ public sealed class PanelGlass : IDisposable
         if (_editing is null && !state.Active) return null;
         // Uma barra que o usuário já personalizava no Windhawk dele não segue os ajustes do T9Boost, e o painel não teria o que copiar.
         if (state.Host == GlassHostKind.Installed && !state.Created.Contains(GlassCatalog.Taskbar.Id)) return null;
-        return PanelFill.For(wanted, WindowsInterface.IsTaskbarDark, WindowsInterface.HasEffects, state.Suspended);
+        return PanelFill.For(wanted, WindowsInterface.IsTaskbarDark, HasEffects, state.Suspended);
     }
 }

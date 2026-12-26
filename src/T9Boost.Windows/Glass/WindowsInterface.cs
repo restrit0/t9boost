@@ -78,6 +78,16 @@ public static unsafe partial class WindowsInterface
         AnnounceColors();
     }
 
+    /// <summary>Quem administra o PC mandou o Windows desenhar os materiais mesmo sem placa de vídeo.</summary>
+    public static bool ForcesEffects
+    {
+        get
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\DWM");
+            return key?.GetValue("ForceEffectMode") is 2;
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct PowerStatus
     {
