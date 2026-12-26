@@ -6,9 +6,24 @@ namespace T9Boost.App.Services;
 /// <summary>Monitores conectados, em pixels físicos e com a escala de cada um.</summary>
 public static unsafe partial class Screens
 {
-    public static IReadOnlyList<ScreenArea> All()
+    public static IReadOnlyList<ScreenArea> All() => [.. Read().Select(s => s.Area)];
+
+    /// <summary>O monitor inteiro, com a parte da barra de tarefas.</summary>
+    internal static NativeRect BoundsOf(string id) => Read().Where(s => s.Area.Id == id).Select(s => s.Bounds).FirstOrDefault();
+
+    /// <summary>Todos os monitores juntos.</summary>
+    internal static NativeRect Virtual
     {
-        var result = new List<ScreenArea>();
+        get
+        {
+            var all = Read().Select(s => s.Bounds).ToList();
+            return new() { Left = all.Min(b => b.Left), Top = all.Min(b => b.Top), Right = all.Max(b => b.Right), Bottom = all.Max(b => b.Bottom) };
+        }
+    }
+
+    private static List<(ScreenArea Area, NativeRect Bounds)> Read()
+    {
+        var result = new List<(ScreenArea, NativeRect)>();
         var handle = GCHandle.Alloc(result);
         try
         {
@@ -19,7 +34,7 @@ public static unsafe partial class Screens
             handle.Free();
         }
 
-        return result.Count > 0 ? result : [new("", 0, 0, 1280, 720, true)];
+        return result.Count > 0 ? result : [(new("", 0, 0, 1280, 720, true), new() { Right = 1280, Bottom = 720 })];
     }
 
     [UnmanagedCallersOnly]
@@ -28,7 +43,8 @@ public static unsafe partial class Screens
         var info = new MonitorInfo { Size = (uint)sizeof(MonitorInfo) };
         if (GetMonitorInfo(monitor, ref info) == 0) return 1;
         var scale = GetDpiForMonitor(monitor, 0, out var dpi, out _) == 0 ? dpi / 96.0 : 1;
-        ((List<ScreenArea>)GCHandle.FromIntPtr(state).Target!).Add(new(new string(info.Device), info.WorkLeft, info.WorkTop, info.WorkRight, info.WorkBottom, (info.Flags & 1) != 0, scale));
+        ((List<(ScreenArea, NativeRect)>)GCHandle.FromIntPtr(state).Target!).Add((new(new string(info.Device), info.WorkLeft, info.WorkTop, info.WorkRight, info.WorkBottom, (info.Flags & 1) != 0, scale),
+            new() { Left = info.Left, Top = info.Top, Right = info.Right, Bottom = info.Bottom }));
         return 1;
     }
 

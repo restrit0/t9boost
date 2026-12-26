@@ -46,6 +46,7 @@ function Fotografar($nivel) {
     $atras.BackColor = if ($nivel -like 'escuro*') { 'White' } else { 'Black' }
     $atras.Show(); $atras.BringToFront(); $atras.Refresh(); [Windows.Forms.Application]::DoEvents()
     AbrirPasta; Foto "$nivel-explorador"
+    if ($nivel -like 'barra*') { return }
     [Tela]::Teclas(0x5B); Start-Sleep 3; Foto "$nivel-iniciar"; [Tela]::Teclas(0x1B); Start-Sleep 1
     [Tela]::Teclas(0x5B, 0x41); Start-Sleep 3; Foto "$nivel-rapidas"; [Tela]::Teclas(0x1B); Start-Sleep 1
     [Tela]::Teclas(0x5B, 0x4E); Start-Sleep 3; Foto "$nivel-notificacoes"; [Tela]::Teclas(0x1B); Start-Sleep 1
@@ -90,7 +91,7 @@ New-Item -ItemType Directory -Force "$saida\Meus arquivos\Projetos", "$saida\Meu
 1..12 | ForEach-Object { Set-Content "$saida\Meus arquivos\arquivo $_.txt" ('x' * 900 * $_) }
 AbrirPasta; Foto 'original-explorador'
 
-Etapa 'completo' 'C:\t9-glass-dados' 900
+Etapa 'completo' 'C:\t9-glass-dados' 1200
 
 '== Usuário comum'
 $nome = 't9glass'; $senha = ConvertTo-SecureString ([guid]::NewGuid().ToString('N') + 'aA1!') -AsPlainText -Force

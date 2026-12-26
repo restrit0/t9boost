@@ -42,6 +42,13 @@ public partial class App : Application
         ApplyTheme(_services.Settings.Current.LightTheme);
         _services.Settings.Changed += s => ApplyTheme(s.LightTheme);
         _services.Overlay = new OverlayController(_services);
+        _services.Widgets = new Widgets.WidgetController(_services);
+        _services.Widgets.SettingsRequested += kind =>
+        {
+            ShowWindow();
+            Model.Navigate("Glass");
+            (Model.Page as PersonalizationViewModel)?.OpenWidget(kind);
+        };
         _services.CpuTemperatureRequested = () =>
         {
             ShowWindow();
@@ -80,6 +87,7 @@ public partial class App : Application
             if (_services.Guard.RunningGame is null && _services.Sessions.Recent(1) is [var last]) Model.Notify(SessionRow.Summarize(last));
         });
         _services.Overlay.Restore(_startedByWindows);
+        if (_services.Widgets.Start() is { } notice) Model.Notify(notice, NoticeKind.Warning);
         _ = MaintainAsync(ApplyStartupDefault());
     }
 
@@ -107,6 +115,7 @@ public partial class App : Application
         _stop.Cancel();
         _showRequests.Unregister(null);
         _quitRequests.Unregister(null);
+        _services.Widgets.Dispose();
         _services.Overlay.Dispose();
         _tray?.Dispose();
         LocalLog.Info("T9Boost encerrado.");

@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -7,6 +6,7 @@ using T9Boost.App.Services;
 using T9Boost.App.ViewModels;
 using T9Boost.Core.Performance;
 using T9Boost.Core.Persistence;
+using static T9Boost.App.Services.WindowInterop;
 
 namespace T9Boost.App;
 
@@ -15,11 +15,6 @@ namespace T9Boost.App;
 /// </summary>
 public partial class OverlayWindow : Window
 {
-    private const int ExtendedStyle = -20;
-    private const long NoActivate = 0x08000000, ToolWindow = 0x80, Transparent = 0x20;
-    private const uint KeepSize = 0x1, KeepPosition = 0x2, KeepOrder = 0x4, WithoutActivating = 0x10;
-    private static readonly nint TopMost = -1, NotTopMost = -2;
-
     private readonly OverlayViewModel _model;
     private readonly SettingsStore _settings;
     private nint _handle;
@@ -79,7 +74,7 @@ public partial class OverlayWindow : Window
     private void ApplyStyle()
     {
         var style = GetWindowLongPtr(_handle, ExtendedStyle) | (nint)(NoActivate | ToolWindow);
-        style = _options.ClickThrough ? style | (nint)Transparent : style & ~(nint)Transparent;
+        style = _options.ClickThrough ? style | (nint)WindowInterop.ClickThrough : style & ~(nint)WindowInterop.ClickThrough;
         SetWindowLongPtr(_handle, ExtendedStyle, style);
         SetWindowPos(_handle, _options.AlwaysOnTop ? TopMost : NotTopMost, 0, 0, 0, 0, KeepSize | KeepPosition | WithoutActivating);
     }
@@ -138,42 +133,14 @@ public partial class OverlayWindow : Window
     {
         switch (message)
         {
-            case 0x0021: // WM_MOUSEACTIVATE: aceita o clique sem tirar o foco do jogo.
+            case MouseActivate: // Aceita o clique sem tirar o foco do jogo.
                 handled = true;
-                return 3; // MA_NOACTIVATE
-            case 0x007E or 0x02E0: // Mudança de resolução, de monitores ou de escala.
+                return NoActivateOnClick;
+            case DisplayChange or ScaleChange: // Mudança de resolução, de monitores ou de escala.
                 Dispatcher.BeginInvoke(Place);
                 break;
         }
 
         return 0;
     }
-
-    private struct NativeRect
-    {
-        public int Left, Top, Right, Bottom;
-    }
-
-    private struct NativePoint
-    {
-        public int X, Y;
-    }
-
-    [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
-    private static partial nint GetWindowLongPtr(nint window, int index);
-
-    [LibraryImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
-    private static partial nint SetWindowLongPtr(nint window, int index, nint value);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetWindowRect(nint window, out NativeRect rect);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetCursorPos(out NativePoint point);
 }

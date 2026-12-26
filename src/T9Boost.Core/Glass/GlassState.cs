@@ -125,6 +125,9 @@ public sealed record GlassModuleReport(int Engine, int Process, string ModuleId,
 {
     public bool IsLoaded => Status == "Loaded";
 
+    /// <summary>O motor está obtendo da Microsoft a descrição desta versão do Windows, de que o módulo de altura precisa.</summary>
+    public bool IsPreparing => Status is "Loading..." or "Pending...";
+
     /// <summary>Nome "motor_criação_processo_módulo" e conteúdo "processo|situação".</summary>
     public static GlassModuleReport? Parse(string fileName, string content)
     {

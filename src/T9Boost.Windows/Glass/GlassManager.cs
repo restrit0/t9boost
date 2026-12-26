@@ -17,7 +17,8 @@ public enum GlassCondition
 }
 
 /// <summary>Situação lida do motor, nunca presumida a partir das preferências.</summary>
-public sealed record GlassReading(GlassCondition Condition, GlassHostKind Host, IReadOnlyDictionary<GlassPart, GlassPartStatus> Parts)
+/// <param name="DockSize">Altura e tamanho dos ícones da barra flutuante, que dependem de um módulo próprio.</param>
+public sealed record GlassReading(GlassCondition Condition, GlassHostKind Host, IReadOnlyDictionary<GlassPart, GlassPartStatus> Parts, GlassPartStatus DockSize = GlassPartStatus.Off)
 {
     public IReadOnlyList<GlassPart> Unavailable => [.. Parts.Where(p => p.Value is GlassPartStatus.Failed or GlassPartStatus.Incompatible).Select(p => p.Key)];
 }
@@ -30,7 +31,7 @@ public sealed record GlassReading(GlassCondition Condition, GlassHostKind Host, 
 public sealed class GlassManager(string directory, HttpClient http, ElevatedRunner elevated, string? executable)
 {
     private const string NotApplied = "Não foi possível aplicar o efeito. Suas configurações foram preservadas.";
-    private static readonly TimeSpan ConfirmLimit = TimeSpan.FromSeconds(60), Stability = TimeSpan.FromSeconds(6);
+    private static readonly TimeSpan ConfirmLimit = TimeSpan.FromSeconds(60), PreparationLimit = TimeSpan.FromMinutes(4), Stability = TimeSpan.FromSeconds(6);
 
     private readonly SemaphoreSlim _one = new(1, 1);
     private readonly GlassStateStore _state = new(directory);
@@ -60,20 +61,18 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
         var created = CreatedIn(kind, state, store);
         var reports = state is { Active: true, Suspended: false } ? Reports(store.EngineData) : [];
         var running = reports.Count == 0 ? [] : WindowsInterface.RunningProcesses();
-        var parts = new Dictionary<GlassPart, GlassPartStatus>();
-        foreach (var part in Enum.GetValues<GlassPart>())
-        {
-            var module = GlassCatalog.For(part);
-            parts[part] = install is not null && !created.Contains(module.Id) && store.Exists(module.Id) ? GlassPartStatus.UserOwned
-                : !state.Active || !settings.Parts.Contains(part) ? GlassPartStatus.Off
-                : state.Blocked.Contains(module.Id) ? GlassPartStatus.Incompatible
-                : state.Suspended ? GlassPartStatus.Off
-                : reports.Count == 0 ? GlassPartStatus.Failed : GlassStatus.Of(module, reports, running);
-        }
+        var parts = Enum.GetValues<GlassPart>().ToDictionary(p => p, p => StatusOf(GlassCatalog.For(p), settings.Parts.Contains(p)));
+        var size = StatusOf(GlassCatalog.TaskbarSize, settings.Dock.Enabled && settings.Parts.Contains(GlassPart.Taskbar) && parts[GlassPart.Taskbar] != GlassPartStatus.UserOwned);
 
         var condition = !state.Active ? GlassCondition.Off : state.Suspended ? GlassCondition.Suspended : parts.ContainsValue(GlassPartStatus.Applied) ? GlassCondition.Active
             : reports.Count > 0 && parts.ContainsValue(GlassPartStatus.WhenOpened) ? GlassCondition.Active : GlassCondition.Interrupted;
-        return new(condition, kind, parts);
+        return new(condition, kind, parts, size);
+
+        GlassPartStatus StatusOf(GlassModule module, bool wanted) => install is not null && !created.Contains(module.Id) && store.Exists(module.Id) ? GlassPartStatus.UserOwned
+            : !state.Active || !wanted ? GlassPartStatus.Off
+            : state.Blocked.Contains(module.Id) ? GlassPartStatus.Incompatible
+            : state.Suspended ? GlassPartStatus.Off
+            : reports.Count == 0 ? GlassPartStatus.Failed : GlassStatus.Of(module, reports, running);
     }
 
     /// <summary>Liga o efeito ou aplica uma mudança. Só retorna depois de o motor confirmar.</summary>
@@ -127,7 +126,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
     }
 
     /// <summary>Uma nova tentativa pedida pelo usuário para uma parte que falhou.</summary>
-    public void Retry(GlassPart part) => _state.Update(s => s with { Blocked = [.. s.Blocked.Where(b => b != GlassCatalog.For(part).Id)] });
+    public void Retry(GlassPart part) => _state.Update(s => s with { Blocked = [.. s.Blocked.Where(b => GlassCatalog.Find(b)?.Parts.Contains(part) != true)] });
 
     /// <summary>
     /// Ao entrar no Windows e ao abrir o T9Boost: resolve mudanças interrompidas, confere se uma atualização do Windows quebrou algo e
@@ -199,10 +198,11 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
             progress?.Report("Aplicando os efeitos...");
             var store = install?.Store ?? _own.Store;
             var created = CreatedIn(kind, current, store);
-            var requested = GlassPlan.FromTokens(tokens)!;
-            var available = requested.Where(p => install is null || created.Contains(p.Module.Id) || !store.Exists(p.Module.Id)).ToList();
+            // Quem já ajusta a altura da barra por conta própria continua com o ajuste dele.
+            var resized = !current.Blocked.Contains(GlassCatalog.TaskbarSize.Id) && !IsUsers(GlassCatalog.TaskbarSize);
+            var available = GlassPlan.FromTokens(tokens, resized)!.Where(p => !IsUsers(p.Module)).ToList();
             if (available.Count == 0) throw new GlassException("Você já personaliza esses componentes no Windhawk. Nada foi alterado.");
-            var wanted = available.Where(p => !current.Blocked.Contains(p.Module.Id)).ToList();
+            var wanted = Usable(available, current.Blocked);
             if (wanted.Count == 0) throw new GlassException("O efeito está temporariamente indisponível nesta versão do Windows.");
             if (WindowsInterface.Transparency == 0)
             {
@@ -211,14 +211,17 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
             }
 
             using var explorer = ExplorerWatch.Start();
-            await WriteAsync(kind, install, settings, wanted, progress, cancellation).ConfigureAwait(false);
-            progress?.Report("Confirmando com o Windows...");
+            wanted = await WriteAsync(kind, install, settings, wanted, progress, cancellation).ConfigureAwait(false);
+            progress?.Report(wanted.Any(p => p.Module == GlassCatalog.TaskbarSize) ? "Confirmando com o Windows. A primeira vez pode levar alguns minutos..." : "Confirmando com o Windows...");
             var failed = await ConfirmAsync(store.EngineData, wanted, explorer, cancellation).ConfigureAwait(false);
             if (failed.Count > 0)
             {
                 LocalLog.Error($"Windows Glass: sem confirmação de {string.Join(", ", failed.Select(f => f.Id))} no Windows {current.Build}; Explorador travou: {explorer.Crashed}.");
-                _state.Update(s => s.Block(failed.Select(f => f.Id)));
-                var remaining = wanted.Where(p => !failed.Contains(p.Module)).ToList();
+                // Sem internet, a altura da barra não tem como ser preparada: não é incompatibilidade, e a próxima entrada tenta de novo.
+                var offline = !System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable();
+                _state.Update(s => s.Block(failed.Where(f => !(offline && f == GlassCatalog.TaskbarSize)).Select(f => f.Id)));
+                resized &= !failed.Contains(GlassCatalog.TaskbarSize);
+                var remaining = Usable(GlassPlan.FromTokens(tokens, resized)!.Where(p => !IsUsers(p.Module)), [.. current.Blocked, .. failed.Select(f => f.Id)]);
                 if (remaining.Count == 0) throw new GlassException(NotApplied);
                 await WriteAsync(kind, install, settings, remaining, progress, cancellation).ConfigureAwait(false);
             }
@@ -226,6 +229,8 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
             _state.Update(s => s with { Active = true, Suspended = false, Changing = false, Applied = [.. tokens], CheckedUtc = DateTime.UtcNow });
             if (kind == GlassHostKind.Own) WindowsInterface.SetStartWithSession(executable);
             return Read(settings);
+
+            bool IsUsers(GlassModule module) => install is not null && !created.Contains(module.Id) && store.Exists(module.Id);
         }
         catch (Exception e)
         {
@@ -234,6 +239,14 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
             LocalLog.Error("Windows Glass.", e);
             throw new GlassException(NotApplied, e);
         }
+    }
+
+    /// <summary>O módulo de altura só faz sentido junto com o que desenha a barra flutuante.</summary>
+    private static List<GlassModulePlan> Usable(IEnumerable<GlassModulePlan> plans, IReadOnlyList<string> blocked)
+    {
+        var usable = plans.Where(p => !blocked.Contains(p.Module.Id)).ToList();
+        if (usable.All(p => p.Module != GlassCatalog.Taskbar)) usable.RemoveAll(p => p.Module == GlassCatalog.TaskbarSize);
+        return usable;
     }
 
     /// <summary>Volta ao que estava em vigor antes: o ajuste anterior ou a aparência original.</summary>
@@ -248,10 +261,9 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
                 return;
             }
 
-            if (previous.Active && previous.Host != GlassHostKind.Installed && !previous.Applied.SequenceEqual(failedTokens) && GlassPlan.FromTokens(previous.Applied) is { } plans)
+            if (previous.Active && previous.Host != GlassHostKind.Installed && !previous.Applied.SequenceEqual(failedTokens) && GlassPlan.FromTokens(previous.Applied, !State.Blocked.Contains(GlassCatalog.TaskbarSize.Id)) is { } plans)
             {
-                var blocked = State.Blocked;
-                var usable = plans.Where(p => !blocked.Contains(p.Module.Id)).ToList();
+                var usable = Usable(plans, State.Blocked);
                 if (usable.Count > 0)
                 {
                     Write(previous.Host == GlassHostKind.Portable ? WindhawkLocator.Read(previous.PortableRoot)!.Store : _own.Store, usable);
@@ -277,24 +289,30 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
         }
     }
 
-    private async Task WriteAsync(GlassHostKind kind, WindhawkInstall? install, GlassSettings settings, IReadOnlyList<GlassModulePlan> plans, IProgress<string>? progress, CancellationToken cancellation)
+    /// <returns>O que foi gravado, que pode não incluir o módulo de altura.</returns>
+    private async Task<List<GlassModulePlan>> WriteAsync(GlassHostKind kind, WindhawkInstall? install, GlassSettings settings, List<GlassModulePlan> plans, IProgress<string>? progress, CancellationToken cancellation)
     {
         switch (kind)
         {
             case GlassHostKind.Installed:
                 var parts = settings.Parts.Where(p => plans.Any(x => x.Module.Parts.Contains(p)));
-                await RunElevatedAsync(ElevatedOperation.GlassApply, GlassPlan.ToTokens(settings.Level, parts, dark: false), progress, cancellation).ConfigureAwait(false);
+                await RunElevatedAsync(ElevatedOperation.GlassApply, GlassPlan.ToTokens(settings.Level, parts, dark: false, settings.Dock, plans.Any(p => p.Module == GlassCatalog.TaskbarSize)), progress, cancellation).ConfigureAwait(false);
                 break;
             case GlassHostKind.Portable:
-                await _files.PrepareModulesAsync(install!.EngineData, install.CompilerPath, plans.Select(p => p.Module), cancellation).ConfigureAwait(false);
+                if (!await _files.PrepareModulesAsync(install!.EngineData, install.CompilerPath, plans.Select(p => p.Module), cancellation).ConfigureAwait(false)) plans = WithoutSize();
                 Write(install.Store, plans);
                 break;
             default:
-                await _files.PrepareModulesAsync(_own.Store.EngineData, _own.CompilerPath, plans.Select(p => p.Module), cancellation).ConfigureAwait(false);
+                if (!await _files.PrepareModulesAsync(_own.Store.EngineData, _own.CompilerPath, plans.Select(p => p.Module), cancellation).ConfigureAwait(false)) plans = WithoutSize();
                 Write(_own.Store, plans);
                 _own.Start();
                 break;
         }
+
+        return plans;
+
+        // Os estilos da barra também mudam: sem o módulo, ela é desenhada para a altura do Windows.
+        List<GlassModulePlan> WithoutSize() => [.. GlassPlan.FromTokens(TokensFor(settings, kind), resized: false)!.Where(p => plans.Any(x => x.Module == p.Module))];
     }
 
     /// <summary>Grava os módulos pedidos e retira os que o T9Boost criou e não são mais desejados.</summary>
@@ -347,6 +365,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
         var modules = plans.Select(p => p.Module).ToList();
         var inExplorer = modules.Where(m => m.Processes.Contains("explorer.exe")).ToList();
         var limit = Stopwatch.StartNew();
+        var preparing = false;
         List<GlassModule> missing;
         do
         {
@@ -354,8 +373,9 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
             var reports = Reports(engineData);
             var running = WindowsInterface.RunningProcesses();
             missing = [.. modules.Where(m => reports.Count == 0 || GlassStatus.Of(m, reports, running) == GlassPartStatus.Failed)];
+            preparing = missing.Count > 0 && missing.All(m => reports.Any(r => r.ModuleId == m.Id && r.IsPreparing));
         }
-        while (missing.Count > 0 && !explorer.Crashed && limit.Elapsed < ConfirmLimit);
+        while (missing.Count > 0 && !explorer.Crashed && limit.Elapsed < (preparing ? PreparationLimit : ConfirmLimit));
 
         // Nenhuma notícia do motor é um problema dele, e não uma incompatibilidade dos módulos.
         if (!explorer.Crashed && Reports(engineData).Count == 0) throw new GlassException(NotApplied);
@@ -384,7 +404,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
     }
 
     // O Windhawk instalado não acompanha a troca de tema sem administrador: usa o material que serve para os dois.
-    private static IReadOnlyList<string> TokensFor(GlassSettings settings, GlassHostKind kind) => GlassPlan.ToTokens(settings.Level, settings.Parts, kind != GlassHostKind.Installed && WindowsInterface.IsDark);
+    private static IReadOnlyList<string> TokensFor(GlassSettings settings, GlassHostKind kind) => GlassPlan.ToTokens(settings.Level, settings.Parts, kind != GlassHostKind.Installed && WindowsInterface.IsDark, settings.Dock);
 
     private static IReadOnlyList<string> CreatedIn(GlassHostKind kind, GlassState state, IGlassModuleStore store) =>
         [.. (kind == GlassHostKind.Installed ? InstalledGlass.Created : state.Host == kind ? state.Created : []).Where(id => !store.Exists(id) || store.IsOurs(id))];

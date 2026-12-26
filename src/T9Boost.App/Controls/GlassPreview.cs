@@ -25,8 +25,11 @@ public sealed class GlassPreview : FrameworkElement
     private readonly Dictionary<double, ImageSource> _blurred = [];
     private ImageSource? _wallpaper;
 
+    public static readonly DependencyProperty DockProperty = DependencyProperty.Register(nameof(Dock), typeof(DockSettings), typeof(GlassPreview), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public GlassLevel Level { get => (GlassLevel)GetValue(LevelProperty); set => SetValue(LevelProperty, value); }
     public IReadOnlyList<GlassPart>? Parts { get => (IReadOnlyList<GlassPart>?)GetValue(PartsProperty); set => SetValue(PartsProperty, value); }
+    public DockSettings? Dock { get => (DockSettings?)GetValue(DockProperty); set => SetValue(DockProperty, value); }
     public bool IsDark { get => (bool)GetValue(IsDarkProperty); set => SetValue(IsDarkProperty, value); }
 
     protected override Size MeasureOverride(Size available)
@@ -55,9 +58,14 @@ public sealed class GlassPreview : FrameworkElement
         Pane(drawing, start, 9, Has(GlassPart.StartMenu), blur, tint, tone);
         DrawStart(drawing, start);
 
-        var bar = new Rect(0, SceneHeight - 44, SceneWidth, 44);
-        Pane(drawing, bar, 0, Has(GlassPart.Taskbar), blur, tint, tone);
-        DrawTaskbar(drawing, bar);
+        if (Has(GlassPart.Taskbar) && Dock is { Enabled: true } dock) DrawDock(drawing, dock.Normalize(), tone);
+        else
+        {
+            var bar = new Rect(0, SceneHeight - 44, SceneWidth, 44);
+            Pane(drawing, bar, 0, Has(GlassPart.Taskbar), blur, tint, tone);
+            DrawTaskbar(drawing, bar);
+        }
+
         drawing.Pop();
         drawing.Pop();
     }
@@ -129,6 +137,23 @@ public sealed class GlassPreview : FrameworkElement
         Color[] colors = [Color.FromRgb(0x2B, 0x8C, 0xFF), Colors.Gray, Color.FromRgb(0xF5, 0xC2, 0x4B), Colors.MediumSeaGreen, Colors.MediumPurple];
         for (var i = 0; i < colors.Length; i++) drawing.DrawRoundedRectangle(new SolidColorBrush(colors[i]), null, new((SceneWidth / 2) - 95 + (i * 40), area.Y + 11, 22, 22), 5, 5);
         Text(drawing, DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture), area.Right - 62, area.Y + 13, 12, 1);
+    }
+
+    /// <summary>A barra nas medidas escolhidas, na mesma redução do restante da cena.</summary>
+    private void DrawDock(DrawingContext drawing, DockSettings dock, Color tone)
+    {
+        const double reduction = 0.86;
+        Color[] colors = [Color.FromRgb(0x2B, 0x8C, 0xFF), Colors.Gray, Color.FromRgb(0xF5, 0xC2, 0x4B), Colors.MediumSeaGreen, Colors.MediumPurple, Colors.Orange, Colors.Crimson];
+        double height = dock.Height * reduction, icon = dock.IconSize * reduction, step = (dock.IconSize + dock.Spacing) * reduction, gap = dock.TrayGap * reduction, radius = dock.Radius * reduction, tray = 132;
+        double width = (step * colors.Length) + (16 * reduction), top = SceneHeight - (dock.Bottom * reduction) - height, edge = Math.Max(dock.Bottom, 4) * reduction;
+        var beside = dock.Tray == TrayPlacement.Beside;
+        var bar = new Rect((SceneWidth - (beside ? width + gap + tray : width)) / 2, top, width, height);
+        var corner = new Rect(beside ? bar.Right + gap : SceneWidth - edge - tray, top, tray, height);
+        foreach (var area in new[] { bar, corner }) Pane(drawing, area, radius, true, Math.Max(1, dock.Blur), dock.Opacity / 100.0, tone);
+        for (var i = 0; i < colors.Length; i++)
+            drawing.DrawRoundedRectangle(new SolidColorBrush(colors[i]), null, new(bar.X + (8 * reduction) + (i * step) + ((step - icon) / 2), top + ((height - icon) / 2), icon, icon), icon / 4.5, icon / 4.5);
+        for (var i = 0; i < 3; i++) drawing.DrawEllipse(Ink(0.85), null, new(corner.X + 18 + (i * 17), top + (height / 2)), 4, 4);
+        Text(drawing, DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture), corner.Right - 54, top + (height / 2) - 9, 12.5, 1);
     }
 
     private SolidColorBrush Ink(double opacity) => new(IsDark ? Colors.White : Colors.Black) { Opacity = opacity };

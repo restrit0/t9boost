@@ -7,18 +7,29 @@ public sealed record GlassSetting(string Name, string Value, bool IsNumber = fal
 public sealed record GlassModulePlan(GlassModule Module, IReadOnlyList<GlassSetting> Settings);
 
 /// <summary>
-/// Traduz nível e componentes em configurações que os módulos realmente têm. Os estilos são próprios e mínimos: mudam o fundo e
-/// não escondem, movem nem recolorem o conteúdo, para que textos e ícones continuem como no Windows.
+/// Traduz as preferências em configurações que os módulos realmente têm. Os estilos são próprios e mínimos: mudam o fundo e, na barra
+/// flutuante, a forma. Não escondem nem recolorem o conteúdo, para que textos e ícones continuem como no Windows.
 /// </summary>
 public static class GlassPlan
 {
     private const string Brush = "T9Glass";
 
     /// <param name="dark">Tema dos aplicativos do Windows. O desfoque escuro do Explorador é ilegível no tema claro.</param>
-    public static IReadOnlyList<GlassModulePlan> Build(GlassLevel level, IEnumerable<GlassPart> parts, bool dark)
+    /// <summary>Opacidade e desfoque da barra correspondentes a uma intensidade.</summary>
+    public static DockSettings WithStrength(DockSettings dock, GlassLevel level)
+    {
+        var (blur, tint) = Strength(level);
+        return dock with { Blur = DockSettings.BlurRange.Clamp((int)blur), Opacity = DockSettings.OpacityRange.Clamp((int)Math.Round(tint * 100)) };
+    }
+
+    /// <param name="dock">Barra flutuante; nulo mantém a barra inteira.</param>
+    /// <param name="resized">Falso quando o módulo de altura não funciona nesta versão do Windows: a barra flutua na altura normal.</param>
+    public static IReadOnlyList<GlassModulePlan> Build(GlassLevel level, IEnumerable<GlassPart> parts, bool dark, DockSettings? dock = null, bool resized = true)
     {
         var chosen = parts.ToHashSet();
-        return [.. GlassCatalog.Modules.Where(m => m.Parts.Any(chosen.Contains)).Select(m => new GlassModulePlan(m, Settings(m, level, chosen, dark)))];
+        dock = chosen.Contains(GlassPart.Taskbar) && dock is { Enabled: true } ? dock.Normalize() : null;
+        resized &= dock is not null;
+        return [.. GlassCatalog.Modules.Where(m => m.Parts.Any(chosen.Contains) && (m != GlassCatalog.TaskbarSize || resized)).Select(m => new GlassModulePlan(m, Settings(m, level, chosen, dark, dock, resized)))];
     }
 
     /// <summary>Material do fundo do Explorador. No nível leve é o papel de parede desfocado uma única vez, sem desfoque ao vivo.</summary>
@@ -34,7 +45,7 @@ public static class GlassPlan
     /// <summary>A cor é forte o bastante para o texto do Windows continuar legível até sobre uma janela toda branca ou toda preta.</summary>
     public static (int Blur, double Tint) Strength(GlassLevel level) => level switch { GlassLevel.Light => (6, 0.75), GlassLevel.Balanced => (15, 0.62), _ => (30, 0.48) };
 
-    private static List<GlassSetting> Settings(GlassModule module, GlassLevel level, HashSet<GlassPart> parts, bool dark)
+    private static List<GlassSetting> Settings(GlassModule module, GlassLevel level, HashSet<GlassPart> parts, bool dark, DockSettings? dock, bool resized)
     {
         var settings = new List<GlassSetting>();
         void Set(string name, string value) => settings.Add(new(name, value));
@@ -58,17 +69,33 @@ public static class GlassPlan
             return settings;
         }
 
+        if (module == GlassCatalog.TaskbarSize)
+        {
+            SetNumber("TaskbarHeight", DockStyles.Measure(dock!, resized).Total);
+            SetNumber("IconSize", dock!.IconSize);
+            SetNumber("TaskbarButtonWidth", dock.IconSize + dock.Spacing);
+            // O Windows encolhe os ícones quando a barra enche, se essa opção dele estiver ligada.
+            SetNumber("IconSizeSmall", Math.Min(dock.IconSize, 16));
+            SetNumber("TaskbarButtonWidthSmall", Math.Min(dock.IconSize, 16) + dock.Spacing);
+            return settings;
+        }
+
         Set("theme", "");
         if (module == GlassCatalog.Explorer) Set("backgroundTranslucentEffect", ExplorerMaterial(level, dark));
         else Set("styleConstants[0]", $"{Brush}={BrushFor(level)}");
         // Sem disputa: se outro programa de personalização usar o mesmo recurso do Windows, ele não é bloqueado nem aparece um aviso.
         if (module == GlassCatalog.Explorer || module == GlassCatalog.Taskbar) Set("xamlDiagnosticsHandling", "allow");
-        var index = 0;
-        foreach (var (target, style) in module.Parts.Where(parts.Contains).SelectMany(Styles))
+        var styles = module == GlassCatalog.Taskbar && dock is not null ? DockStyles.Build(dock, resized) : module.Parts.Where(parts.Contains).SelectMany(Styles).Select(s => (s.Target, (IReadOnlyList<string>)[s.Style]));
+        if (module == GlassCatalog.Taskbar && dock is not null)
+        {
+            foreach (var (constant, i) in DockStyles.Constants(dock, resized).Select((c, i) => (c, i + 1))) Set($"styleConstants[{i}]", constant);
+            SetNumber("clickThroughTaskbar", 1); // O que está em volta da barra continua clicável.
+        }
+
+        foreach (var ((target, lines), index) in styles.Select((s, i) => (s, i)))
         {
             Set($"controlStyles[{index}].target", target);
-            Set($"controlStyles[{index}].styles[0]", style);
-            index++;
+            for (var i = 0; i < lines.Count; i++) Set($"controlStyles[{index}].styles[{i}]", lines[i]);
         }
 
         return settings;
@@ -132,14 +159,31 @@ public static class GlassPlan
         _ => [],
     };
 
-    /// <summary>Resumo curto do pedido, para o processo administrativo. Só valores fechados: nada de caminhos ou textos livres.</summary>
-    public static IReadOnlyList<string> ToTokens(GlassLevel level, IEnumerable<GlassPart> parts, bool dark) => [level.ToString(), dark ? "dark" : "light", .. parts.Distinct().Order().Select(p => p.ToString())];
+    private const string OriginalHeight = "original-height";
 
-    public static IReadOnlyList<GlassModulePlan>? FromTokens(IReadOnlyList<string> tokens)
+    /// <summary>Resumo curto do pedido, para o processo administrativo. Só valores fechados: nada de caminhos ou textos livres.</summary>
+    public static IReadOnlyList<string> ToTokens(GlassLevel level, IEnumerable<GlassPart> parts, bool dark, DockSettings? dock = null, bool resized = true)
+    {
+        var chosen = parts.Distinct().Order().ToList();
+        var shape = chosen.Contains(GlassPart.Taskbar) && dock is { Enabled: true } ? resized ? [dock.ToToken()] : (string[])[dock.ToToken(), OriginalHeight] : [];
+        return [level.ToString(), dark ? "dark" : "light", .. chosen.Select(p => p.ToString()), .. shape];
+    }
+
+    public static IReadOnlyList<GlassModulePlan>? FromTokens(IReadOnlyList<string> tokens, bool resized = true)
     {
         if (tokens.Count < 3 || !Enum.GetNames<GlassLevel>().Contains(tokens[0]) || tokens[1] is not ("dark" or "light")) return null;
         var parts = tokens.Skip(2).ToList();
-        if (parts.Any(p => !Enum.GetNames<GlassPart>().Contains(p)) || parts.Distinct().Count() != parts.Count) return null;
-        return Build(Enum.Parse<GlassLevel>(tokens[0]), parts.Select(Enum.Parse<GlassPart>), tokens[1] == "dark");
+        if (parts[^1] == OriginalHeight)
+        {
+            resized = false;
+            parts.RemoveAt(parts.Count - 1);
+            if (parts.Count == 0 || DockSettings.FromToken(parts[^1]) is null) return null;
+        }
+
+        var dock = DockSettings.FromToken(parts[^1]);
+        if (dock is not null) parts.RemoveAt(parts.Count - 1);
+        if (parts.Count == 0 || parts.Any(p => !Enum.GetNames<GlassPart>().Contains(p)) || parts.Distinct().Count() != parts.Count) return null;
+        if (dock is not null && !parts.Contains(nameof(GlassPart.Taskbar))) return null;
+        return Build(Enum.Parse<GlassLevel>(tokens[0]), parts.Select(Enum.Parse<GlassPart>), tokens[1] == "dark", dock, resized);
     }
 }

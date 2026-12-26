@@ -71,6 +71,7 @@ internal sealed partial class GlassSelfTest(string output)
         var original = WindowsInterface.Transparency;
         WindowsInterface.Transparency = 0;
         var explorer = WindowsInterface.ExplorerProcess;
+        var height = TaskbarHeight();
         await MeasureAsync("windows_original").ConfigureAwait(false);
 
         using (var offline = new HttpClient(new Offline()))
@@ -100,8 +101,9 @@ internal sealed partial class GlassSelfTest(string output)
         Check(WindowsInterface.Transparency == 1 && WindowsInterface.StartsWithSession, "efeitos de transparência e religação registrados");
         var size = Directory.EnumerateFiles(Path.Combine(_paths.DataDirectory, "Glass"), "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
         _measures["espaco_mb"] = Math.Round(size / 1048576.0, 1);
-        Check(size < 50_000_000, "ocupa menos de 50 MB");
+        Check(size < 60_000_000, "ocupa menos de 60 MB");
         CheckReach();
+        CheckDock(reading, _settings.Dock);
         await PhotoAsync("leve").ConfigureAwait(false);
         await MeasureAsync("glass_leve").ConfigureAwait(false);
 
@@ -113,11 +115,12 @@ internal sealed partial class GlassSelfTest(string output)
         }
 
         await ThemeAsync().ConfigureAwait(false);
+        await DockAsync().ConfigureAwait(false);
         foreach (var part in Enum.GetValues<GlassPart>())
         {
             reading = await _manager.ApplyAsync(_settings with { Parts = [part] }, null, default).ConfigureAwait(false);
             Check(reading.Parts.All(p => p.Key == part ? p.Value is GlassPartStatus.Applied or GlassPartStatus.WhenOpened : p.Value == GlassPartStatus.Off), $"componente sozinho: {part} ({reading.Parts[part]})");
-            Check(LoadedModules() <= 1, $"só um módulo carregado com {part}");
+            Check(LoadedModules() <= (part == GlassPart.Taskbar ? 2 : 1), $"só o necessário carregado com {part}");
         }
 
         ExpectActive(await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false), "todos os componentes de volta");
@@ -143,6 +146,8 @@ internal sealed partial class GlassSelfTest(string output)
 
         await _manager.DisableAsync().ConfigureAwait(false);
         ExpectOriginal("desativar");
+        await Task.Delay(1500).ConfigureAwait(false);
+        Check(TaskbarHeight() == height, $"a barra volta à altura original: {TaskbarHeight()} de {height}");
         await PhotoAsync("desativado").ConfigureAwait(false);
         await MeasureAsync("glass_desativado").ConfigureAwait(false);
         clock.Restart();
@@ -160,6 +165,42 @@ internal sealed partial class GlassSelfTest(string output)
         _measures["restos_em_uso"] = !clean;
         WindowsInterface.Transparency = original;
     }
+
+    /// <summary>A barra em outras medidas, com a bandeja ao lado, e de volta à forma inteira do Windows.</summary>
+    private async Task DockAsync()
+    {
+        foreach (var (name, dock) in new[]
+        {
+            ("barra-compacta", new DockSettings { Height = 44, IconSize = 22, Spacing = 10, Radius = 22, Bottom = 12, Opacity = 30, Tray = TrayPlacement.Beside }),
+            ("barra-grande", new DockSettings { Height = 68, IconSize = 38, Spacing = 24, Radius = 12, Bottom = 4, Opacity = 80, Blur = 40 }),
+        })
+        {
+            var reading = await _manager.ApplyAsync(_settings with { Dock = dock }, null, default).ConfigureAwait(false);
+            ExpectActive(reading, name);
+            CheckDock(reading, dock);
+            await PhotoAsync(name).ConfigureAwait(false);
+        }
+
+        ExpectActive(await _manager.ApplyAsync(_settings with { Dock = new() { Enabled = false } }, null, default).ConfigureAwait(false), "barra inteira");
+        await PhotoAsync("barra-inteira").ConfigureAwait(false);
+    }
+
+    private void CheckDock(GlassReading reading, DockSettings dock)
+    {
+        Check(reading.DockSize == GlassPartStatus.Applied, $"altura e tamanho dos ícones confirmados: {reading.DockSize}");
+        var expected = GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], false, dock).Single(p => p.Module == GlassCatalog.TaskbarSize).Settings.Single(s => s.Name == "TaskbarHeight").Value;
+        Check(TaskbarHeight().ToString(System.Globalization.CultureInfo.InvariantCulture) == expected, $"a janela da barra tem a altura pedida: {TaskbarHeight()} de {expected}");
+    }
+
+    /// <summary>Altura da janela da barra em unidades independentes da escala.</summary>
+    private static int TaskbarHeight()
+    {
+        var bar = FindWindow("Shell_TrayWnd", null);
+        return bar != 0 && WindowInterop.GetWindowRect(bar, out var r) ? (int)Math.Round((r.Bottom - r.Top) * 96.0 / GetDpiForWindow(bar)) : 0;
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForWindow(nint window);
 
     /// <summary>Os três níveis no tema escuro, trocado como o usuário faria nas Configurações do Windows.</summary>
     private async Task ThemeAsync()

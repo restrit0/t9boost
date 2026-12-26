@@ -107,12 +107,13 @@ jobs:
           $saida = 'C:\t9-autoteste'
           $env:T9BOOST_DATA = 'C:\t9-autoteste-dados'
           $processo = Start-Process publish/T9Boost.exe -ArgumentList '--autoteste', $saida -PassThru
-          if (-not $processo.WaitForExit(420000)) { $processo.Kill(); 'O autoteste não terminou.' }
+          if (-not $processo.WaitForExit(660000)) { $processo.Kill(); 'O autoteste não terminou.' }
           Get-Content "$saida/resultado.json" -ErrorAction SilentlyContinue
           Get-Content 'C:\t9-autoteste-dados\logs\*' -Tail 60 -ErrorAction SilentlyContinue
           if ($processo.ExitCode -ne 0) { throw 'O autoteste da interface falhou.' }
           $medidas = (Get-Content "$saida/resultado.json" | ConvertFrom-Json).medidas
           "- Interface: abertura $($medidas.abertura_ms) ms, memória $($medidas.memoria_aberta_mb) MB aberta e $($medidas.memoria_bandeja_mb) MB na bandeja, CPU $($medidas.cpu_aberta_percentual)% e $($medidas.cpu_bandeja_percentual)%" >> $env:GITHUB_STEP_SUMMARY
+          "- Widgets: memória $($medidas.memoria_widgets_mb) MB, CPU $($medidas.cpu_widgets_percentual)%, $($medidas.cpu_widgets_baixo_consumo_percentual)% em baixo consumo e $($medidas.cpu_widgets_cobertos_percentual)% cobertos" >> $env:GITHUB_STEP_SUMMARY
           if ($medidas.memoria_bandeja_mb -gt 100) { throw "Memória na bandeja acima da meta: $($medidas.memoria_bandeja_mb) MB" }
           if ($medidas.cpu_bandeja_percentual -gt 1) { throw "CPU na bandeja acima da meta: $($medidas.cpu_bandeja_percentual)%" }
 
@@ -173,7 +174,7 @@ jobs:
       matrix:
         maquina: [windows-2025, windows-11-arm]
     runs-on: ${{ matrix.maquina }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     defaults:
       run:
         shell: pwsh

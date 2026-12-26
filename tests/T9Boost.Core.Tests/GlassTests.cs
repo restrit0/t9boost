@@ -42,7 +42,7 @@ public sealed class GlassTests
             Assert.All([m.Address(true), m.Address(false)], a => Assert.True(a is { Scheme: "https", Host: "mods.windhawk.net" }));
             Assert.True(GlassModule.IsOurs(m.FileName));
         });
-        Assert.Equal(10, GlassCatalog.Modules.SelectMany(m => new[] { m.Sha256X64, m.Sha256Arm64 }).Distinct().Count());
+        Assert.Equal(GlassCatalog.Modules.Count * 2, GlassCatalog.Modules.SelectMany(m => new[] { m.Sha256X64, m.Sha256Arm64 }).Distinct().Count());
         Assert.False(GlassModule.IsOurs("windows-11-taskbar-styler_1.11.2_123456.dll"));
         Assert.False(GlassModule.IsOurs(null));
     }
@@ -54,7 +54,12 @@ public sealed class GlassTests
     }
 
     [Fact]
-    public void Cada_componente_tem_exatamente_um_modulo() => Assert.All(All, p => Assert.Single(GlassCatalog.Modules, m => m.Parts.Contains(p)));
+    public void Cada_componente_tem_um_modulo_de_aparencia_e_so_a_barra_tem_o_de_altura()
+    {
+        Assert.All(All, p => Assert.Single(GlassCatalog.Modules, m => m != GlassCatalog.TaskbarSize && m.Parts.Contains(p)));
+        Assert.Equal([GlassPart.Taskbar], GlassCatalog.TaskbarSize.Parts);
+        Assert.Equal(GlassCatalog.Taskbar, GlassCatalog.For(GlassPart.Taskbar));
+    }
 
     [Theory]
     [InlineData(GlassLevel.Light, true, "mica")]
@@ -125,6 +130,59 @@ public sealed class GlassTests
         Assert.Equal(["windows-11-file-explorer-styler", "windows-11-taskbar-styler"], GlassPlan.FromTokens(tokens)!.Select(p => p.Module.Id));
         foreach (var invalid in new[] { "", "Balanced", "Balanced,light", "balanced,light,Taskbar", "1,light,Taskbar", "Balanced,azul,Taskbar", "Balanced,light,cs2.exe", "Balanced,light,0", @"Balanced,light,..\x", "Balanced,light,Taskbar,Taskbar" })
             Assert.Null(GlassPlan.FromTokens(invalid.Split(',')));
+    }
+
+    [Fact]
+    public void A_barra_flutuante_vai_e_volta_no_pedido_e_recusa_valores_fora_dos_limites()
+    {
+        var dock = new DockSettings { Height = 60, IconSize = 32, Spacing = 20, Opacity = 30, Blur = 25, Radius = 24, Bottom = 12, TrayGap = 16, Tray = TrayPlacement.Beside };
+        var tokens = GlassPlan.ToTokens(GlassLevel.Light, [GlassPart.Taskbar], dark: true, dock);
+        Assert.Equal(["Light", "dark", "Taskbar", "dock-Beside-60-32-20-30-25-24-12-16"], tokens);
+        Assert.Equal(dock, DockSettings.FromToken(tokens[^1]));
+        Assert.Equal([GlassCatalog.Taskbar, GlassCatalog.TaskbarSize], GlassPlan.FromTokens(tokens)!.Select(p => p.Module));
+        Assert.Equal([GlassCatalog.Taskbar], GlassPlan.FromTokens([.. tokens, "original-height"])!.Select(p => p.Module));
+        Assert.Equal([GlassCatalog.Taskbar], GlassPlan.FromTokens(tokens, resized: false)!.Select(p => p.Module));
+        Assert.Equal(["Light", "dark", "Taskbar"], GlassPlan.ToTokens(GlassLevel.Light, [GlassPart.Taskbar], true, dock with { Enabled = false }));
+        Assert.Equal(["Light", "dark", "Explorer"], GlassPlan.ToTokens(GlassLevel.Light, [GlassPart.Explorer], true, dock));
+        foreach (var invalid in new[] { "dock-Beside-60-32-20-30-25-24-12", "dock-Beside-600-32-20-30-25-24-12-16", "dock-0-60-32-20-30-25-24-12-16", "dock-Beside-60-32-20-30-25-24-12-+16", "dock-Beside-60-32-20-30-25-24-12-16-1", "dock-Beside-40-40-20-30-25-20-12-16" })
+            Assert.Null(GlassPlan.FromTokens(["Light", "dark", "Taskbar", invalid]));
+        Assert.Null(GlassPlan.FromTokens(["Light", "dark", "Explorer", tokens[^1]]));
+        Assert.Null(GlassPlan.FromTokens(["Light", "dark", "Taskbar", "original-height"]));
+        Assert.Null(GlassPlan.FromTokens(["Light", "dark", "original-height"]));
+    }
+
+    [Fact]
+    public void A_barra_flutuante_ajusta_altura_icones_e_forma()
+    {
+        var dock = new DockSettings { Height = 56, IconSize = 30, Spacing = 16, Bottom = 10, Radius = 20, Opacity = 35, Blur = 22 };
+        var plans = GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock);
+        string Size(string name) => plans.Single(p => p.Module == GlassCatalog.TaskbarSize).Settings.Single(s => s.Name == name).Value;
+        Assert.Equal(("70", "30", "46"), (Size("TaskbarHeight"), Size("IconSize"), Size("TaskbarButtonWidth")));
+        var shape = plans.Single(p => p.Module == GlassCatalog.Taskbar).Settings;
+        Assert.Contains(shape, s => s.Value.Contains("BlurAmount=\"22\"", StringComparison.Ordinal) && s.Value.Contains("TintOpacity=\"0.35\"", StringComparison.Ordinal));
+        Assert.Contains(shape, s => s.Value == "CornerRadius=20");
+        Assert.Contains(shape, s => s is { Name: "clickThroughTaskbar", Value: "1" });
+        var targets = shape.Where(s => s.Name.EndsWith(".target", StringComparison.Ordinal)).ToList();
+        Assert.Equal(Enumerable.Range(0, targets.Count).Select(i => $"controlStyles[{i}].target"), targets.Select(t => t.Name));
+        // Nada do que o usuário usa na barra é escondido: só os fundos originais, substituídos pelo novo.
+        Assert.Equal(["Rectangle#BackgroundFill", "Rectangle#BackgroundStroke"], targets.Where(t => shape.Any(s => s.Name == t.Name.Replace(".target", ".styles[0]", StringComparison.Ordinal) && s.Value == "Visibility=Collapsed")).Select(t => t.Value.Split(" > ")[^1]));
+        // Sem o módulo de altura, cabe nos 48 pixels normais do Windows.
+        var original = GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock, resized: false).Single().Settings;
+        Assert.Contains(original, s => s.Value == "CornerRadius=20");
+        Assert.DoesNotContain(GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock with { Enabled = false }).Single().Settings, s => s.Name == "clickThroughTaskbar");
+    }
+
+    [Fact]
+    public void Expressoes_da_barra_flutuante_tem_chaves_e_parenteses_fechados()
+    {
+        foreach (var tray in Enum.GetValues<TrayPlacement>())
+            foreach (var resized in new[] { true, false })
+                foreach (var value in GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, new DockSettings { Tray = tray }, resized).First().Settings.Select(s => s.Value))
+                {
+                    Assert.Equal(value.Count(c => c == '('), value.Count(c => c == ')'));
+                    Assert.Equal(value.Count(c => c == '{'), value.Count(c => c == '}'));
+                    Assert.Equal(0, value.Count(c => c == '`') % 2);
+                }
     }
 
     [Theory]

@@ -65,6 +65,24 @@ public sealed partial class GlassViewModel : PageViewModel
 
     public IReadOnlyList<GlassPartRow> Rows { get; }
 
+    /// <summary>Ajustes da barra ainda não aplicados. A prévia acompanha na hora; o Windows só muda em "Aplicar".</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasDockChanges))] private DockSettings _dock = new();
+
+    /// <summary>Altura e tamanho dos ícones dependem de um módulo próprio, que pode não servir a esta versão do Windows.</summary>
+    [ObservableProperty] private string _dockSizeNote = "";
+    [ObservableProperty] private bool _hasTaskbar;
+
+    public bool HasDockChanges => Dock.Normalize() != Services.Settings.Current.Glass.Dock.Normalize();
+    public string DockShape { get => Dock.Enabled ? "Floating" : "Full"; set => Edit(Dock with { Enabled = value == "Floating" }); }
+    public double DockHeight { get => Dock.Height; set => Edit(Dock with { Height = (int)value }); }
+    public double DockIcon { get => Dock.IconSize; set => Edit(Dock with { IconSize = (int)value }); }
+    public double DockSpacing { get => Dock.Spacing; set => Edit(Dock with { Spacing = (int)value }); }
+    public double DockOpacity { get => Dock.Opacity; set => Edit(Dock with { Opacity = (int)value }); }
+    public double DockBlur { get => Dock.Blur; set => Edit(Dock with { Blur = (int)value }); }
+    public double DockRadius { get => Dock.Radius; set => Edit(Dock with { Radius = (int)value }); }
+    public double DockBottom { get => Dock.Bottom; set => Edit(Dock with { Bottom = (int)value }); }
+    public double DockGap { get => Dock.TrayGap; set => Edit(Dock with { TrayGap = (int)value }); }
+
     [ObservableProperty] private GlassLevel _level;
     [ObservableProperty] private IReadOnlyList<GlassPart> _parts = [];
     [ObservableProperty] private bool _isDark = true;
@@ -132,8 +150,32 @@ public sealed partial class GlassViewModel : PageViewModel
     [RelayCommand]
     private Task Restore() => TurnOffAsync();
 
+    /// <summary>A intensidade também define a opacidade e o desfoque da barra, que depois podem ser ajustados à parte.</summary>
     [RelayCommand]
-    private Task SetLevel(string level) => ChangeAsync(Services.Settings.Current.Glass with { Level = Enum.Parse<GlassLevel>(level) });
+    private Task SetLevel(string level)
+    {
+        var chosen = Enum.Parse<GlassLevel>(level);
+        var current = Services.Settings.Current.Glass;
+        return ChangeAsync(current with { Level = chosen, Dock = GlassPlan.WithStrength(current.Dock, chosen) });
+    }
+
+    [RelayCommand] private void SetDockShape(string shape) => DockShape = shape;
+    [RelayCommand] private void SetTray(string place) => Edit(Dock with { Tray = Enum.Parse<TrayPlacement>(place) });
+    [RelayCommand] private void ResetDock() => Edit(GlassPlan.WithStrength(new() { Enabled = Dock.Enabled }, Level));
+    [RelayCommand] private void DiscardDock() => Edit(Services.Settings.Current.Glass.Dock);
+
+    [RelayCommand]
+    private async Task ApplyDock()
+    {
+        Services.Glass.Manager.Retry(GlassPart.Taskbar);
+        await ChangeAsync(Services.Settings.Current.Glass with { Dock = Dock.Normalize() });
+    }
+
+    private void Edit(DockSettings next)
+    {
+        Dock = next with { IconSize = Math.Min(next.IconSize, next.Height - 12), Radius = Math.Min(next.Radius, next.Height / 2) };
+        foreach (var name in new[] { nameof(DockShape), nameof(DockHeight), nameof(DockIcon), nameof(DockSpacing), nameof(DockOpacity), nameof(DockBlur), nameof(DockRadius), nameof(DockBottom), nameof(DockGap) }) OnPropertyChanged(name);
+    }
 
     [RelayCommand]
     private async Task TogglePart(GlassPartRow row)
@@ -167,7 +209,7 @@ public sealed partial class GlassViewModel : PageViewModel
 
     [RelayCommand] private void OpenProject() => _ = Shell.OpenTool("https://windhawk.net/");
 
-    private async Task TurnOnAsync()
+    internal async Task TurnOnAsync()
     {
         if (Blocked()) return;
         var wanted = Services.Settings.Current.Glass;
@@ -193,7 +235,7 @@ public sealed partial class GlassViewModel : PageViewModel
             var point = new DialogOption("Criar também um ponto de restauração do Windows", false, "O Windows pede administrador e pode levar um minuto.", "Opcional: o próprio T9Boost guarda como tudo estava e desfaz quando você quiser.", offIsDanger: false);
             var request = kind == GlassHostKind.Own
                 ? new DialogRequest("Ativar o Windows Glass?", "O T9Boost vai baixar o Windhawk, um programa gratuito e de código aberto que muda a aparência do Windows.",
-                    [new("Origem", "GitHub e site oficial do Windhawk"), new("Versão", GlassCatalog.WindhawkVersion), new("Espaço no final", "Menos de 50 MB"), new("Espaço livre durante a instalação", Format.Bytes(GlassCatalog.SpaceNeeded)), new("Administrador", "Não precisa")],
+                    [new("Origem", "GitHub e site oficial do Windhawk"), new("Primeira vez", "Pode levar alguns minutos"), new("Versão", GlassCatalog.WindhawkVersion), new("Espaço no final", "Cerca de 50 MB"), new("Espaço livre durante a instalação", Format.Bytes(GlassCatalog.SpaceNeeded)), new("Administrador", "Não precisa")],
                     "Baixar e ativar", Footnote: "O efeito atua só no Explorador, no Menu Iniciar, na pesquisa e na central de notificações, nunca em jogos. Ainda assim, ele entra nesses processos do Windows: se o anticheat que você usa for restritivo, mantenha a suspensão durante jogos ligada.", Option: point)
                 : new DialogRequest("Usar o Windhawk que você já tem?", "O T9Boost vai acrescentar os efeitos escolhidos ao seu Windhawk, sem reinstalar nada.",
                     [new("Seus módulos", "Não são alterados"), new("Administrador", kind == GlassHostKind.Installed ? "Pedido a cada mudança" : "Não precisa")], "Ativar", Option: point);
@@ -217,7 +259,7 @@ public sealed partial class GlassViewModel : PageViewModel
             Footnote: "O T9Boost guarda como tudo estava e desfaz as próprias mudanças do mesmo jeito."));
     }
 
-    private async Task TurnOffAsync()
+    internal async Task TurnOffAsync()
     {
         if (Services.Settings.Current.SimulationMode)
         {
@@ -302,6 +344,15 @@ public sealed partial class GlassViewModel : PageViewModel
             row.IsOn = settings.Parts.Contains(row.Part) && row.Status != GlassPartStatus.UserOwned;
         }
 
+        HasTaskbar = settings.Parts.Contains(GlassPart.Taskbar) && reading.Parts.GetValueOrDefault(GlassPart.Taskbar) != GlassPartStatus.UserOwned;
+        DockSizeNote = !settings.Dock.Enabled ? "" : reading.DockSize switch
+        {
+            GlassPartStatus.Incompatible => "Nesta versão do Windows, a altura e o tamanho dos ícones continuam os originais. O restante funciona.",
+            GlassPartStatus.UserOwned => "A altura e o tamanho dos ícones seguem o ajuste que você já fez no Windhawk.",
+            GlassPartStatus.Failed when reading.Condition == GlassCondition.Active => "O Windows ainda não confirmou a altura e o tamanho dos ícones. Confira a internet e clique em Aplicar.",
+            _ => "",
+        };
+        Edit(settings.Dock);
         OnPropertyChanged(nameof(Level)); // Os botões de nível voltam à escolha real quando uma mudança falha.
         OnPropertyChanged(nameof(SuspendInGames));
     }

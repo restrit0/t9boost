@@ -25,6 +25,9 @@ public sealed record GlassSettings
     public GlassLevel Level { get; init; } = GlassLevel.Light;
     public IReadOnlyList<GlassPart> Parts { get; init; } = Enum.GetValues<GlassPart>();
     public bool SuspendInGames { get; init; } = true;
+
+    /// <summary>Forma da barra de tarefas, quando ela está entre os componentes.</summary>
+    public DockSettings Dock { get; init; } = new();
 }
 
 /// <summary>Módulo do Windhawk em versão fixa. Os hashes são conferidos porque os módulos não têm assinatura digital.</summary>
@@ -66,6 +69,10 @@ public static class GlassCatalog
     public static GlassModule Taskbar { get; } = new("windows-11-taskbar-styler", "1.11.2", ["explorer.exe"], [GlassPart.Taskbar],
         "F4463E1176D063B1C659A58CD63620B3955DEED269EB84DBA4C00FF5F0E93495", "89A013AC0928D7E35491820AADFBA7C2182C1E49B9F94C9483380698A5AE3250");
 
+    /// <summary>Altura da barra e tamanho dos ícones. Só entra com a barra flutuante.</summary>
+    public static GlassModule TaskbarSize { get; } = new("taskbar-icon-size", "1.3.11", ["explorer.exe"], [GlassPart.Taskbar],
+        "0000000000000000000000000000000000000000000000000000000000000000", "0000000000000000000000000000000000000000000000000000000000000000");
+
     public static GlassModule StartMenu { get; } = new("windows-11-start-menu-styler", "1.8", ["StartMenuExperienceHost.exe", "SearchHost.exe", "SearchApp.exe"], [GlassPart.StartMenu],
         "3C4BDE0F0F13C1AC4D151AAC0E793016E0B7FF4A1B68C8C5D73AA33D1CAAF47A", "D888110C9979852B1EAD0ADF1FF61E7D0BA6107F6A97C6B1A2FAA2871490016B");
 
@@ -75,12 +82,13 @@ public static class GlassCatalog
     public static GlassModule Menus { get; } = new("explorer-translucent-menus", "1.4.1", ["explorer.exe"], [GlassPart.ContextMenus],
         "BF2F43E7004EE96EF88E3E3454FFA1950A3C67493E895C731B43A670F331917D", "C2B5626FC6E5631B939680024EE45D349A3EB43C3B5DFE8B93F0D55B2D79224B");
 
-    public static IReadOnlyList<GlassModule> Modules { get; } = [Explorer, Taskbar, StartMenu, Notifications, Menus];
+    public static IReadOnlyList<GlassModule> Modules { get; } = [Explorer, Taskbar, TaskbarSize, StartMenu, Notifications, Menus];
 
     /// <summary>Únicos processos em que o motor particular do T9Boost pode entrar.</summary>
     public static IReadOnlyList<string> Processes { get; } = [.. Modules.SelectMany(m => m.Processes).Distinct()];
 
     public static GlassModule? Find(string id) => Modules.FirstOrDefault(m => m.Id == id);
+    /// <summary>Módulo que dá a aparência da parte. É ele que diz se o efeito dela está em vigor.</summary>
     public static GlassModule For(GlassPart part) => Modules.First(m => m.Parts.Contains(part));
 
     /// <summary>Versões do Windhawk já instalado com que o T9Boost sabe conversar.</summary>

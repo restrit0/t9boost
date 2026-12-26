@@ -23,9 +23,12 @@ public sealed class RingGauge : FrameworkElement
     public Brush Track { get => (Brush)GetValue(TrackProperty); set => SetValue(TrackProperty, value); }
     public double Thickness { get => (double)GetValue(ThicknessProperty); set => SetValue(ThicknessProperty, value); }
 
+    /// <summary>Desligado nos widgets: cada quadro da animação redesenharia a janela inteira.</summary>
+    public bool IsAnimated { get; set; } = true;
+
     private void Animate(double value)
     {
-        if (!SystemParameters.ClientAreaAnimation)
+        if (!IsAnimated || !SystemParameters.ClientAreaAnimation)
         {
             BeginAnimation(ShownProperty, null);
             SetValue(ShownProperty, value);

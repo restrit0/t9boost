@@ -58,7 +58,8 @@ internal sealed class GlassFiles(HttpClient http)
     }
 
     /// <summary>Módulos e bibliotecas na pasta em que o motor os procura. O que já está lá e confere não é baixado de novo.</summary>
-    public async Task PrepareModulesAsync(string engineData, string compilerPath, IEnumerable<GlassModule> modules, CancellationToken cancellation)
+    /// <returns>Falso se faltou o módulo de altura da barra, o único dispensável: sem ele, a barra flutua na altura original do Windows.</returns>
+    public async Task<bool> PrepareModulesAsync(string engineData, string compilerPath, IEnumerable<GlassModule> modules, CancellationToken cancellation)
     {
         var arm = WindhawkLocator.IsArm64;
         var folder = Path.Combine(engineData, "Mods", arm ? "arm64" : "64");
@@ -66,7 +67,21 @@ internal sealed class GlassFiles(HttpClient http)
         var libraries = Path.Combine(compilerPath, arm ? "aarch64-w64-mingw32" : "x86_64-w64-mingw32", "bin");
         foreach (var (source, target) in GlassCatalog.Libraries)
             if (!File.Exists(Path.Combine(folder, target))) File.Copy(Path.Combine(libraries, source), Path.Combine(folder, target));
-        foreach (var module in modules) await DownloadAsync(module.Address(arm), module.Sha256(arm), Path.Combine(folder, module.FileName), 32_000_000, cancellation).ConfigureAwait(false);
+        var complete = true;
+        foreach (var module in modules)
+        {
+            try
+            {
+                await DownloadAsync(module.Address(arm), module.Sha256(arm), Path.Combine(folder, module.FileName), 32_000_000, cancellation).ConfigureAwait(false);
+            }
+            catch (GlassException e) when (module == GlassCatalog.TaskbarSize)
+            {
+                LocalLog.Error("Windows Glass: a barra fica na altura original.", e);
+                complete = false;
+            }
+        }
+
+        return complete;
     }
 
     /// <summary>Remove a biblioteca de um módulo. Se ainda estiver em uso, ela sai na próxima oportunidade.</summary>

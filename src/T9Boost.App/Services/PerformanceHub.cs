@@ -43,6 +43,7 @@ public sealed class PerformanceHub : IDisposable
     private readonly ThermalAlert _cpuAlert = new(), _gpuAlert = new();
     private ThermalHistory _cpu = new(), _gpu = new();
     private int _viewers;
+    private TimeSpan? _widgets;
     private bool _attached;
 
     public PerformanceHub(LiveFeed feed, SettingsStore settings, ActivityGuard guard, FrameCapture capture, ElevatedFrameSession frames, GameSessionStore sessions, CpuSensorSession cpuSensor)
@@ -72,6 +73,19 @@ public sealed class PerformanceHub : IDisposable
     {
         lock (_gate) _viewers--;
         Attach();
+    }
+
+    /// <summary>Ritmo pedido pelos widgets da área de trabalho; nulo quando nenhum deles está à vista. O painel, se aberto, manda no ritmo.</summary>
+    public void SetWidgets(TimeSpan? interval)
+    {
+        lock (_gate)
+        {
+            if (_widgets == interval) return;
+            _widgets = interval;
+        }
+
+        Attach();
+        if (interval is not null) EnsureCpuSensor();
     }
 
     /// <summary>Começa a leitura do processador, se habilitada. Quando ela depende do aviso do Windows, nunca com um jogo aberto, para não tirar o foco dele.</summary>
@@ -154,9 +168,10 @@ public sealed class PerformanceHub : IDisposable
     {
         lock (_gate)
         {
-            var wanted = _viewers > 0 || _games.Activity is not null;
+            var wanted = _viewers > 0 || _widgets is not null || _games.Activity is not null;
             // Sem ninguém olhando, só o registro da partida: metade do ritmo basta.
-            _feed.BackgroundInterval = TimeSpan.FromMilliseconds(Math.Clamp(_settings.Current.Overlay.IntervalMs, 500, 5000) * (_viewers > 0 ? 1 : 2));
+            var panel = TimeSpan.FromMilliseconds(Math.Clamp(_settings.Current.Overlay.IntervalMs, 500, 5000));
+            _feed.BackgroundInterval = _viewers > 0 ? panel : _widgets is not { } widgets ? panel * 2 : _games.Activity is null || widgets < panel * 2 ? widgets : panel * 2;
             if (wanted == _attached) return;
             _attached = wanted;
             if (wanted) _feed.SubscribeBackground(OnSample);
