@@ -22,6 +22,11 @@ A permissão vale só para ler a temperatura. Para retirar: **Voltar a avisar**,
 - Só o fundo muda. Textos, números, logotipo, tamanho e posição continuam iguais.
 - Durante um jogo, com **Suspender durante jogos** ligado, o painel mantém a cor e a opacidade e desliga só o desfoque.
 
+**Correções**
+
+- Cancelar o teste do **CPU Boost** em um instante exato podia registrar 0 pontos em um núcleo. Agora aparece sempre **Não medido**.
+- O leitor de temperatura fecha em até 2 segundos quando a leitura é cancelada enquanto ele abre. Antes podia levar 10.
+
 ## 0.1.0-beta.21
 
 - **Atualizou, abriu**: o T9Boost volta a abrir sozinho no fim da atualização, mesmo que ela não possa ser concluída. Com um jogo aberto, ele volta na bandeja.

@@ -181,6 +181,21 @@ public class CpuBoostTests
     }
 
     [Fact]
+    public async Task Cancelar_em_qualquer_instante_nunca_gera_pontuacao()
+    {
+        for (var i = 0; i < 150; i++)
+        {
+            using var cancellation = new CancellationTokenSource();
+            var running = Runner().BenchmarkAsync(BenchmarkKind.Full, Conditions(), null, cancellation.Token);
+            await Task.Delay(i % 12);
+            var stopping = Task.Run(cancellation.Cancel);
+            var result = await running;
+            await stopping;
+            Assert.Equal((StopReason.Cancelled, null, null), (result.Stop, result.SingleScore, result.MultiScore));
+        }
+    }
+
+    [Fact]
     public async Task Cancelar_ou_superaquecer_encerra_na_hora_e_sem_pontuacao()
     {
         using var cancellation = new CancellationTokenSource(200);

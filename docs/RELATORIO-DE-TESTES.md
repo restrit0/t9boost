@@ -4,7 +4,7 @@
 
 GitHub Actions, em 26/12/2026: Windows Server 2025 x64 e Windows 11 ARM. As duas máquinas não têm placa de vídeo.
 
-- Testes automatizados aprovados: 436 do núcleo e 110 do Windows, nenhum reprovado ou ignorado. Autoteste da interface, instalador e ciclo do Windows Glass aprovados.
+- Testes automatizados aprovados: 437 do núcleo e 110 do Windows, nenhum reprovado ou ignorado. Autoteste da interface, instalador e ciclo do Windows Glass aprovados.
 - **Temperatura do processador**: a atualização guardou a autorização de quem já lia a temperatura. O leitor começou sozinho na abertura com o Windows, depois de fechar e abrir e depois de atualizar, sem nenhum pedido. Quem escolheu ser avisado foi respeitado, e desinstalar retirou a autorização. O leitor derrubado de propósito voltou sozinho.
 - **Painel igual à barra**: a barra de verdade e o fundo do painel, lidos na tela sobre a mesma imagem em quatro ajustes, tiveram diferença máxima de 2 em 255 nos dois Windows.
 - **Custo do desfoque**, com o processador no lugar da placa de vídeo: T9Boost de 0,20% para 0,13%; `dwm.exe` de 10,2% para 13,4%; programa de teste sem limite de quadros de 14.576 para 13.933 FPS. Ligar e desligar o desfoque 30 vezes não deixou objetos abertos.

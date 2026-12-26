@@ -179,10 +179,11 @@ public sealed class CpuTestRunner(CpuLoad load, int processors, Func<DateTime, i
 
             lock (_gate) _samples.Clear();
             if (!stop.IsCancellationRequested) all = await StepAsync("Todos os núcleos", processors, LoadShape.Continuous, multi * scale, single * scale, total, progress, stop.Token).ConfigureAwait(false);
-            var complete = _reason == StopReason.None;
+            var reason = Reason(stop);
+            var complete = reason == StopReason.None;
             return new()
             {
-                Id = Guid.NewGuid().ToString("N"), StartedUtc = started, Kind = kind, Conditions = conditions, Readings = Summarize(), DurationSeconds = clock.Elapsed.TotalSeconds, Stop = _reason,
+                Id = Guid.NewGuid().ToString("N"), StartedUtc = started, Kind = kind, Conditions = conditions, Readings = Summarize(), DurationSeconds = clock.Elapsed.TotalSeconds, Stop = reason,
                 // Uma etapa cortada no meio não gera pontuação.
                 SingleScore = one is { } o && (complete || all is not null) ? o.Rate : null, MultiScore = complete ? all?.Rate : null, Errors = (one?.Errors ?? 0) + (all?.Errors ?? 0),
             };
@@ -217,7 +218,7 @@ public sealed class CpuTestRunner(CpuLoad load, int processors, Func<DateTime, i
             return new()
             {
                 Id = id, StartedUtc = started, PlannedSeconds = duration.TotalSeconds, DurationSeconds = clock.Elapsed.TotalSeconds, Blocks = blocks, Errors = errors,
-                HardwareErrors = await Task.Run(() => hardwareErrors(started), CancellationToken.None).ConfigureAwait(false), Stop = _reason, Readings = Summarize(), PowerPlan = powerPlan,
+                HardwareErrors = await Task.Run(() => hardwareErrors(started), CancellationToken.None).ConfigureAwait(false), Stop = Reason(stop), Readings = Summarize(), PowerPlan = powerPlan,
             };
         }
         finally
@@ -257,6 +258,16 @@ public sealed class CpuTestRunner(CpuLoad load, int processors, Func<DateTime, i
                     if (_reason == StopReason.None) _reason = StopReason.Cancelled;
             });
             return _stop;
+        }
+    }
+
+    /// <summary>O aviso de cancelamento pode chegar depois de a carga já ter parado: quem decide é o próprio pedido.</summary>
+    private StopReason Reason(CancellationTokenSource stop)
+    {
+        lock (_gate)
+        {
+            if (_reason == StopReason.None && stop.IsCancellationRequested) _reason = StopReason.Cancelled;
+            return _reason;
         }
     }
 
