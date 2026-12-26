@@ -43,7 +43,9 @@ internal sealed partial class SelfTest
         try
         {
             theme.SetValue("SystemUsesLightTheme", 0);
-            theme.SetValue("EnableTransparency", 1);
+            // Pelo caminho que avisa o Windows: só o valor no registro não religa os efeitos, e sem eles o compositor pinta preto no lugar do desfoque.
+            _measures["transparencia_da_maquina"] = transparency?.ToString() ?? "sem valor";
+            WindowsInterface.Transparency = 1;
             app.Model.Navigate("Home");
             Configure(o => o with { Corner = ScreenCorner.Free, X = 0.4, Y = 0.4, OpacityPercent = 85, ScalePercent = 100 });
             await Task.Delay(400);
@@ -92,10 +94,10 @@ internal sealed partial class SelfTest
             theme.SetValue("SystemUsesLightTheme", 0);
 
             // Sem os efeitos de transparência do Windows, a cor fica inteira, como na barra.
-            theme.SetValue("EnableTransparency", 0);
+            WindowsInterface.Transparency = 0;
             await UseAsync(new DockSettings { Opacity = 45, Blur = 15 });
             Expect(Panel.Blur is null && Look("sem_transparencia_do_windows").Through < 0.04, "O painel ignorou os efeitos de transparência desligados.");
-            theme.SetValue("EnableTransparency", 1);
+            WindowsInterface.Transparency = 1;
 
             await PanelCostAsync();
 
@@ -133,6 +135,7 @@ internal sealed partial class SelfTest
             state.Update(_ => new());
             services.Settings.Update(s => s with { Glass = new(), Overlay = overlay });
             Restore(theme, "SystemUsesLightTheme", taskbar);
+            WindowsInterface.Transparency = transparency as int? ?? 1;
             Restore(theme, "EnableTransparency", transparency);
         }
 
