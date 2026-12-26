@@ -267,7 +267,9 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
     public string? Notice { get; private set; }
 
     /// <summary>As próximas leituras começam sem o aviso do Windows.</summary>
-    public bool StartsWithoutPrompt => !_taskFailed && SensorTask.IsReady(Path.GetDirectoryName(runner.ExecutablePath)!);
+    public bool StartsWithoutPrompt => Permission == CpuPermission.Ready;
+
+    public CpuPermission Permission => _taskFailed ? CpuPermission.Missing : SensorTask.Check(Path.GetDirectoryName(runner.ExecutablePath)!);
 
     /// <summary>Etapa da instalação em andamento.</summary>
     public string? Step { get; private set; }
@@ -278,6 +280,9 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
     public CpuReading? Current => _last is { } last && System.Diagnostics.Stopwatch.GetElapsedTime(last.Stamp) < TimeSpan.FromSeconds(5) ? last.Reading : null;
 
     public void Start() => Begin(ElevatedOperation.CpuSensors, []);
+
+    /// <summary>Só com a autorização guardada no Windows. Se ela falhar, a leitura não começa, e nenhum aviso aparece sozinho.</summary>
+    public void StartSilently() => Begin(ElevatedOperation.CpuSensors, [], mayAsk: false);
 
     /// <summary>Instala o driver, se faltar, e começa a ler, tudo com uma única autorização. Termina na primeira leitura ou na falha.</summary>
     /// <param name="automatic">Também dispensa o aviso do Windows nas próximas vezes.</param>
@@ -342,7 +347,7 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
         await _run.ConfigureAwait(false);
     }
 
-    private void Begin(ElevatedOperation operation, IReadOnlyList<string> rules)
+    private void Begin(ElevatedOperation operation, IReadOnlyList<string> rules, bool mayAsk = true)
     {
         CancellationTokenSource stop;
         lock (_gate)
@@ -353,7 +358,7 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
 
         (Error, Step, Notice) = (null, null, null);
         Set(CpuSensorState.Starting);
-        _run = RunAsync(stop, operation, rules);
+        _run = RunAsync(stop, operation, rules, mayAsk);
     }
 
     public void Stop()
@@ -371,23 +376,12 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
         _run.Wait(TimeSpan.FromSeconds(4));
     }
 
-    private async Task RunAsync(CancellationTokenSource stop, ElevatedOperation operation, IReadOnlyList<string> rules)
+    private async Task RunAsync(CancellationTokenSource stop, ElevatedOperation operation, IReadOnlyList<string> rules, bool mayAsk)
     {
         var result = CpuSensorState.Off;
-        bool withoutPrompt = false, answered = false;
         try
         {
-            withoutPrompt = operation == ElevatedOperation.CpuSensors && await Task.Run(() => StartsWithoutPrompt).ConfigureAwait(false);
-            LocalLog.Info(withoutPrompt ? "Leitor de temperatura iniciado pela tarefa, sem aviso." : "Leitor de temperatura aguardando autorização.");
-            await Task.Run(() => runner.RunAsync(operation, rules, false, new Steps(this), stop.Token, message =>
-            {
-                answered = true;
-                if (message.Error is { } error) throw new InvalidOperationException(error);
-                if (message.Notice is { } notice) Notice = notice;
-                if (message.Cpu is not { } reading) return;
-                _last = (reading, System.Diagnostics.Stopwatch.GetTimestamp());
-                if (State != CpuSensorState.Running) Set(CpuSensorState.Running);
-            }, withoutPrompt: withoutPrompt)).ConfigureAwait(false);
+            result = await ReadAsync(stop.Token, operation, rules, mayAsk).ConfigureAwait(false);
         }
         catch (ElevationDeclinedException)
         {
@@ -396,13 +390,6 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
             // Desligado pelo usuário ou encerramento.
-        }
-        catch (Exception e) when (withoutPrompt && !answered)
-        {
-            // Volta a oferecer o caminho com aviso, no clique do usuário: um pedido de administrador não pode surgir sozinho sobre um jogo.
-            LocalLog.Error("A tarefa do leitor de temperatura não respondeu.", e);
-            _taskFailed = true;
-            result = CpuSensorState.Declined;
         }
         catch (Exception e)
         {
@@ -417,6 +404,79 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
         if (_lent) return;
         (_last, Step) = (null, null);
         Set(result);
+    }
+
+    /// <summary>
+    /// Lê até ser cancelado. Com a autorização guardada, um leitor que demora a abrir, cai ou para depois de o PC acordar é aberto de novo,
+    /// sempre sem aviso. Sem ela, uma queda termina a leitura: um pedido de administrador não pode surgir sozinho sobre um jogo.
+    /// </summary>
+    private async Task<CpuSensorState> ReadAsync(CancellationToken stop, ElevatedOperation operation, IReadOnlyList<string> rules, bool mayAsk)
+    {
+        for (var failures = 0; ;)
+        {
+            var silent = operation == ElevatedOperation.CpuSensors && await IsAllowedAsync(stop).ConfigureAwait(false);
+            if (!silent && !mayAsk) return CpuSensorState.Declined;
+            LocalLog.Info(silent ? "Leitor de temperatura iniciado pela tarefa, sem aviso." : "Leitor de temperatura aguardando autorização.");
+            var (explained, since) = (false, System.Diagnostics.Stopwatch.GetTimestamp());
+            Exception problem;
+            try
+            {
+                await Task.Run(() => runner.RunAsync(operation, rules, false, new Steps(this), stop, message =>
+                {
+                    if (message.Error is { } error)
+                    {
+                        explained = true;
+                        throw new InvalidOperationException(error);
+                    }
+
+                    if (message.Notice is { } notice) Notice = notice;
+                    if (message.Cpu is not { } reading) return;
+                    _last = (reading, System.Diagnostics.Stopwatch.GetTimestamp());
+                    if (State != CpuSensorState.Running) Set(CpuSensorState.Running);
+                }, withoutPrompt: silent), stop).ConfigureAwait(false);
+                stop.ThrowIfCancellationRequested();
+                problem = new InvalidOperationException("O leitor de temperatura foi interrompido.");
+            }
+            catch (Exception e) when (e is not ElevationDeclinedException && !stop.IsCancellationRequested)
+            {
+                problem = e;
+            }
+
+            var answered = State == CpuSensorState.Running;
+            if (operation == ElevatedOperation.CpuDriverInstall && answered)
+            {
+                // A primeira leitura, autorizada na hora, já pode ter deixado a autorização guardada para esta retomada.
+                (operation, rules, mayAsk, _taskFailed) = (ElevatedOperation.CpuSensors, [], false, false);
+            }
+
+            if (!silent && (!answered || !StartsWithoutPrompt)) throw problem;
+            mayAsk = false;
+            failures = answered && System.Diagnostics.Stopwatch.GetElapsedTime(since) > TimeSpan.FromMinutes(1) ? 1 : failures + 1;
+            if (CpuStartPolicy.RetryAfter(failures, explained, TimeSpan.FromMilliseconds(Environment.TickCount64)) is not { } wait)
+            {
+                if (explained) throw problem;
+                LocalLog.Error("A tarefa do leitor de temperatura não respondeu.", problem);
+                _taskFailed = true; // O próximo clique pede autorização e refaz a tarefa.
+                return CpuSensorState.Declined;
+            }
+
+            LocalLog.Warn($"Leitor de temperatura: {problem.Message} Nova tentativa, sem aviso, em {wait.TotalSeconds:0} s.");
+            _last = null;
+            Step = "Aguardando a primeira leitura.";
+            Set(CpuSensorState.Starting);
+            await Task.Delay(wait, stop).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Logo depois de ligar o PC, o Agendador do Windows pode demorar a responder: espera por ele em vez de pedir autorização de novo.</summary>
+    private async Task<bool> IsAllowedAsync(CancellationToken stop)
+    {
+        for (var i = 0; ; i++)
+        {
+            var permission = await Task.Run(() => Permission, stop).ConfigureAwait(false);
+            if (permission != CpuPermission.Unknown || i == 15) return permission == CpuPermission.Ready;
+            await Task.Delay(TimeSpan.FromSeconds(2), stop).ConfigureAwait(false);
+        }
     }
 
     private sealed class Steps(CpuSensorSession session) : IProgress<string>

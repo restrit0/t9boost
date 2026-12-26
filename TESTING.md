@@ -55,6 +55,7 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Fan Boost em uma placa-mãe real: leitura, controle, Turbo, curvas, devolução ao fechar, suspender e reiniciar, e vigia ([roteiro](docs/FAN-BOOST.md#conferir-no-seu-computador))
 - [ ] Painel sobre o CS2 em janela sem bordas, FPS comparado ao contador do jogo e impacto no FPS com e sem painel
 - [ ] Painel com o vidro da barra: aparência em cada modo, leitura sobre o seu papel de parede e custo do desfoque na placa de vídeo, com e sem jogo
+- [ ] Temperatura do processador depois de reiniciar o PC de verdade, com o aviso do Windows ligado: aparece sozinha e sem perguntar
 - [ ] Painel aparecendo sozinho depois de ligar o PC de verdade
 - [ ] Painel em mais de um monitor e nas escalas de 125%, 150% e 200%
 - [ ] Botão **autorizar** com o aviso do Windows, FPS na hora e, depois de reiniciar, sem perguntar

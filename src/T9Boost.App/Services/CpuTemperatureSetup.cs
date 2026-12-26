@@ -1,5 +1,8 @@
+using System.IO;
 using T9Boost.App.ViewModels;
+using T9Boost.Core.Common;
 using T9Boost.Core.Performance;
+using T9Boost.Core.Persistence;
 using T9Boost.Core.Recovery;
 using T9Boost.Windows;
 
@@ -9,6 +12,78 @@ namespace T9Boost.App.Services;
 public sealed class CpuTemperatureSetup(AppServices services)
 {
     private const string Unchanged = "Nada foi alterado.";
+    private int _ensuring;
+
+    /// <summary>
+    /// Começa a leitura sem clique do usuário, ao abrir o painel ou uma página. Com a autorização guardada, começa na hora e sem aviso, também
+    /// logo depois de ligar o PC. Sem ela, pede uma única vez e a guarda; se não der certo, espera o clique.
+    /// </summary>
+    public async void Ensure()
+    {
+        if (!Options.ReadCpuTemperature || services.CpuSensor.State != CpuSensorState.Off || Interlocked.Exchange(ref _ensuring, 1) == 1) return;
+        try
+        {
+            var permission = await Task.Run(() => services.CpuSensor.Permission);
+            if (permission == CpuPermission.Missing) await services.Guard.Ready; // O T9Boost pode ter sido aberto no meio de uma partida.
+            switch (CpuStartPolicy.Decide(Options, CpuSensors.IsDriverInstalled, permission, services.Guard.Activity is not null))
+            {
+                case CpuStart.Silent: services.CpuSensor.StartSilently(); break;
+                case CpuStart.AskThisTime: services.CpuSensor.Start(); break;
+                case CpuStart.AskAndKeep: await KeepAsync(); break;
+            }
+        }
+        catch (Exception e)
+        {
+            LocalLog.Error("Início da leitura do processador.", e);
+        }
+        finally
+        {
+            Volatile.Write(ref _ensuring, 0);
+        }
+    }
+
+    /// <summary>O clique em "ver °C" de quem já tinha ativado a leitura.</summary>
+    public Task RetryAsync()
+    {
+        if (services.CpuSensor.State is CpuSensorState.Running or CpuSensorState.Starting) return Task.CompletedTask;
+        if (Options.CpuPrompt == CpuPrompt.Once && !services.CpuSensor.StartsWithoutPrompt) return KeepAsync();
+        services.CpuSensor.Start();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Roda no instalador, já autorizado por ele: quem lê a temperatura não precisa autorizar de novo depois de instalar ou atualizar. Não faz
+    /// nada para quem não ativou a leitura, escolheu o aviso ou usa outra conta.
+    /// </summary>
+    /// <returns>Verdadeiro se a autorização está guardada.</returns>
+    internal static bool AllowFromInstaller(AppPaths paths, string directory)
+    {
+        if (!File.Exists(paths.DatabaseFile)) return false;
+        var database = new Database(paths.DatabaseFile);
+        var settings = new SettingsStore(database);
+        if (settings.Current.Overlay is not { ReadCpuTemperature: true, CpuPrompt: CpuPrompt.Once } || !CpuSensors.IsDriverInstalled) return false;
+        if (!SensorTask.IsReady(directory))
+        {
+            var changes = new ChangeStore(database);
+            var change = Register(changes);
+            try
+            {
+                using var user = System.Security.Principal.WindowsIdentity.GetCurrent();
+                SensorTask.Create(user.User!, directory);
+            }
+            catch (Exception e) when (SensorTask.IsExpected(e))
+            {
+                LocalLog.Warn($"Autorização do leitor na instalação: {e.Message}");
+                if (change is not null) changes.Forget(change.Id);
+                return false;
+            }
+        }
+
+        settings.Update(s => s with { Overlay = s.Overlay with { CpuPromptProblem = null } });
+        return true;
+    }
+
+    private OverlaySettings Options => services.Settings.Current.Overlay;
 
     public async Task ActivateAsync(IUserInterface ui)
     {
@@ -23,9 +98,15 @@ public sealed class CpuTemperatureSetup(AppServices services)
 
         if (status == CpuDriverStatus.Ready)
         {
-            if (sensor.StartsWithoutPrompt || services.Settings.Current.Overlay.ReadCpuTemperature)
+            if (sensor.StartsWithoutPrompt || Options is { ReadCpuTemperature: true, CpuPrompt: CpuPrompt.EveryTime })
             {
                 Report(ui, await StartAsync(sensor.StartAsync));
+                return;
+            }
+
+            if (Options.ReadCpuTemperature)
+            {
+                Report(ui, await KeepAsync());
                 return;
             }
 
@@ -65,17 +146,38 @@ public sealed class CpuTemperatureSetup(AppServices services)
 
     private async Task ActivateAsync(IUserInterface ui, bool silent)
     {
-        var change = silent && Registered(ChangeKind.SensorTask) is null
-            ? services.Changes.Add(ChangeKind.SensorTask, "Leitor de temperatura", SensorTask.TaskName, "Com o aviso do Windows", "Sem o aviso do Windows") : null;
+        services.Overlay.Save(o => o with { CpuPrompt = silent ? CpuPrompt.Once : CpuPrompt.EveryTime });
+        Report(ui, silent ? await KeepAsync() : await StartAsync(() => services.CpuSensor.InstallAsync(automatic: false)));
+    }
+
+    /// <summary>Pede a autorização uma vez, começa a ler e deixa a autorização guardada no Windows.</summary>
+    private async Task<CpuSensorState> KeepAsync()
+    {
+        var change = Register(services.Changes); // Antes de mudar: se algo interromper, o T9Recovery já tem como desfazer.
+        var sensor = services.CpuSensor;
+        var state = CpuSensorState.Off;
         try
         {
-            Report(ui, await StartAsync(() => services.CpuSensor.InstallAsync(silent)));
+            state = await sensor.InstallAsync(automatic: true);
         }
         finally
         {
             if (change is not null && !SensorTask.Exists) services.Changes.Forget(change.Id);
         }
+
+        var problem = state switch
+        {
+            CpuSensorState.Running => sensor.StartsWithoutPrompt ? null : sensor.Notice ?? "O Windows não aceitou guardar a autorização.",
+            CpuSensorState.Declined => "A autorização do Windows não foi concedida.",
+            CpuSensorState.Failed => sensor.Error,
+            _ => Options.CpuPromptProblem, // Cancelado: nada se sabe de novo.
+        };
+        services.Overlay.Save(o => o with { ReadCpuTemperature = o.ReadCpuTemperature || state == CpuSensorState.Running, CpuPromptProblem = problem });
+        return state;
     }
+
+    private static SettingChange? Register(ChangeStore changes) => changes.Active().Any(c => c.Kind == ChangeKind.SensorTask) ? null
+        : changes.Add(ChangeKind.SensorTask, "Leitor de temperatura", SensorTask.TaskName, "Com o aviso do Windows", "Sem o aviso do Windows");
 
     /// <summary>Quem já lê a temperatura com o aviso passa a dispensá-lo, com uma última autorização.</summary>
     public async Task DispensePromptAsync(IUserInterface ui)
@@ -93,7 +195,11 @@ public sealed class CpuTemperatureSetup(AppServices services)
         {
             var messages = await services.Elevated.RunAsync(ElevatedOperation.CpuTaskRemove, [], simulate: false, null, default);
             if (messages.FirstOrDefault(m => m.Error is not null)?.Error is { } error) ui.Notify(error, NoticeKind.Error);
-            else ui.Notify("O Windows volta a pedir autorização para ler a temperatura.", NoticeKind.Success);
+            else
+            {
+                services.Overlay.Save(o => o with { CpuPrompt = CpuPrompt.EveryTime, CpuPromptProblem = null });
+                ui.Notify("O Windows volta a pedir autorização para ler a temperatura.", NoticeKind.Success);
+            }
         }
         catch (ElevationDeclinedException)
         {

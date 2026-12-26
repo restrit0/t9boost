@@ -46,6 +46,7 @@ public sealed class AppServices : IDisposable
         Monitor.CpuSensor = () => CpuSensor.Current;
         Performance = new PerformanceHub(Feed, Settings, Guard, Capture, FrameSession, Sessions, CpuSensor);
         CpuTemperature = new CpuTemperatureSetup(this);
+        Performance.CpuSensorWanted = CpuTemperature.Ensure;
         CpuBoost = new CpuBoostService(Performance, Guard, Hardware, CpuSensor, Database, Changes);
         FanBoost = new FanBoostService(new Windows.Fans.FanSession(Elevated, CpuSensor), Performance, Guard, Settings, Changes, CpuBoost);
         Glass = new GlassService(paths, Settings, Changes, Journal, Guard, Elevated);

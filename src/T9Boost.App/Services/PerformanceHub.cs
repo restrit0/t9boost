@@ -95,12 +95,11 @@ public sealed class PerformanceHub : IDisposable
         if (interval is not null) EnsureCpuSensor();
     }
 
-    /// <summary>Começa a leitura do processador, se habilitada. Quando ela depende do aviso do Windows, nunca com um jogo aberto, para não tirar o foco dele.</summary>
-    public async void EnsureCpuSensor()
-    {
-        await _guard.Ready; // O T9Boost pode ter sido aberto no meio de uma partida.
-        if (_settings.Current.Overlay.ReadCpuTemperature && _cpuSensor.State is CpuSensorState.Off && (_guard.Activity is null || _cpuSensor.StartsWithoutPrompt)) _cpuSensor.Start();
-    }
+    /// <summary>Alguém vai mostrar a temperatura do processador. Quem decide como começar é <see cref="CpuTemperatureSetup.Ensure"/>.</summary>
+    public Action? CpuSensorWanted { get; set; }
+
+    /// <summary>Começa a leitura do processador, se habilitada.</summary>
+    public void EnsureCpuSensor() => CpuSensorWanted?.Invoke();
 
     public FpsAccess FpsAccess => _capture.Access switch
     {

@@ -53,7 +53,7 @@ Depois disso, um processo somente de leitura roda como administrador enquanto o 
 
 ### Abrir sem o aviso do Windows
 
-Com **Não pedir autorização de novo** marcado, o Windows avisa só na primeira vez. O T9Boost cria no Agendador de Tarefas a tarefa `T9Boost\Temperatura do processador`, que não tem horário e só começa quando ele pede. É a única exceção à regra de pedir autorização a cada operação administrativa, e estes são os limites:
+A leitura precisa de um processo administrativo, e é ele que faz o Windows perguntar. A autorização é pedida uma vez e fica guardada, a menos que **Não pedir autorização de novo** seja desmarcado. O T9Boost cria no Agendador de Tarefas a tarefa `T9Boost\Temperatura do processador`, que não tem horário e só começa quando ele pede. É a única exceção à regra de pedir autorização a cada operação administrativa, e estes são os limites:
 
 - **Só leitura.** A tarefa abre o `T9Boost.Leitor.exe`, que aceita apenas o nome de um canal e só sabe iniciar a operação `CpuSensors`. Limpeza, instalação e as demais operações continuam com aviso.
 - **Ambiente limpo.** O Windows entrega às tarefas as variáveis de ambiente do usuário, e algumas fazem o .NET carregar código. O iniciador é nativo e as descarta.
@@ -61,7 +61,17 @@ Com **Não pedir autorização de novo** marcado, o Windows avisa só na primeir
 - **Tarefa fechada.** O usuário pode vê-la e iniciá-la. Só administradores a alteram ou apagam.
 - **Conta comum.** Se outra pessoa é o administrador do PC, o aviso continua.
 
-Ela só é criada depois da primeira leitura bem-sucedida. Para desfazer: **Voltar a avisar**, T9Recovery ou desinstalar o T9Boost. Sem ela, o aviso aparece uma vez por abertura, nunca sozinho com um jogo aberto. Se a tarefa falhar, o painel volta a mostrar **ver °C**.
+Quando ela é criada:
+
+- **No clique**, depois da primeira leitura bem-sucedida.
+- **Na instalação e em cada atualização**, para quem já tinha ativado a leitura e tem o driver. Aproveita a autorização dada ao instalador e não faz nada em outra conta do Windows.
+- **Na abertura do T9Boost**, se ainda faltar, com um único pedido e nunca com um jogo aberto. Se ele for recusado ou a autorização não puder ser guardada, o motivo aparece nas Configurações e o T9Boost só pede de novo no clique.
+
+Ao ligar o PC, o Agendador do Windows pode demorar a responder. O T9Boost espera por ele e abre de novo um leitor que não respondeu ou caiu, até quatro vezes seguidas, sempre sem aviso. Depois disso, o painel volta a mostrar **ver °C**. As regras estão em `CpuStartPolicy`.
+
+Para desfazer: **Voltar a avisar**, T9Recovery ou desinstalar o T9Boost. Quem volta a ser avisado continua assim depois de atualizar.
+
+Um serviço do Windows não foi necessário: ele ficaria aberto o tempo todo como sistema, com mais poder do que a tarefa, que só existe enquanto a leitura acontece.
 
 Qualquer programa da sua conta pode iniciar a tarefa. O que ele consegue com isso é ler a temperatura.
 

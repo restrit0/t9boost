@@ -30,6 +30,7 @@ internal sealed class SensorSelfTest
             {
                 case "preparar": test.Prepare(); break;
                 case "usuario": test.UseAsync().GetAwaiter().GetResult(); break;
+                case "queda": test.DropAsync().GetAwaiter().GetResult(); break;
                 case "remover": test.Remove(); break;
                 default: return 87;
             }
@@ -52,6 +53,7 @@ internal sealed class SensorSelfTest
         SensorTask.Create(identity.User!, _directory);
         Expect(SensorTask.IsReady(_directory), "a tarefa criada abre o iniciador desta pasta");
         Expect(!SensorTask.IsReady(Path.GetTempPath()), "a tarefa não vale para outra pasta");
+        Expect(File.Exists(Path.Combine(Environment.SystemDirectory, "Tasks", SensorTask.FolderName, SensorTask.TaskName)), "a tarefa está gravada no disco, então sobrevive a desligar o PC");
         SensorTask.Create(identity.User!, _directory);
         Expect(SensorTask.IsReady(_directory), "criar de novo não falha");
     }
@@ -68,6 +70,14 @@ internal sealed class SensorSelfTest
             var answered = state == CpuSensorState.Running ? session.Current is { Temperature: > 0 and < 126 } : session.Error == "O driver está ativo, mas este processador não informou a temperatura.";
             Expect(answered && session.StartsWithoutPrompt, $"leitura {i} respondida sem aviso: {state} {session.Current?.Temperature:0} {session.Error}");
             await session.StopAsync().ConfigureAwait(false);
+        }
+
+        // T9Boost fechado e aberto de novo: outra sessão, que não guarda nada da anterior, começa pelo caminho que nunca mostra aviso.
+        using (var reopened = new CpuSensorSession(new ElevatedRunner(_directory)))
+        {
+            reopened.StartSilently();
+            Expect(await AppearsAsync(0).ConfigureAwait(false) != 0, "reaberto, o leitor começa sozinho e sem aviso");
+            await reopened.StopAsync().ConfigureAwait(false);
         }
 
         Expect(await GoneAsync().ConfigureAwait(false), "o processo administrativo termina junto com a leitura");
@@ -94,6 +104,40 @@ internal sealed class SensorSelfTest
 
         Expect(Fails(() => File.WriteAllText(Path.Combine(_directory, "version.dll"), "")), "sem administrador, a pasta do programa não aceita arquivos");
         Expect(Fails(() => File.OpenWrite(Path.Combine(_directory, SensorTask.LauncherName)).Dispose()), "sem administrador, o iniciador não pode ser trocado");
+    }
+
+    /// <summary>O leitor cai no meio da leitura. Como administrador, porque só ele pode encerrar o processo.</summary>
+    private async Task DropAsync()
+    {
+        using var session = new CpuSensorSession(new ElevatedRunner(_directory));
+        session.StartSilently();
+        var first = await AppearsAsync(0).ConfigureAwait(false);
+        await Task.Delay(1500).ConfigureAwait(false);
+        using (var reader = Process.GetProcessById(first)) reader.Kill(); // Aberto por este autoteste.
+        var second = await AppearsAsync(first).ConfigureAwait(false);
+        Expect(second != 0 && second != first, "o leitor que caiu é aberto de novo sem aviso");
+        await session.StopAsync().ConfigureAwait(false);
+        Expect(session.State == CpuSensorState.Off && await GoneAsync().ConfigureAwait(false), "parar encerra também o leitor reaberto");
+
+        SensorTask.Remove();
+        using var without = new CpuSensorSession(new ElevatedRunner(_directory));
+        without.StartSilently();
+        for (var i = 0; i < 50 && without.State is CpuSensorState.Off or CpuSensorState.Starting; i++) await Task.Delay(100).ConfigureAwait(false);
+        Expect(without.State == CpuSensorState.Declined && !IsOpen(), "sem a autorização guardada, nada é pedido sozinho");
+    }
+
+    /// <summary>Número do processo do leitor, diferente do informado; zero se nenhum apareceu.</summary>
+    private static async Task<int> AppearsAsync(int except)
+    {
+        for (var i = 0; i < 200; i++)
+        {
+            foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ElevatedProtocol.ExecutableName)))
+                using (process)
+                    if (process.Id != except) return process.Id;
+            await Task.Delay(100).ConfigureAwait(false);
+        }
+
+        return 0;
     }
 
     private void Remove()

@@ -54,6 +54,10 @@ public sealed record OverlaySettings
 
     /// <summary>Permite iniciar o processo administrativo que lê a temperatura do processador.</summary>
     public bool ReadCpuTemperature { get; init; }
+    public CpuPrompt CpuPrompt { get; init; }
+
+    /// <summary>Por que a autorização não pôde ser guardada, pronto para o usuário. Enquanto existir, o T9Boost só pede de novo no clique.</summary>
+    public string? CpuPromptProblem { get; init; }
 }
 
 /// <summary>Área útil de um monitor, em pixels físicos da área de trabalho virtual.</summary>

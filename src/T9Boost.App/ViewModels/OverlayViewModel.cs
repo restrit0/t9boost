@@ -96,7 +96,7 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
     [RelayCommand]
     private void ActivateCpu()
     {
-        if (services.Settings.Current.Overlay.ReadCpuTemperature && CpuSensors.IsDriverInstalled) services.CpuSensor.Start();
+        if (services.Settings.Current.Overlay.ReadCpuTemperature && CpuSensors.IsDriverInstalled) _ = services.CpuTemperature.RetryAsync();
         else services.CpuTemperatureRequested?.Invoke();
     }
 
@@ -153,7 +153,7 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
     {
         CpuSensorState.Starting => services.CpuSensor.Step ?? "Aguardando a primeira leitura.",
         CpuSensorState.Failed => services.CpuSensor.Error ?? "O leitor não respondeu.",
-        _ => "Clique para mostrar a temperatura do processador. O Windows pede a sua autorização.",
+        _ => $"Clique para mostrar a temperatura do processador. O Windows pede a sua autorização. {services.Settings.Current.Overlay.CpuPromptProblem}".TrimEnd(),
     };
 
     private static string DescribeExtras(OverlaySettings o, PerformanceState state, Core.Fans.CoolingStatus? cooling)

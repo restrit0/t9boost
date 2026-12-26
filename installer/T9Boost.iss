@@ -59,6 +59,8 @@ Name: "{autodesktop}\T9Boost"; Filename: "{app}\T9Boost.exe"; Comment: "Otimize 
 [Run]
 ; Em uma atualização pelo aplicativo, vale o que o usuário escolheu nas Configurações, e não a opção marcada na instalação.
 Filename: "{app}\T9Boost.exe"; Parameters: "--ativar-inicializacao"; Flags: runasoriginaluser runhidden; Tasks: inicializacao; Check: not IniciadoPeloT9Boost
+; Quem já lê a temperatura do processador fica com a autorização guardada, aproveitando a que acabou de dar ao instalador.
+Filename: "{app}\T9Boost.exe"; Parameters: "--permitir-leitor"; Flags: runhidden
 Filename: "{app}\T9Boost.exe"; Description: "Abrir o T9Boost"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; Em uma atualização iniciada pelo próprio aplicativo, quem o abre de novo é DeinitializeSetup, mesmo que a instalação falhe.
 

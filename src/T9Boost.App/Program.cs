@@ -46,6 +46,21 @@ public static partial class Program
 
         if (args is [Windows.Glass.WindowsInterface.RunArgument]) return GlassCommands.Run(remove: false);
         if (args is ["--remover-glass"]) return GlassCommands.Run(remove: true);
+        if (args is ["--permitir-leitor"])
+        {
+            // Do instalador, já autorizado: quem lê a temperatura do processador não autoriza de novo a cada atualização ou vez que liga o PC.
+            LocalLog.Initialize(AppPaths.Default.LogDirectory);
+            try
+            {
+                return ElevatedRunner.IsAdministrator && Services.CpuTemperatureSetup.AllowFromInstaller(AppPaths.Default, Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)) ? 0 : 1;
+            }
+            catch (Exception e) when (SensorTask.IsExpected(e) || e is Microsoft.Data.Sqlite.SqliteException)
+            {
+                LocalLog.Error("Autorização do leitor na instalação.", e);
+                return 1;
+            }
+        }
+
         if (args is ["--remover-tarefa-leitor"])
         {
             // Também do desinstalador: a permissão permanente nunca sobrevive ao T9Boost.

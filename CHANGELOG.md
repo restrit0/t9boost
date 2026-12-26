@@ -2,6 +2,17 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.23
+
+**Temperatura do processador: autorizou uma vez, não pede mais**
+
+- A autorização agora **fica guardada no Windows**. Ao ligar o PC, a temperatura aparece sozinha no aplicativo e no painel.
+- Se você já lia a temperatura, a própria atualização guarda a autorização, sem outro aviso além do da instalação. Ela continua valendo nas próximas atualizações.
+- Se o leitor demorar a responder ou cair, o T9Boost **o abre de novo sozinho**, sem perguntar.
+- Se a autorização for recusada ou não puder ser guardada, o T9Boost não insiste: o motivo aparece nas Configurações, e ele só pede de novo quando você clicar.
+
+A permissão vale só para ler a temperatura. Para retirar: **Voltar a avisar**, nas Configurações, ou **T9Recovery**. Desinstalar também a retira.
+
 ## 0.1.0-beta.22
 
 **Painel flutuante com o mesmo vidro da barra**

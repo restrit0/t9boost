@@ -170,3 +170,49 @@ Conferir ($null -eq (Inicializacao)) 'remove a inicialização com o Windows'
 Conferir ($null -eq (Get-ScheduledTask 'Temperatura do processador' -ErrorAction SilentlyContinue)) 'remove a permissão do leitor de temperatura'
 Conferir ((Get-Content (Join-Path $quarentena 'pessoal.t9q')) -eq 'arquivo pessoal') 'mantém arquivos em quarentena'
 Conferir (Test-Path (Join-Path $dados 't9boost.db')) 'mantém configurações e histórico'
+
+Write-Host '== Autorização da temperatura guardada, na pasta padrão'
+# Quem já lia a temperatura em uma versão anterior, com o driver instalado e sem a autorização guardada.
+$pasta = Join-Path $env:ProgramFiles 'T9Boost'
+$executavel = Join-Path $pasta 'T9Boost.exe'
+$preferencia = Join-Path $env:RUNNER_TEMP 'preferencia-leitor.py'
+Set-Content $preferencia @'
+import json, sqlite3, sys
+banco = sqlite3.connect(sys.argv[1])
+dados = json.loads(banco.execute("SELECT value FROM settings WHERE key='app'").fetchone()[0])
+dados["Overlay"].update(json.loads(sys.argv[2].replace("'", '"')))
+banco.execute("UPDATE settings SET value=? WHERE key='app'", (json.dumps(dados),))
+banco.commit()
+'@
+function Preferir([string] $valores) { python $preferencia $banco $valores; if ($LASTEXITCODE -ne 0) { throw 'As preferências não foram gravadas.' } }
+function Autorizacao { Get-ScheduledTask 'Temperatura do processador' -TaskPath '\T9Boost\' -ErrorAction SilentlyContinue }
+function LeitorAberto { $null -ne (Get-Process T9Boost.Elevado -ErrorAction SilentlyContinue) }
+Conferir ((Executar $pawnio '-install', '-silent') -in 0, 183, 3010) 'driver instalado'
+Preferir "{'ReadCpuTemperature': false}"
+Conferir ((Instalar @()) -eq 0 -and (Test-Path $executavel)) 'instala na pasta padrão'
+Conferir ($null -eq (Autorizacao)) 'quem não lê a temperatura não recebe nenhuma permissão'
+Preferir "{'ReadCpuTemperature': true, 'IsOpen': true}"
+Conferir ((Instalar @()) -eq 0) 'atualiza quem já lia a temperatura'
+Conferir ((Autorizacao).Actions[0].Execute -eq (Join-Path $pasta 'T9Boost.Leitor.exe')) 'a autorização fica guardada pela própria atualização'
+$antes = Export-ScheduledTask 'Temperatura do processador' -TaskPath '\T9Boost\'
+Start-Process $executavel '--bandeja'
+Conferir (Aguardar { LeitorAberto }) 'ao abrir como o Windows abre, o leitor começa sozinho'
+Conferir (Aguardar { Select-String -Path (Join-Path $dados 'logs\*') -Pattern 'iniciado pela tarefa, sem aviso' -Quiet }) 'começou pela autorização guardada, sem aviso'
+[void](Executar $executavel '--encerrar')
+Conferir (Aguardar { -not (EmExecucao) -and -not (LeitorAberto) }) 'fechar o T9Boost encerra o leitor'
+Start-Process $executavel '--bandeja'
+Conferir (Aguardar { LeitorAberto }) 'aberto de novo, o leitor volta sozinho'
+Conferir ((Executar $Instalador '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/T9UPDATE=1') -eq 0) 'atualiza com o leitor em uso'
+Conferir ((Export-ScheduledTask 'Temperatura do processador' -TaskPath '\T9Boost\') -eq $antes) 'a atualização preserva a autorização'
+Conferir (Aguardar { (EmExecucao) -and (LeitorAberto) }) 'depois de atualizar, o T9Boost e o leitor voltam sozinhos'
+Conferir (-not (Select-String -Path (Join-Path $dados 'logs\*') -Pattern 'aguardando autorização' -Quiet)) 'nenhuma autorização foi pedida em todo o caminho'
+[void](Executar $executavel '--encerrar')
+Conferir (Aguardar { -not (EmExecucao) -and -not (LeitorAberto) }) 'fecha de novo'
+Conferir ((Executar $executavel '--remover-tarefa-leitor') -eq 0 -and $null -eq (Autorizacao)) 'a autorização pode ser retirada'
+Preferir "{'CpuPrompt': 'EveryTime'}"
+Conferir ((Instalar @()) -eq 0 -and $null -eq (Autorizacao)) 'atualizar respeita quem escolheu voltar a ser avisado'
+Preferir "{'CpuPrompt': 'Once'}"
+Conferir ((Instalar @()) -eq 0 -and $null -ne (Autorizacao)) 'e a guarda de novo para os demais'
+$desinstalador = (Get-ItemProperty $registro).UninstallString.Trim('"')
+Conferir ((Executar $desinstalador '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -eq 0 -and $null -eq (Autorizacao)) 'desinstalar retira a autorização'
+Conferir ((Executar $pawnio '-uninstall', '-silent') -in 0, 3010) 'driver removido'

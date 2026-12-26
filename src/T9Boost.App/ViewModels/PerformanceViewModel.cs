@@ -329,12 +329,14 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
         {
             (CpuSensorState.Running, _) when Services.CpuSensor.IsLent => ("Ativa. Enquanto o Fan Boost controla as ventoinhas, a leitura vem dele.", ""),
             (CpuSensorState.Running, _) when silent => ("Ativa. Abre junto com o T9Boost, sem o aviso do Windows.", "Desativar"),
+            (CpuSensorState.Running, _) when O.CpuPromptProblem is { } problem => ($"Ativa até o T9Boost fechar. {problem}", "Desativar"),
             (CpuSensorState.Running, _) => ("Ativa. O Windows pede a sua autorização toda vez que o T9Boost abre.", "Desativar"),
             (CpuSensorState.Starting, _) => (Services.CpuSensor.Step ?? "Aguardando a autorização do Windows e a primeira leitura.", "Cancelar"),
             (CpuSensorState.Declined, _) => ("A autorização de administrador não foi concedida.", "Tentar de novo"),
             (CpuSensorState.Failed, _) => (Services.CpuSensor.Error ?? "O leitor não respondeu.", "Tentar de novo"),
             (_, CpuDriverStatus.Missing) => ("O Windows não oferece esta leitura. O T9Boost instala o leitor para você, com a sua autorização.", "Instalar e ativar"),
             (_, CpuDriverStatus.Outdated) => ("Há uma versão antiga do PawnIO, instalada por outro programa. Atualize por ele ou remova o PawnIO em Aplicativos instalados.", ""),
+            _ when O is { ReadCpuTemperature: true, CpuPromptProblem: { } problem } => ($"{problem} Clique em Ativar para tentar de novo.", "Ativar"),
             _ => ("Desligada.", "Ativar"),
         };
         HotkeyNote = O.Hotkey.Length == 0 ? "Sem atalho. Clique no campo e pressione a combinação." : Services.Overlay.IsHotkeyRegistered || !O.Enabled ? "Mostra ou oculta o painel, inclusive durante o jogo. Apague com Backspace." : "Outro programa já usa esta combinação. Escolha outra.";

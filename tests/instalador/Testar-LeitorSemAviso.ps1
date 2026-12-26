@@ -89,6 +89,7 @@ try {
 
     Etapa 'usuario' -SemElevacao
     'A variável do usuário chega às tarefas do Windows, mas não ao leitor.'
+    Etapa 'queda'
     Etapa 'remover'
 } finally {
     [Environment]::SetEnvironmentVariable('DOTNET_STARTUP_HOOKS', $null, 'User')

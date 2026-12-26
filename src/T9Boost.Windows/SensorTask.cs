@@ -5,6 +5,7 @@ using System.Security.Principal;
 using System.Xml.Linq;
 using T9Boost.Core.Common;
 using T9Boost.Core.Files;
+using T9Boost.Core.Performance;
 
 namespace T9Boost.Windows;
 
@@ -25,17 +26,20 @@ public static class SensorTask
     private const string Arguments = "$(Arg0)";
 
     /// <summary>Existe, está ligada e abre exatamente o iniciador desta pasta.</summary>
-    public static bool IsReady(string directory)
+    public static bool IsReady(string directory) => Check(directory) == CpuPermission.Ready;
+
+    /// <summary>Uma falha do Agendador, comum logo depois de ligar o PC, não é confundida com a falta da tarefa: isso traria um aviso à toa.</summary>
+    public static CpuPermission Check(string directory)
     {
         var executable = Path.Combine(directory, LauncherName);
         try
         {
-            return File.Exists(executable) && Find() is { } task && (bool)task.Enabled && Matches((string)task.Xml, executable);
+            return File.Exists(executable) && Find() is { } task && (bool)task.Enabled && Matches((string)task.Xml, executable) ? CpuPermission.Ready : CpuPermission.Missing;
         }
         catch (Exception e) when (IsExpected(e))
         {
             LocalLog.Warn($"Agendador do Windows: {e.Message}");
-            return false;
+            return CpuPermission.Unknown;
         }
     }
 
@@ -60,11 +64,11 @@ public static class SensorTask
     public static void Create(SecurityIdentifier user, string directory)
     {
         var executable = Path.Combine(directory, LauncherName);
-        if (!File.Exists(executable)) throw new InvalidOperationException("Falta uma parte do T9Boost, então o aviso continua aparecendo. Reinstale o T9Boost.");
+        if (!File.Exists(executable)) throw new InvalidOperationException("Falta uma parte do T9Boost, então a autorização não ficou guardada. Reinstale o T9Boost.");
         using (var identity = WindowsIdentity.GetCurrent())
-            if (identity.User != user) throw new InvalidOperationException("A sua conta do Windows não é de administrador, então o aviso continua aparecendo.");
+            if (identity.User != user) throw new InvalidOperationException("A sua conta do Windows não é de administrador, então a autorização não pode ficar guardada.");
         // Um programa comum que pudesse trocar um destes arquivos ganharia administrador.
-        if (!IsProtected(directory)) throw new InvalidOperationException("O T9Boost não está na pasta Arquivos de Programas, então o aviso continua aparecendo. Reinstale na pasta padrão para usar esta opção.");
+        if (!IsProtected(directory)) throw new InvalidOperationException("O T9Boost não está na pasta Arquivos de Programas, então a autorização não pode ficar guardada. Reinstale na pasta padrão.");
         // Só administradores alteram a tarefa. O usuário pode vê-la e iniciá-la.
         var access = $"O:BAG:BAD:P(A;;FA;;;BA)(A;;FA;;;SY)(A;;GRGX;;;{user.Value})";
         var service = Connect();

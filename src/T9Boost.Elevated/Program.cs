@@ -113,7 +113,7 @@ internal static partial class Program
                 }
                 catch (Exception e)
                 {
-                    send(new() { Notice = e is InvalidOperationException ? e.Message : "O Windows não aceitou a permissão permanente, então o aviso continua aparecendo." }); // A leitura funciona mesmo assim.
+                    send(new() { Notice = e is InvalidOperationException ? e.Message : "O Windows não aceitou guardar a autorização." }); // A leitura funciona mesmo assim.
                 }
             }
 
