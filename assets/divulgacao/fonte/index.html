@@ -1,0 +1,136 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>T9Boost, vídeo de divulgação</title>
+<style>
+@font-face{font-family:T9;font-weight:500;src:url(fonts/InterDisplay-Medium.otf)}
+@font-face{font-family:T9;font-weight:700;src:url(fonts/InterDisplay-Bold.otf)}
+*{margin:0;box-sizing:border-box}
+html,body{width:1080px;height:300px;overflow:hidden;background:#0B0C10}
+#stage,.scene,.bg,.bg svg{position:absolute;inset:0;overflow:hidden}
+#stage{font-family:T9;color:#F4F7FB}
+.scene{background:#0B0C10}
+.bg svg{overflow:visible}
+.world{position:absolute;left:0;top:0;width:1080px;height:300px;perspective:1300px;perspective-origin:62% 50%}
+.rig{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:820px 150px}
+/* Placa de vidro: a captura real por dentro, a borda clara da chave GlassEdge por fora. */
+.slab{position:absolute;border-radius:20px;padding:0;background:linear-gradient(160deg,rgba(38,46,60,.70),rgba(17,21,29,.80) 55%,rgba(14,20,32,.74));
+ backdrop-filter:blur(18px) saturate(1.5);box-shadow:0 38px 60px -18px rgba(0,0,0,.75),0 10px 22px rgba(0,0,0,.45)}
+.slab::after{content:"";z-index:3;position:absolute;inset:0;border-radius:inherit;padding:1.4px;background:linear-gradient(165deg,rgba(255,255,255,.75),rgba(255,255,255,.16) 32%,rgba(255,255,255,.07) 60%,rgba(74,157,255,.7));
+ -webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.ui{position:relative;overflow:hidden;border-radius:20px;width:100%;height:100%}
+.ui img{position:absolute;display:block;mix-blend-mode:lighten}
+.socket{position:absolute;background:#10141B;box-shadow:inset 0 2px 5px rgba(0,0,0,.6)}
+.head img{-webkit-mask:linear-gradient(#000 24%,transparent 29%)}
+.sheen{position:absolute;inset:-20% -60%;background:linear-gradient(106deg,transparent 43%,rgba(190,220,255,.13) 48%,rgba(255,255,255,.05) 52%,transparent 56%)}
+.pop{position:absolute;overflow:hidden;box-shadow:0 14px 26px -4px rgba(0,0,0,.6)}
+.pop img{position:absolute}
+.copy{position:absolute;left:158px;top:0;height:300px;width:560px}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,#0B0C10 0,rgba(11,12,16,.94) 42%,rgba(11,12,16,0) 63%)}
+.line{position:absolute;left:0;white-space:nowrap;overflow:hidden;padding:0 12px 0 4px;margin-left:-4px}
+.line span{display:inline-block}
+.h{font-weight:700;font-size:66px;line-height:80px;letter-spacing:-.022em;height:80px}
+.white span{background:linear-gradient(180deg,#fff 30%,#C9D2E0 90%);-webkit-background-clip:text;color:transparent}
+.blue span{background:linear-gradient(180deg,#5CC2FF 12%,#2B8CFF 62%,#1E7BF5 92%);-webkit-background-clip:text;color:transparent}
+.s{font-weight:500;font-size:27px;line-height:38px;letter-spacing:-.006em;color:#B4BDCB;height:38px}
+#blade{position:absolute;top:-20px;height:340px;width:150px;transform-origin:50% 50%}
+#blade .g{position:absolute;inset:0;backdrop-filter:blur(16px) brightness(1.35) saturate(1.5);background:linear-gradient(90deg,rgba(43,140,255,.05),rgba(130,185,255,.16) 55%,rgba(255,255,255,.14));box-shadow:22px 0 60px rgba(43,140,255,.28)}
+#blade i{position:absolute;top:0;bottom:0}
+#icon{position:absolute;left:0;top:0;width:512px;height:512px;transform-origin:0 0}
+#brand{position:absolute;inset:0}
+.wm{font-weight:700;font-size:104px;line-height:124px;height:124px;letter-spacing:-.035em}
+.wm span{padding-right:.06em;margin-right:-.06em}
+.sl{font-weight:500;font-size:31px;line-height:42px;height:42px;letter-spacing:-.01em;color:#C3CBD8}
+</style>
+<div id="stage"></div>
+<script>
+const W=1080,H=300,D=20,$=(h)=>{const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild};
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,k)=>a+(b-a)*k;
+function bez(x1,y1,x2,y2){return x=>{if(x<=0)return 0;if(x>=1)return 1;let lo=0,hi=1,u=x;for(let i=0;i<26;i++){const v=3*(1-u)*(1-u)*u*x1+3*(1-u)*u*u*x2+u*u*u;if(v<x)lo=u;else hi=u;u=(lo+hi)/2}return 3*(1-u)*(1-u)*u*y1+3*(1-u)*u*u*y2+u*u*u}}
+const out=bez(.16,1,.3,1),io=bez(.72,0,.18,1),soft=bez(.33,0,.2,1);
+const P=(t,a,d,e=out)=>e(cl((t-a)/d));
+const TAU=Math.PI*2,cyc=(t,n,p=0)=>Math.sin(TAU*(n*t/D+p)); // n inteiro: volta exatamente ao começo em 20 s
+/* ---- fundo: o 9 do logotipo em vidro escuro, fora de foco ---- */
+const NINE='M334 136 C390 136 432 178 432 236 C432 262 424 284 410 306 L368 370 H296 L337 312 C336 312 335 312 334 312 C284 312 242 276 242 224 C242 174 282 136 334 136 Z M337 188 C314 188 298 204 298 225 C298 246 314 262 337 262 C360 262 376 246 376 225 C376 204 360 188 337 188 Z';
+let gid=0;
+function makeBg(){const i=gid++;const e=$(`<div class="bg"><svg viewBox="0 0 1080 300"><defs>
+<radialGradient id="a${i}"><stop offset="0" stop-color="#1E7BF0" stop-opacity=".50"/><stop offset=".45" stop-color="#1560CC" stop-opacity=".20"/><stop offset="1" stop-color="#0B0C10" stop-opacity="0"/></radialGradient>
+<radialGradient id="b${i}"><stop offset="0" stop-color="#8FA6C8" stop-opacity=".16"/><stop offset="1" stop-color="#8FA6C8" stop-opacity="0"/></radialGradient>
+<linearGradient id="c${i}" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#8CCBFF" stop-opacity=".55"/><stop offset=".5" stop-color="#2B8CFF" stop-opacity=".12"/><stop offset="1" stop-color="#2B8CFF" stop-opacity=".34"/></linearGradient>
+<linearGradient id="d${i}" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#2B8CFF" stop-opacity=".15"/><stop offset="1" stop-color="#0A4FE0" stop-opacity=".05"/></linearGradient>
+<filter id="f${i}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.1"/></filter></defs>
+<rect width="1080" height="300" fill="#0B0C10"/><ellipse class="l1" rx="520" ry="330" fill="url(#a${i})"/><ellipse class="l2" rx="420" ry="190" fill="url(#b${i})"/>
+<g class="n" filter="url(#f${i})"><path d="${NINE}" fill="url(#d${i})" fill-rule="evenodd" stroke="url(#c${i})" stroke-width="1.1"/></g></svg></div>`);
+const l1=e.querySelector('.l1'),l2=e.querySelector('.l2'),n=e.querySelector('.n');
+return{e,set(t,cx=840){l1.setAttribute('transform',`translate(${cx+cyc(t,1)*46} ${150+cyc(t,1,.25)*34})`);l2.setAttribute('transform',`translate(${cx-420+cyc(t,1,.5)*60} ${-30+cyc(t,2,.1)*14})`);
+n.setAttribute('transform',`translate(${cx+cyc(t,1,.12)*26} ${150+cyc(t,1,.4)*12}) rotate(${cyc(t,1,.3)*4}) scale(2.35) translate(-337 -253)`)}}}
+/* ---- termômetro do painel, com a geometria exata de Controls/Overlay.cs e as cores de Themes/Dark.xaml ---- */
+const TINT=['#34D17B','#FFC53D','#FF8A3D','#FF6262'];
+function thermo(c,part,W0,H0){const w=8,h=13,bu=w/2-.5,cy=h-bu-.5,tw=w*.25,top=.5,a=Math.sqrt(bu*bu-tw*tw);
+const e=$(`<svg width="${W0}" height="${H0}" viewBox="0 0 8 13" style="overflow:visible;filter:drop-shadow(0 0 9px ${c}55)"><path d="M${4-tw} ${cy-a} V${top+tw} A${tw} ${tw} 0 0 1 ${4+tw} ${top+tw} V${cy-a} A${bu} ${bu} 0 1 1 ${4-tw} ${cy-a} Z" fill="none" stroke="${c}" stroke-width=".9"/><circle cx="4" cy="${cy}" r="${bu-1.4}" fill="${c}"/><rect x="3.25" width="1.5" fill="${c}"/></svg>`),q=e.querySelector('rect'),H=(cy-2)*part;
+e.level=k=>{q.setAttribute('y',cy-H*k);q.setAttribute('height',H*k)};e.level(1);return e}
+/* ---- placas com as capturas ---- */
+const I=(n)=>`ui/${n}.png`;
+/* w,h: tamanho da janela da placa em pixels do aplicativo; s: escala; ox,oy: recorte. */
+function slab(o){const e=$(`<div class="slab" style="width:${o.w*o.s}px;height:${o.h*o.s}px;left:${o.x}px;top:${o.y}px"><div class="ui"></div></div>`),u=e.firstChild;
+const imgs=[].concat(o.img).map(([n,iw,x=0,y=0])=>{const m=$(`<img src="${I(n)}" style="width:${iw*o.s}px;left:${x*o.s}px;top:${y*o.s}px">`);u.append(m);return m});
+const sh=$('<div class="sheen"></div>');u.append(sh);
+return{e,o,imgs,set(z,dx=0,dy=0,op=1,sheen=-1,r=0){e.style.transform=`translate3d(${dx}px,${dy}px,${z}px) rotateZ(${r}deg)`;e.style.opacity=op;sh.style.transform=`translateX(${sheen*70}%)`}}}
+/* Botão da própria captura, erguido da placa. */
+function pop(O,b){const o=O.o,s=o.s;O.e.firstChild.lastChild.before($(`<div class="socket" style="left:${b.x*s}px;top:${b.y*s}px;width:${b.w*s}px;height:${b.h*s}px;border-radius:${b.r*s}px"></div>`));const e=$(`<div class="pop" style="left:${o.x+b.x*s}px;top:${o.y+b.y*s}px;width:${b.w*s}px;height:${b.h*s}px;border-radius:${b.r*s}px"><img src="${I(b.img)}" style="width:${b.iw*s}px;left:${-(b.x-(b.ox||0))*s}px;top:${-(b.y-(b.oy||0))*s}px"></div>`);
+return{e,set(z,dx=0,dy=0,k=1,op=1){e.style.transform=`translate3d(${dx}px,${dy}px,${z}px) scale(${k})`;e.style.opacity=op}}}
+function scene(a,b,sub,late,build){if(!build){build=late;late=0}const e=$('<div class="scene"></div>'),bg=makeBg(),w=$('<div class="world"><div class="rig"></div></div>'),rig=w.firstChild;e.append(bg.e,w);const upd=build(rig);
+e.append($('<div class="shade"></div>'));
+const c=$(`<div class="copy"><div class="line h white" style="top:44px"><span>${a}</span></div><div class="line h blue" style="top:112px"><span>${b}</span></div><div class="line s" style="top:203px"><span>${sub}</span></div></div>`);e.append(c);
+const ls=[...c.querySelectorAll('span')];
+return{e,set(T,t){bg.set(T);upd(rig,t);ls.forEach((l,i)=>{const k=P(t,late-.17+i*.09,.9);l.style.transform=`translate3d(${t*1.2}px,${mix(i==2?44:88,0,k)}px,0)`;});}}}
+const tilt=(rig,t,ry0,ry1,rx,rz,z0=0)=>{const k=P(t,-.35,2.2,out),l=t/3.6;rig.style.transform=`translate3d(${mix(170,0,k)-l*16}px,0,${mix(-160,z0,k)+l*26}px) rotateX(${rx}deg) rotateY(${mix(ry0,ry1,k)+l*3.2}deg) rotateZ(${rz}deg)`};
+const add=(rig,...x)=>x.forEach(y=>rig.append(y.e));
+const scenes=[
+scene('Otimização','do Windows','Energia, inicialização e diagnóstico',.1,rig=>{
+ const A=slab({img:[['h-analise',369.33]],w:369.33,h:270.33,s:1,x:606,y:12}),B=slab({img:[['h-saude',369.33]],w:369.33,h:273.67,s:1,x:872,y:20}),
+ G=null;
+ const b=pop(A,{img:'h-analise',iw:369.33,x:23,y:211,w:140,h:37.5,r:8});add(rig,A,b,B);const b2=pop(B,{img:'h-saude',iw:369.33,x:22.5,y:213,w:135.5,h:37.5,r:8});rig.append(b2.e);
+ return(r,t)=>{tilt(r,t,-46,-21,7,1.5);const k=P(t,.0,1.3),k2=P(t,.12,1.4),k3=P(t,.35,1.3);A.set(0,0,mix(30,0,k),1,mix(-1,1,P(t,.7,1.7,soft)));b.set(mix(0,14,P(t,.7,1)),0,mix(30,0,k));B.set(mix(-60,74,k2),mix(120,0,k2),0,1,mix(-1,1,P(t,.95,1.7,soft)));b2.set(mix(-60,74,k2)+mix(0,14,P(t,.85,1)),mix(120,0,k2),0)}}),
+scene('Limpeza','inteligente','Remove só o que é descartável',rig=>{
+ const A=slab({img:[['c-topo',1136.33]],w:560,h:134.33,s:1.42,x:606,y:2}),B=slab({img:[['c-lista',724]],w:520,h:168,s:1.12,x:690,y:168});
+ add(rig,A,B);
+ return(r,t)=>{tilt(r,t,-44,-19,7,-1.2);const k=P(t,0,1.3),k2=P(t,.2,1.4);A.set(0,0,mix(-40,0,k),1,mix(-1,1,P(t,.75,1.8,soft)));const y=mix(190,0,k2),z=mix(20,96,k2);B.set(z,0,y,1,mix(-1,1,P(t,1.05,1.7,soft)))}}),
+scene('Monitor','de FPS','FPS e 1% low, sem tocar no jogo',rig=>{
+ const A=slab({img:[['f-topo',612]],w:600,h:122,s:1.04,x:600,y:4}),B=slab({img:[['f-onde',1100.33]],w:480,h:177.33,s:.98,x:668,y:142});
+ const tab=pop(A,{img:'f-topo',iw:612,x:206.5,y:84,w:97,h:31,r:7}),b=pop(B,{img:'f-onde',iw:1100.33,x:22,y:118.5,w:105.5,h:36.5,r:8});add(rig,A,tab,B,b);
+ return(r,t)=>{tilt(r,t,-46,-20,7,1.2);const k=P(t,0,1.3),k2=P(t,.18,1.4);A.set(0,0,mix(-40,0,k),1,mix(-1,1,P(t,.7,1.8,soft)));tab.set(mix(0,14,P(t,.7,1)),0,mix(-40,0,k));const y=mix(170,0,k2),z=mix(10,84,k2);B.set(z,0,y,1,mix(-1,1,P(t,1,1.7,soft)));b.set(z+mix(0,14,P(t,.95,1)),0,y)}}),
+scene('CPU, GPU','e RAM','Uso do PC em tempo real',rig=>{
+ const L=(n)=>Array.from({length:10},(_,i)=>[`${n}-${i}`,273.33]);
+ const G=slab({img:[['h-gpu',273.33]],w:273.33,h:154,s:1.3,x:800,y:14}),A=slab({img:L('h-cpu'),w:273.33,h:154.33,s:1.3,x:596,y:74}),B=slab({img:L('h-ram'),w:273.33,h:154.33,s:1.3,x:806,y:92});G.e.classList.add('head');add(rig,G,A,B);
+ const live=(s,t)=>s.imgs.forEach((m,i)=>m.style.visibility=i==cl(Math.floor((t+.5)*2.4),0,9)?'visible':'hidden');
+ return(r,t)=>{tilt(r,t,-44,-19,7,1);live(A,t);live(B,t);const k=P(t,0,1.3),k2=P(t,.14,1.4),k3=P(t,.28,1.4);G.set(mix(-100,-14,k),0,mix(-60,0,k),1,mix(-1,1,P(t,.6,1.7,soft)));A.set(mix(-20,34,k2),mix(60,0,k2),mix(60,0,k2),1,mix(-1,1,P(t,.8,1.7,soft)));B.set(mix(90,120,k3),mix(8,0,k3),mix(70,0,k3),1,mix(-1,1,P(t,1.05,1.7,soft)))}}),
+scene('Temperaturas','em tempo real','Alerta de temperatura crítica',rig=>{
+ const A=slab({img:[['t-alertas',898]],w:470,h:176,s:1.02,x:690,y:150});add(rig,A);
+ const q=$('<div class="slab" style="left:626px;top:18px;width:300px;height:116px"></div>');rig.append(q);
+ const TH=TINT.map((c,i)=>{const g=thermo(c,[.3,.55,.8,1][i],58,94);g.style.cssText=`position:absolute;left:${26+i*65}px;top:11px`;q.append(g);return g});
+ return(r,t)=>{tilt(r,t,-42,-18,7,-1);const k=P(t,.15,1.4),k2=P(t,0,1.3);A.set(mix(-40,20,k),mix(110,0,k),mix(120,0,k),1,mix(-1,1,P(t,1.1,1.7,soft)));q.style.transform=`translate3d(0,0,${mix(-20,70,k2)}px)`;
+ TH.forEach((g,i)=>{const a=P(t,.05+i*.16,.8);g.style.opacity=mix(.0,1,a);g.style.transform=`translateY(${mix(26,0,a)}px) scale(.92)`;g.level(P(t,.3+i*.16,1.1))})}}),
+];
+/* ---- cena da marca ---- */
+const brand=(()=>{const e=$('<div class="scene"></div>'),bg=makeBg(),c=$(`<div id="brand"><div class="line wm white" style="left:356px;top:62px">${[...'T9Boost'].map(c=>`<span>${c}</span>`).join('')}</div><div class="line sl" style="left:362px;top:182px"><span>Otimize seu PC. Eleve seu desempenho.</span></div></div>`);e.append(bg.e,c);const l=[...c.querySelectorAll('span')];
+return{e,set(T,t){bg.set(T,mix(840,540,1));const n=l.length-1;l.forEach((x,i)=>{const k=i<n?P(t,.0+i*.045,.95):P(t,.3,.95);x.style.transform=`translate3d(0,${mix(i<n?132:46,0,k)}px,0)`})}}})();
+const stage=document.getElementById('stage');
+const all=[...scenes,brand];all.forEach(s=>stage.append(s.e));
+const blade=$('<div id="blade"><div class="g"></div><i></i><i></i></div>');stage.append(blade);
+const icon=$('<img id="icon" src="../../src/t9boost.svg">');stage.append(icon);
+/* ---- tempo: seis cortes de vidro; a marca segura a emenda do loop ---- */
+const CUT=[2.0,5.2,8.4,11.6,14.8,18.0],WD=.95,SK=Math.tan(16*Math.PI/180); // 16 graus: o corte do T no logotipo
+window.seek=T=>{T=((T%D)+D)%D;
+ let i=-1;for(let j=0;j<6;j++)if(T>=CUT[j]-WD/2)i=j; const cur=i<0?5:i,prev=(cur+5)%6;
+ const st=i<0?CUT[5]-D:CUT[i],p=cl((T-st+WD/2)/WD),wiping=p<1;
+ all.forEach((s,j)=>{const on=j==cur||(wiping&&j==prev);s.e.style.display=on?'block':'none';if(!on)return;s.e.style.zIndex=j==cur?2:1;const t0=CUT[j];let t=T-t0;while(t<-WD/2-1e-6)t+=D;s.set(T,t)});
+ const x=mix(-240,W+240,io(p)),d=SK*150,c=all[cur].e;
+ c.style.clipPath=wiping?`polygon(-400px 0,${x+d}px 0,${x-d}px 300px,-400px 300px)`:'none';
+ blade.style.display=wiping?'block':'none';blade.style.zIndex=5;blade.style.left=x-75+'px';blade.style.transform='skewX(-16deg)';
+ // Rastro contínuo: cada borda cobre exatamente o trecho até o próximo subquadro, com a mesma luz total.
+ const v=(W+480)*(io(cl(p+(window.STEP||0)/WD))-io(p)),[e1,e2]=blade.querySelectorAll('i'),wl=Math.max(1,v),wr=Math.max(2,v);
+ e1.style.cssText=`left:0;width:${wl}px;background:rgba(160,205,255,${.35/wl})`;e2.style.cssText=`left:148px;width:${wr}px;background:rgba(255,255,255,${1.6/wr})`;
+ // ícone: grande na marca, âncora fixa nas funções
+ let k; const a=P(T,CUT[5]-.30,1.15,io),b=P(T,CUT[0]-.72,1.0,io); k=T>10?a:1-b;
+ const sz=mix(92,166,k),ix=mix(46,170,k),iy=150-sz/2;icon.style.zIndex=6;icon.style.transform=`translate(${ix}px,${iy}px) scale(${sz/512})`;
+};
+window.ready=Promise.all([document.fonts.load('700 10px T9'),document.fonts.load('500 10px T9'),...[...document.images].map(m=>m.decode())]);
+</script></html>

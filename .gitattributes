@@ -9,3 +9,6 @@
 *.png binary
 *.ico binary
 *.bmp binary
+*.otf binary
+*.mp4 binary
+*.sh text eol=lf
