@@ -82,6 +82,9 @@ public static class Cs2Advisor
 {
     private const long Gb = 1024L * 1024 * 1024;
 
+    /// <summary>Ação que pede ao usuário o executável do jogo.</summary>
+    public const string ChooseGame = "cs2.exe";
+
     public static IReadOnlyList<Cs2Finding> Hardware(HardwareInventory hardware, LiveSample? now, Cs2Installation? game, VideoSettings video)
     {
         List<Cs2Finding> findings = [];
@@ -125,7 +128,7 @@ public static class Cs2Advisor
 
     public static IReadOnlyList<Cs2Finding> Game(Cs2Installation? game, VideoSettings video)
     {
-        if (game is null) return [new("jogo", "Counter-Strike 2 não encontrado", "Se ele estiver instalado, aponte o cs2.exe.", FindingStatus.Unavailable)];
+        if (game is null) return [new("jogo", "Counter-Strike 2 não encontrado", "Se ele estiver instalado, aponte o cs2.exe.", FindingStatus.Unavailable, ChooseGame, "Apontar o cs2.exe")];
         List<Cs2Finding> findings = [];
         if (game.IsReady == false) findings.Add(new("jogo", "A Steam ainda está atualizando o jogo", "Espere terminar antes de medir.", FindingStatus.Attention));
         if (video.Values.Count == 0) findings.Add(new("video", "Configurações gráficas indisponíveis", "Abra o jogo uma vez com a sua conta da Steam para ele criar o arquivo.", FindingStatus.Unavailable));

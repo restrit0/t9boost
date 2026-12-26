@@ -27,6 +27,9 @@ public sealed record Cs2Settings
     public Cs2Criteria Criteria { get; init; } = new();
     public Cs2TestOptions Test { get; init; } = new();
 
+    /// <summary>Onde o jogo é medido. Precisa ser sempre o mesmo para os resultados poderem ser comparados.</summary>
+    public string Scenario { get; init; } = "";
+
     /// <summary>Otimizações que ainda faltam testar na otimização inteligente.</summary>
     public IReadOnlyList<string> Queue { get; init; } = [];
 }

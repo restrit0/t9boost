@@ -165,6 +165,7 @@ public sealed record ChangeRow(SettingChange Change)
         ChangeKind.Driver => $"{Change.Name}: driver da temperatura do processador instalado",
         ChangeKind.SensorTask => "Leitor de temperatura: abre como administrador sem o aviso do Windows",
         ChangeKind.Power => $"CPU Boost: {Change.Name}",
+        ChangeKind.Cs2 => $"CS2 Boost: {Change.Name}",
         ChangeKind.Cursor => $"Cursor do mouse: {Change.Name}",
         ChangeKind.Fans => "Fan Boost: ventoinhas sob controle do T9Boost",
         ChangeKind.Theme => $"{Change.Name} do Windows",
@@ -225,6 +226,13 @@ public sealed partial class RecoveryViewModel(AppServices services, IUserInterfa
                 Services.Journal.RecordAdjustment("CPU Boost: ajuste desfeito", $"Em uso: {name}.");
                 Ui.Notify($"Plano de energia restaurado: {name}.", NoticeKind.Success);
             });
+            Reload();
+            return;
+        }
+
+        if (change.Kind == ChangeKind.Cs2)
+        {
+            await RunAsync("Desfazendo o ajuste do CS2...", async _ => Cs2BoostViewModel.Report(await Services.Cs2Boost.RevertAsync(change), Ui));
             Reload();
             return;
         }

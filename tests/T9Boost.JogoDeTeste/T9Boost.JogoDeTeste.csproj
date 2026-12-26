@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Programa descartável dos testes: chama-se cs2.exe para o T9Boost tratá-lo como o jogo. Nunca é distribuído. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>cs2</AssemblyName>
+    <RootNamespace>T9Boost.JogoDeTeste</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+</Project>

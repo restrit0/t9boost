@@ -174,6 +174,29 @@ public sealed class Cs2Tests : IDisposable
     }
 
     [Fact]
+    public void Ajuste_conjunto_vira_um_registro_por_configuracao_e_cada_um_volta_sozinho()
+    {
+        var (manager, _) = Manager();
+        manager.Split(manager.Apply("conjunto", [Edit(VideoOptions.Msaa, "2"), Edit(VideoOptions.Shaders, "0")])!);
+        Assert.Equal(2, manager.Active().Count);
+        manager.Revert(manager.Active().Single(c => Cs2SettingsManager.Edits(c)[0].Key == VideoOptions.Msaa));
+        Assert.Equal("8", manager.Read(Cs2Target.Video, VideoOptions.Msaa));
+        Assert.Equal("0", manager.Read(Cs2Target.Video, VideoOptions.Shaders));
+        manager.RevertAll();
+        Assert.Equal("1", manager.Read(Cs2Target.Video, VideoOptions.Shaders));
+    }
+
+    [Fact]
+    public void Demos_baixadas_viram_comandos_prontos()
+    {
+        var replays = Path.Combine(_box.Root, "jogo", "game", "csgo", "replays");
+        Sandbox.Write(Path.Combine(replays, "match730_1.dem"));
+        Sandbox.Write(Path.Combine(replays, "com espaço.dem"));
+        Assert.Equal(["playdemo replays/match730_1"], Cs2Locator.Replays(Path.Combine(_box.Root, "jogo")));
+        Assert.Empty(Cs2Locator.Replays(Path.Combine(_box.Root, "vazio")));
+    }
+
+    [Fact]
     public void O_jogo_regravar_o_numero_em_outro_formato_nao_conta_como_mudanca()
     {
         var file = Sandbox.Write(Path.Combine(_box.Root, "convars.vcfg"), "\"config\"\n{\n\"convars\"\n{\n\"fps_max\" \"0\"\n}\n}\n");

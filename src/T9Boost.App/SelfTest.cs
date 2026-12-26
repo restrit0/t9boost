@@ -41,7 +41,7 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
     public async Task RunAsync()
     {
         // Em outra linha de execução: funciona também com a interface travada.
-        using var limit = new Timer(_ => GiveUp(), null, TimeSpan.FromMinutes(15), Timeout.InfiniteTimeSpan);
+        using var limit = new Timer(_ => GiveUp(), null, TimeSpan.FromMinutes(20), Timeout.InfiniteTimeSpan);
         try
         {
             if (Environment.GetEnvironmentVariable("T9BOOST_DATA") is not { Length: > 0 }) throw new InvalidOperationException("O autoteste exige T9BOOST_DATA apontando para uma pasta descartável.");
@@ -61,6 +61,8 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
             await CycleAsync();
             Step("CPU Boost");
             await CpuBoostAsync();
+            Step("CS2 Boost");
+            await Cs2BoostAsync();
             Step("Fan Boost");
             await FanBoostAsync();
             Step("painel");

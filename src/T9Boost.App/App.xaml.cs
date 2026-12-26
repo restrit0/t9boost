@@ -240,6 +240,7 @@ public partial class App : Application
             await _services.DetectGamesAsync();
             await _services.Glass.StartAsync();
             foreach (var notice in await _services.CpuBoost.RecoverAsync()) Model.Notify(notice, NoticeKind.Warning);
+            if (await _services.Cs2Boost.RecoverAsync() is { } cs2) Model.Notify(cs2, NoticeKind.Warning);
             if (_services.FanBoost.Recover(DateTime.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64)) is { } fans) Model.Notify(fans, NoticeKind.Warning);
             await Task.Delay(TimeSpan.FromSeconds(20), _stop.Token);
             if (startupEnabled) Model.Notify("O painel flutuante agora abre junto com o Windows. Para mudar, use Configurações > Painel flutuante.");

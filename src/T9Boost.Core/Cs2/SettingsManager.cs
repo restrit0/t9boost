@@ -140,6 +140,19 @@ public sealed class Cs2SettingsManager(IReadOnlyDictionary<Cs2Target, ICs2Target
         Changed?.Invoke();
     }
 
+    /// <summary>Troca um ajuste conjunto por um registro para cada configuração, para que cada uma possa ser desfeita sozinha.</summary>
+    public void Split(SettingChange change)
+    {
+        lock (_gate)
+        {
+            // Primeiro os novos: se o T9Boost fechar no meio, sobra um registro repetido, e nunca uma mudança sem caminho de volta.
+            foreach (var edit in Edits(change)) changes.Add(ChangeKind.Cs2, NameOf(edit), NameOf(edit), Serialize([edit]), Serialize([edit.Reversed]));
+            changes.Forget(change.Id);
+        }
+
+        Changed?.Invoke();
+    }
+
     /// <summary>Do mais novo ao mais antigo, até o estado de antes do primeiro ajuste.</summary>
     public RevertResult RevertAll()
     {

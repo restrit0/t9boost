@@ -239,15 +239,20 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
 
     [RelayCommand] private void Open() => Services.Overlay.Open();
 
+    internal static async Task RequestFramesAsync(AppServices services, IUserInterface ui)
+    {
+        if (await ui.ConfirmAsync(new("Permitir a medição de FPS?", "O Windows só entrega os tempos de quadro a usuários do grupo Usuários de Log de Desempenho. O T9Boost incluirá o seu usuário nele e começará a medir na hora.",
+                [new("O que muda no jogo", "Nada"), new("Como desfazer", "Em Desempenho, no mesmo lugar")], "Autorizar", Footnote: "O Windows pedirá autorização de administrador. Depois que você reiniciar o PC, ele não pergunta mais. Esta mudança não aparece no T9Recovery.")))
+            services.FrameSession.Start();
+    }
+
     /// <summary>Autoriza, com efeito imediato, ou retira a permissão de medir quadros.</summary>
     [RelayCommand]
     private Task Frames() => RunAsync("Aguardando a autorização do Windows", async cancellation =>
     {
         if (Services.Capture.Access != CaptureAccess.Allowed && Services.FrameSession.State != FrameSessionState.Running)
         {
-            if (await Ui.ConfirmAsync(new("Permitir a medição de FPS?", "O Windows só entrega os tempos de quadro a usuários do grupo Usuários de Log de Desempenho. O T9Boost incluirá o seu usuário nele e começará a medir na hora.",
-                    [new("O que muda no jogo", "Nada"), new("Como desfazer", "Neste mesmo botão")], "Autorizar", Footnote: "O Windows pedirá autorização de administrador. Depois que você reiniciar o PC, ele não pergunta mais. Esta mudança não aparece no T9Recovery.")))
-                Services.FrameSession.Start();
+            await RequestFramesAsync(Services, Ui);
             return;
         }
 

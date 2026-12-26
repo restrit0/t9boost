@@ -26,6 +26,9 @@ public enum Cs2Stage
     Decide,
 }
 
+/// <param name="Passed">Nulo quando não foi possível conferir agora.</param>
+public sealed record Cs2Check(string Name, bool? Passed, string Detail);
+
 public sealed record Cs2Analysis(HardwareInventory Hardware, LiveSample? Now, VideoSettings Video, WindowsGaming Windows, NetworkReport Network, IReadOnlyList<BackgroundProgram> Programs, IReadOnlyList<Cs2Finding> Findings);
 
 /// <summary>
@@ -35,7 +38,6 @@ public sealed record Cs2Analysis(HardwareInventory Hardware, LiveSample? Now, Vi
 public sealed class Cs2BoostService : IDisposable
 {
     private const string Testing = "Em teste: ";
-    private const string Combined = "Otimizações aprovadas";
     private readonly PerformanceHub _hub;
     private readonly ActivityGuard _guard;
     private readonly SettingsStore _settings;
@@ -70,6 +72,9 @@ public sealed class Cs2BoostService : IDisposable
 
     /// <summary>Trocado no autoteste, que não tem o jogo.</summary>
     internal Func<Cs2Installation?>? Locate { get; set; }
+    /// <summary>Encurta as medições no autoteste.</summary>
+    internal double Scale { get; set; } = 1;
+    internal Func<int, bool> IsForeground { get; set; } = GameProbe.IsForeground;
     internal Func<bool> IsRunning { get; set; } = () => GameProbe.IsRunning;
 
     public Cs2Installation? Installation => _installation ??= Refresh();
@@ -165,6 +170,7 @@ public sealed class Cs2BoostService : IDisposable
                 }
 
                 Align(playing);
+                await AdvanceQueueAsync().ConfigureAwait(false);
                 await SyncSessionAsync(playing).ConfigureAwait(false);
             }).ConfigureAwait(false);
         }
@@ -197,7 +203,8 @@ public sealed class Cs2BoostService : IDisposable
         var power = active && settings.GamingPower && !_tooHot;
         if (power && !session.PowerApplied)
         {
-            // As leituras começam junto com o jogo: a primeira pode levar alguns segundos.
+            // As leituras seguem durante a partida para a proteção térmica, mesmo sem o painel. A primeira pode levar alguns segundos.
+            _hub.SetPace(_background, TimeSpan.FromSeconds(2));
             for (var i = 0; i < 20 && _hub.Latest is null; i++) await Task.Delay(250).ConfigureAwait(false);
             if (PowerObstacle() is { } obstacle) Announce($"CS2 Boost: o perfil de energia Jogos não foi usado. {obstacle}");
             else if (_cpu.Profiles.Current().Profile != CpuProfile.Gaming)
@@ -223,6 +230,7 @@ public sealed class Cs2BoostService : IDisposable
         }
 
         _powered = session.PowerApplied;
+        if (!_powered) _hub.SetPace(_background, null);
         if (active && settings is { ManageBackground: true, Programs.Count: > 0 } && session.Programs.Count == 0)
         {
             foreach (var note in await _background.PrepareAsync(settings.Programs, program => Store.Session = session = session with { Programs = [.. session.Programs, program] }, TimeSpan.FromSeconds(8), default).ConfigureAwait(false)) Announce($"CS2 Boost: {note}");
@@ -274,8 +282,32 @@ public sealed class Cs2BoostService : IDisposable
         return change;
     }
 
+    /// <summary>Aplica as mudanças de um perfil, cada uma com o seu registro. Se uma falhar, as desta vez são desfeitas.</summary>
+    public async Task ApplyPlanAsync(IReadOnlyList<Cs2Optimization> plan)
+    {
+        RequireNoTest();
+        await Task.Run(() =>
+        {
+            List<SettingChange> applied = [];
+            try
+            {
+                foreach (var o in plan)
+                    if (Manager.Apply(o.Name, o.Edits) is { } change) applied.Add(change);
+            }
+            catch (InvalidOperationException)
+            {
+                foreach (var change in Enumerable.Reverse(applied)) Manager.Revert(change);
+                throw;
+            }
+
+            if (applied.Count > 0) _journal.RecordAdjustment($"CS2 Boost: perfil {Cs2Profiles.NameOf(Settings.Profile)}", string.Join("\r\n", applied.SelectMany(Cs2SettingsManager.Edits).Select(Describe)));
+        }).ConfigureAwait(false);
+        await ReactAsync().ConfigureAwait(false);
+    }
+
     public async Task<RevertResult> RevertAsync(SettingChange? change)
     {
+        ClearQueue();
         // Restaurar vence: uma comparação final em andamento não pode reaplicar o que está sendo desfeito.
         if (Store.Experiments(1) is [{ } test] && (test.Status == ExperimentStatus.Running || test is { IsFinal: true, Kept: false }))
             Store.Save((test.Status == ExperimentStatus.Running ? test.Close(ExperimentStatus.Cancelled, DateTime.UtcNow) : test) with { Kept = test.IsFinal });
@@ -307,22 +339,56 @@ public sealed class Cs2BoostService : IDisposable
         }
     }
 
-    public async Task StartTestAsync(Cs2Optimization optimization, string scenario)
+    public async Task StartTestAsync(Cs2Optimization optimization)
     {
         RequireNoTest();
-        Store.Save(new Cs2Experiment { Id = Guid.NewGuid().ToString("N"), StartedUtc = DateTime.UtcNow, OptimizationId = optimization.Id, Name = optimization.Name, Signature = optimization.Signature, Goal = optimization.Goal, Edits = optimization.Edits, Scenario = scenario, Options = Settings.Test.Clamped() });
+        Begin(optimization);
         await ReactAsync().ConfigureAwait(false);
     }
 
+    /// <summary>Otimização inteligente: testa uma mudança por vez e só guarda as que o usuário aprovar depois de provadas.</summary>
+    public async Task StartQueueAsync(IReadOnlyList<Cs2Optimization> optimizations)
+    {
+        RequireNoTest();
+        _settings.Update(s => s with { Cs2 = s.Cs2 with { Queue = [.. optimizations.Select(o => o.Id)] } });
+        await ReactAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>O resultado foi obtido neste mesmo computador, com a mesma versão do jogo, do driver e do Windows.</summary>
+    public static IReadOnlyList<string> Outdated(Cs2Experiment test, CaptureConditions now) => test.Captures is [.., var last] ? last.Capture.Conditions.ChangesTo(now) : [];
+
+    private void Begin(Cs2Optimization o) =>
+        Store.Save(new Cs2Experiment { Id = Guid.NewGuid().ToString("N"), StartedUtc = DateTime.UtcNow, OptimizationId = o.Id, Name = o.Name, Signature = o.Signature, Goal = o.Goal, Edits = o.Edits, Scenario = Settings.Scenario, Options = Settings.Test.Clamped() });
+
+    private void ClearQueue()
+    {
+        if (Settings.Queue.Count > 0) _settings.Update(s => s with { Cs2 = s.Cs2 with { Queue = [] } });
+    }
+
+    private async Task AdvanceQueueAsync()
+    {
+        if (Settings.Queue.Count == 0 || Test is not null || TestChange is not null) return;
+        // O que já foi aprovado muda o que ainda faz sentido testar: a lista é refeita a cada passo.
+        var candidates = await CandidatesAsync().ConfigureAwait(false);
+        while (Settings.Queue is { Count: > 0 } queue)
+        {
+            var next = queue[0];
+            _settings.Update(s => s with { Cs2 = s.Cs2 with { Queue = [.. queue.Skip(1)] } });
+            if (candidates.FirstOrDefault(c => c.Id == next) is not { } optimization) continue;
+            Begin(optimization);
+            return;
+        }
+    }
+
     /// <summary>Tudo como era antes do CS2 Boost, contra todas as mudanças em vigor juntas.</summary>
-    public async Task StartFinalAsync(string scenario)
+    public async Task StartFinalAsync()
     {
         RequireNoTest();
         // Do mais novo ao mais antigo: o destino é o do mais novo, e a origem, a do mais antigo.
         List<SettingEdit> edits = [.. Manager.Active().SelectMany(Cs2SettingsManager.Edits).GroupBy(e => (e.Target, e.Key)).Select(g => g.Last() with { To = g.First().To }).Where(e => e.From != e.To && Cs2SettingsManager.SameValue(Manager.Read(e.Target, e.Key), e.To))];
         if (edits.Count == 0) throw new InvalidOperationException("Não há otimizações em vigor para comparar.");
         if (IsRunning() && edits.Exists(e => e.NeedsGameClosed)) throw new InvalidOperationException("Feche o Counter-Strike 2 para começar a comparação final.");
-        Store.Save(new Cs2Experiment { Id = Guid.NewGuid().ToString("N"), StartedUtc = DateTime.UtcNow, OptimizationId = "final", Name = "Comparação final", Signature = "final", Goal = TestGoal.Performance, Edits = edits, Scenario = scenario, Options = Settings.Test.Clamped(), IsFinal = true });
+        Store.Save(new Cs2Experiment { Id = Guid.NewGuid().ToString("N"), StartedUtc = DateTime.UtcNow, OptimizationId = "final", Name = "Comparação final", Signature = "final", Goal = TestGoal.Performance, Edits = edits, Scenario = Settings.Scenario, Options = Settings.Test.Clamped(), IsFinal = true });
         await Task.Run(Manager.RevertAll).ConfigureAwait(false);
         await ReactAsync().ConfigureAwait(false);
     }
@@ -369,6 +435,7 @@ public sealed class Cs2BoostService : IDisposable
 
     public async Task CancelTestAsync()
     {
+        ClearQueue();
         if (Store.Running() is { } test) Store.Save(test.Close(ExperimentStatus.Cancelled, DateTime.UtcNow));
         await ReactAsync().ConfigureAwait(false);
     }
@@ -391,7 +458,7 @@ public sealed class Cs2BoostService : IDisposable
         }
 
         if (!settled || !test.IsFinal) return;
-        if (change is not null) Manager.Rename(change, Combined);
+        if (change is not null) Manager.Split(change);
         Store.Save(test with { Kept = true }); // Resolvida: não volta a ser aplicada se o usuário a desfizer depois.
     }
 
@@ -404,7 +471,7 @@ public sealed class Cs2BoostService : IDisposable
 
     // ---- Benchmark
 
-    public async Task<Cs2Benchmark> BenchmarkAsync(string scenario, IProgress<TestProgress> progress, CancellationToken cancellation)
+    public async Task<Cs2Benchmark> BenchmarkAsync(IProgress<TestProgress> progress, CancellationToken cancellation)
     {
         Cs2Benchmark? result = null;
         await ExclusiveAsync(async () =>
@@ -413,7 +480,7 @@ public sealed class Cs2BoostService : IDisposable
             List<Cs2Capture> captures = [];
             for (var problems = 0; captures.Count < Cs2Judge.MinimumCaptures;)
             {
-                var capture = await CaptureAsync(Settings.Test.Clamped(), scenario, $"Captura {captures.Count + 1} de {Cs2Judge.MinimumCaptures}", captures.Count == 0, progress, cancellation).ConfigureAwait(false);
+                var capture = await CaptureAsync(Settings.Test.Clamped(), Settings.Scenario, $"Captura {captures.Count + 1} de {Cs2Judge.MinimumCaptures}", captures.Count == 0, progress, cancellation).ConfigureAwait(false);
                 if (capture.Problem is null) captures.Add(capture);
                 else if (++problems == 2 || IsThermal(capture)) throw new InvalidOperationException($"O benchmark parou: {capture.Problem}");
             }
@@ -455,9 +522,12 @@ public sealed class Cs2BoostService : IDisposable
         var process = GameProbe.ProcessId ?? throw new InvalidOperationException("Abra o Counter-Strike 2 e entre no cenário do teste.");
         FrameCollector? collector = null;
         var samples = new List<LiveSample>();
+        var seen = 0L;
         void Frame(PresentedFrame frame)
         {
-            if (frame.ProcessId == process) collector?.Add(frame);
+            if (frame.ProcessId != process) return;
+            Volatile.Write(ref seen, Environment.TickCount64);
+            Volatile.Read(ref collector)?.Add(frame);
         }
 
         void Sample(PerformanceState state)
@@ -468,16 +538,21 @@ public sealed class Cs2BoostService : IDisposable
         _hub.Benchmark(Frame);
         try
         {
-            var warmup = TimeSpan.FromSeconds(first ? options.WarmupSeconds : 8);
+            var warmup = TimeSpan.FromSeconds((first ? options.WarmupSeconds : 8) * Scale);
             var limit = Stopwatch.StartNew();
-            var ready = new Stopwatch();
+            var (ready, blind) = (new Stopwatch(), new Stopwatch());
             while (ready.Elapsed < warmup)
             {
-                if (!GameProbe.IsForeground(process) && GameProbe.CpuTime(process) is null) throw new InvalidOperationException("O jogo foi fechado.");
+                if (!IsForeground(process) && GameProbe.CpuTime(process) is null) throw new InvalidOperationException("O jogo foi fechado.");
                 if (limit.Elapsed > TimeSpan.FromMinutes(10)) throw new InvalidOperationException("O jogo não voltou ao primeiro plano. A medição foi cancelada.");
-                if (!GameProbe.IsForeground(process)) ready.Reset();
-                else ready.Start();
-                progress.Report(ready.IsRunning ? new($"{title}: aquecendo", 0, warmup - ready.Elapsed) : new($"{title}: volte para o jogo. A medição começa sozinha.", 0, TimeSpan.Zero));
+                var focused = IsForeground(process);
+                var flowing = Environment.TickCount64 - Volatile.Read(ref seen) < 1000;
+                if (focused && flowing) ready.Start();
+                else ready.Reset();
+                if (focused && !flowing) blind.Start();
+                else blind.Reset();
+                if (blind.Elapsed > TimeSpan.FromSeconds(45)) throw new InvalidOperationException("O Windows não entregou os quadros do jogo. Feche e abra o CS2 e meça de novo.");
+                progress.Report(ready.IsRunning ? new($"{title}: aquecendo", 0, warmup - ready.Elapsed) : new(focused ? $"{title}: esperando os quadros do jogo" : $"{title}: volte para o jogo. A medição começa sozinha.", 0, TimeSpan.Zero));
                 await Task.Delay(250, cancellation).ConfigureAwait(false);
             }
 
@@ -486,20 +561,21 @@ public sealed class Cs2BoostService : IDisposable
             var started = DateTime.UtcNow;
             var usedBefore = GameProbe.CpuTime(process);
             _hub.Updated += Sample;
-            var measuring = collector = new();
+            var measuring = new FrameCollector();
+            Volatile.Write(ref collector, measuring);
             var clock = Stopwatch.StartNew();
-            var length = TimeSpan.FromSeconds(options.CaptureSeconds);
-            var focused = true;
-            while (clock.Elapsed < length && focused)
+            var length = TimeSpan.FromSeconds(options.CaptureSeconds * Scale);
+            var kept = true;
+            while (clock.Elapsed < length && kept)
             {
                 await Task.Delay(250, cancellation).ConfigureAwait(false);
-                focused = GameProbe.IsForeground(process);
+                kept = IsForeground(process);
                 lock (samples)
                     if (samples.Count > 0 && samples[^1] is { CpuTemperature: { } celsius, CpuLimit.Celsius: var ceiling } && celsius >= ceiling) break;
                 progress.Report(new($"{title}: medindo", 100 * clock.Elapsed / length, length - clock.Elapsed));
             }
 
-            collector = null;
+            Volatile.Write(ref collector, null);
             clock.Stop();
             var used = GameProbe.CpuTime(process) ?? throw new InvalidOperationException("O jogo foi fechado durante a captura.");
             System.Media.SystemSounds.Asterisk.Play();
@@ -508,7 +584,7 @@ public sealed class Cs2BoostService : IDisposable
             // O tempo do jogo vem do próprio Windows; o restante do uso total é de outros programas.
             if (readings.CpuPercent is { } total && used - usedBefore is { } own) readings = readings with { OtherCpu = Math.Max(0, total - 100 * own / clock.Elapsed / Environment.ProcessorCount) };
             var frames = measuring.Finish();
-            return new() { Id = Guid.NewGuid().ToString("N"), StartedUtc = started, Frames = frames ?? new(), Readings = readings, Conditions = conditions, Problem = Cs2Capture.Validate(frames, measuring.Pauses, options.CaptureSeconds, focused, readings) };
+            return new() { Id = Guid.NewGuid().ToString("N"), StartedUtc = started, Frames = frames ?? new(), Readings = readings, Conditions = conditions, Problem = Cs2Capture.Validate(frames, measuring.Pauses, length.TotalSeconds, kept, readings) };
         }
         finally
         {
@@ -530,6 +606,81 @@ public sealed class Cs2BoostService : IDisposable
     }
 
     // ---- Diagnóstico
+
+    /// <summary>
+    /// Confere neste computador o que os testes do projeto não alcançam: o jogo, os sensores e a captura de verdade. A gravação é
+    /// ensaiada em uma cópia; o arquivo do jogo não é tocado.
+    /// </summary>
+    public async Task<IReadOnlyList<Cs2Check>> ValidateAsync(IProgress<TestProgress> progress, CancellationToken cancellation)
+    {
+        List<Cs2Check> checks = [];
+        var game = Refresh();
+        checks.Add(new("Jogo", game is not null, game is null ? "Não encontrado" : $"Versão {game.Version ?? "não informada"}, em {game.Directory}"));
+        var video = Video();
+        checks.Add(new("Configurações gráficas", video.Values.Count > 0, video.Values.Count == 0 ? "O arquivo não foi encontrado ou tem um formato desconhecido" : $"{VideoOptions.All.Count(o => video[o.Key] is { } v && o.Accepts(v))} de {VideoOptions.All.Count} opções reconhecidas"));
+        checks.Add(await Task.Run(Rehearse, cancellation).ConfigureAwait(false));
+        checks.Add(new("Limite de FPS", FpsLimit() is null ? null : true, FpsLimit() is { } limit ? limit == "0" ? "Sem limite" : $"{limit} FPS" : "O jogo ainda não gravou um limite. Mude-o uma vez dentro do jogo para o T9Boost poder ajustar"));
+        checks.Add(new("Permissão para medir FPS", _hub.FpsAccess == FpsAccess.Ready, _hub.FpsAccess == FpsAccess.Ready ? "Ativa" : "Permita em Desempenho"));
+        if (GameProbe.ProcessId is not null && _hub.FpsAccess == FpsAccess.Ready)
+            await ExclusiveAsync(async () =>
+            {
+                var (own, clock) = (Environment.CpuUsage.TotalTime, Stopwatch.StartNew());
+                var capture = await CaptureAsync(new() { CaptureSeconds = 15, WarmupSeconds = 5 }, "Validação", "Validação", true, progress, cancellation).ConfigureAwait(false);
+                var share = 100 * (Environment.CpuUsage.TotalTime - own) / clock.Elapsed / Environment.ProcessorCount;
+                var (f, r) = (capture.Frames, capture.Readings);
+                checks.Add(new("Captura do jogo", f.Frames > 0, f.Frames > 0 ? $"{f.Frames} quadros, {f.AverageFps:0} FPS em média{(capture.Problem is { } p ? $". Aviso: {p}" : "")}" : capture.Problem ?? "Sem quadros"));
+                checks.Add(new("Caminho até a tela", f.PresentMode is not null, f.PresentMode is null ? "Indisponível" : $"{f.Runtime}, {f.PresentMode}"));
+                checks.Add(new("Tempo da placa de vídeo por quadro", f.GpuBusyMs is not null, f.GpuBusyMs is { } busy ? $"{busy:0.00} ms" : "Indisponível"));
+                checks.Add(new("Temperatura do processador", r.CpuTemperature is not null, r.CpuTemperature is { } cpu ? $"{cpu:0} °C" : "Indisponível: ative a leitura em CPU Boost"));
+                checks.Add(new("Temperatura da placa de vídeo", r.GpuTemperature is not null, r.GpuTemperature is { } gpu ? $"{gpu:0} °C" : "Indisponível"));
+                checks.Add(new("Frequência efetiva do processador", r.IsEffectiveClock ? true : null, r.CpuMhz is { } mhz ? $"{mhz:0} MHz{(r.IsEffectiveClock ? "" : ", informada pelo Windows")}" : "Indisponível"));
+                checks.Add(new("Consumo do T9Boost durante a captura", share < 2, $"{share:0.0}% do processador"));
+            }).ConfigureAwait(false);
+        else checks.Add(new("Captura do jogo", null, "Abra o CS2 e repita para conferir a medição de verdade"));
+        return checks;
+    }
+
+    private Cs2Check Rehearse()
+    {
+        const string name = "Gravar e desfazer";
+        if (Installation?.VideoFile is not { } original) return new(name, null, "Sem o arquivo do jogo");
+        var folder = Path.Combine(BackupDirectory, "ensaio");
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var copy = Path.Combine(folder, Path.GetFileName(original));
+            File.Copy(original, copy, overwrite: true);
+            File.SetAttributes(copy, FileAttributes.Normal);
+            var before = File.ReadAllBytes(copy);
+            var target = new ValveFileTarget(() => copy, () => false, folder);
+            var option = VideoOptions.All.FirstOrDefault(o => target.Read(o.Key) is { } v && o.Accepts(v));
+            if (option is null) return new(name, false, "Nenhuma opção conhecida no arquivo");
+            var value = target.Read(option.Key)!;
+            var other = option.Values.Select(v => v.Value).First(v => v != value);
+            target.Write(new Dictionary<string, string> { [option.Key] = other });
+            var changed = target.Read(option.Key) == other;
+            target.Write(new Dictionary<string, string> { [option.Key] = value });
+            var restored = File.ReadAllBytes(copy).AsSpan().SequenceEqual(before);
+            return new(name, changed && restored, changed && restored ? "Funcionou em uma cópia do arquivo, que voltou idêntica" : "A cópia não voltou ao original: não aplique mudanças");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return new(name, false, e.Message);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true); // Criada aqui mesmo, só com a cópia do ensaio.
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                LocalLog.Warn($"Pasta do ensaio: {e.Message}");
+            }
+        }
+    }
+
+    public Task<IReadOnlyList<BackgroundProgram>> ReadProgramsAsync(CancellationToken cancellation) => _background.ReadAsync(TimeSpan.FromSeconds(3), cancellation);
 
     public async Task<Cs2Analysis> AnalyzeAsync(CancellationToken cancellation)
     {
