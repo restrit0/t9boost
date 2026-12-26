@@ -124,7 +124,7 @@ public sealed partial class CursorViewModel : PageViewModel
         {
             Services.Settings.Update(s => s with { Cursor = wanted });
             Services.Journal.RecordAdjustment("Cursor aplicado", $"{(wanted.Choices.Count > 0 ? "Personalizado a partir de " : "")}{CursorManager.NameOf(wanted.Style)}.");
-            Ui.Notify("Cursor aplicado. Ele continua depois de reiniciar o PC.", NoticeKind.Success);
+            Ui.Notify(wanted.Size is null ? "Cursor aplicado. Ele continua depois de reiniciar o PC." : "Cursor aplicado. Se o tamanho não mudar na hora, saia da conta do Windows e entre de novo.", NoticeKind.Success);
         }
 
         await ReloadAsync(wanted);

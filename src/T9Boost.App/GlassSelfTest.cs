@@ -214,7 +214,7 @@ internal sealed partial class GlassSelfTest(string output)
         WindowInterop.GetWindowRect(bar, out var screen);
         var scale = GetDpiForWindow(bar) / 96.0;
         var items = Elements().Select(e => (Id: e.Current.AutomationId, Type: e.Current.ClassName, Area: e.Current.BoundingRectangle)).ToList();
-        var buttons = items.Where(i => i.Type.StartsWith("Taskbar.", StringComparison.Ordinal) || i.Id is "StartButton" or "SearchButton" or "TaskViewButton").ToList();
+        var buttons = items.Where(i => i.Type.StartsWith("Taskbar.", StringComparison.Ordinal) || i.Id is "StartButton" or "SearchButton" or "TaskViewButton" or "WidgetsButton").ToList();
         var tray = items.Where(i => i.Type.StartsWith("SystemTray.", StringComparison.Ordinal)).ToList();
         _measures[name + "_posicao"] = $"tela {screen.Left}-{screen.Right}; " + string.Join("; ", items.Select(i => $"{i.Id}|{i.Type}|{i.Area.Left:0}-{i.Area.Right:0}"));
         if (buttons.Count == 0 || tray.Count == 0)

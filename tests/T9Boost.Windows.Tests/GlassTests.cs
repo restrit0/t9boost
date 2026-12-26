@@ -66,6 +66,21 @@ public sealed class GlassTests : IDisposable
         Assert.False(store.Exists(GlassCatalog.Taskbar.Id));
     }
 
+    /// <summary>Um leitor que não solta o arquivo impede a troca, mas a configuração nova precisa chegar inteira, mesmo sendo menor.</summary>
+    [Fact]
+    public void Arquivo_preso_por_um_leitor_e_gravado_no_lugar()
+    {
+        var store = new IniModuleStore(_folder);
+        store.Write(Plan(GlassPart.Taskbar));
+        var file = Path.Combine(_folder, "Mods", GlassCatalog.Taskbar.Id + ".ini");
+        File.AppendAllText(file, new string(';', 4000), IniDocument.Encoding);
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) store.Write(Plan(GlassPart.Taskbar), disabled: true);
+        var text = File.ReadAllText(file);
+        Assert.DoesNotContain(";;", text, StringComparison.Ordinal);
+        Assert.Equal("1", IniDocument.Parse(text).Get("Mod", "Disabled"));
+        Assert.False(File.Exists(file + ".novo"));
+    }
+
     [Fact]
     public void Windhawk_existente_e_lido_dos_arquivos_dele()
     {

@@ -181,7 +181,8 @@ internal sealed partial class SelfTest
         await Task.Delay(700); // Uma leitura que já estava a caminho.
         foreach (var kind in shown) Widget(kind).Update(sample);
         await Task.Delay(900);
-        Expect(weather.Bounds.Height > before.Height, "A previsão de exemplo não mudou o tamanho do widget.");
+        foreach (var other in Desk.Windows.Values.Where(w => w != weather).Select(w => (w.Kind, Area: w.Bounds)))
+            Expect(weather.Bounds.Right <= other.Area.Left || other.Area.Right <= weather.Bounds.Left || weather.Bounds.Bottom <= other.Area.Top || other.Area.Bottom <= weather.Bounds.Top, $"Com a previsão, o widget do tempo cobriu {other.Kind}.");
         CaptureScreen("widgets-7-exemplos");
         Desk.IsFrozen = false;
         foreach (var kind in shown) Widget(kind).Update(Desk.Feed);

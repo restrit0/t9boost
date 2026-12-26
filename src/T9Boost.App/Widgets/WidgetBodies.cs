@@ -245,7 +245,8 @@ internal sealed class CalendarBody : WidgetBody
 
 internal sealed class WeatherBody : WidgetBody
 {
-    private readonly StackPanel _panel = new() { MinWidth = 232 };
+    // Já ocupa o lugar da previsão completa: crescer ao escolher a cidade cobriria os widgets vizinhos.
+    private readonly StackPanel _panel = new() { MinWidth = 260, MinHeight = 164 };
     private (WeatherCity?, WeatherReport?, bool) _shown = (new("?", "", 0, 0), null, false);
 
     protected override UIElement Build()

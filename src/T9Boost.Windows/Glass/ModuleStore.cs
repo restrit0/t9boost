@@ -81,8 +81,27 @@ internal sealed class IniModuleStore(string engineData) : IGlassModuleStore
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         var temporary = file + ".novo";
         File.WriteAllText(temporary, text, IniDocument.Encoding);
-        Patiently(() => File.Move(temporary, file, overwrite: true));
+        try
+        {
+            Patiently(() => File.Move(temporary, file, overwrite: true));
+        }
+        catch (Exception e) when (IsInUse(e) && File.Exists(file))
+        {
+            // Um leitor que não solta o arquivo impede a troca, mas não a gravação. O motor lê de novo quando ela termina.
+            Patiently(() => Overwrite(file, text));
+            File.Delete(temporary);
+        }
     }
+
+    private static void Overwrite(string file, string text)
+    {
+        byte[] content = [.. IniDocument.Encoding.GetPreamble(), .. IniDocument.Encoding.GetBytes(text)];
+        using var stream = new FileStream(file, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
+        stream.Write(content);
+        stream.SetLength(content.Length);
+    }
+
+    private static bool IsInUse(Exception e) => e is UnauthorizedAccessException or IOException { HResult: unchecked((int)0x80070020) or unchecked((int)0x80070021) };
 
     private static void Patiently(Action action) => Patiently(() => { action(); return true; });
 
@@ -95,7 +114,7 @@ internal sealed class IniModuleStore(string engineData) : IGlassModuleStore
             {
                 return action();
             }
-            catch (Exception e) when (attempt < 30 && e is (UnauthorizedAccessException or IOException { HResult: unchecked((int)0x80070020) or unchecked((int)0x80070021) }))
+            catch (Exception e) when (attempt < 30 && IsInUse(e))
             {
                 Thread.Sleep(100);
             }
