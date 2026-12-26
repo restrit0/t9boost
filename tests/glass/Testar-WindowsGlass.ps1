@@ -80,6 +80,10 @@ function Etapa($etapa, $dados, $limite) {
 '== Preparação'
 Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' | Select-Object ProductName, DisplayVersion, CurrentBuild, UBR | Format-List
 try { Set-DisplayResolution -Width 1440 -Height 810 -Force | Out-Null } catch { "Resolução mantida: $_" }
+# O convite "Concluir a configuração do dispositivo" abre sozinho, em tela cheia, e cobre a barra no meio das medições. É a opção de Notificações do Windows.
+$convite = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement'
+[void](New-Item $convite -Force)
+New-ItemProperty $convite -Name ScoobeSystemSettingEnabled -Value 0 -PropertyType DWord -Force | Out-Null
 foreach ($nome in 'WWAHost', 'UserOOBEBroker', 'CloudExperienceHostBroker', 'WebExperienceHostApp') { Get-Process $nome -ErrorAction SilentlyContinue | Stop-Process -Force }
 # Sem placa de vídeo, o Windows troca os materiais por cor sólida. Só nesta máquina, para as fotos mostrarem o efeito.
 New-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\DWM' -Name ForceEffectMode -Value 2 -PropertyType DWord -Force | Out-Null
