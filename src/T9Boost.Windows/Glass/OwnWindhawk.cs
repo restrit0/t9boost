@@ -119,12 +119,21 @@ internal sealed class OwnWindhawk(string directory, GlassFiles files)
         return ended;
     }
 
-    /// <summary>O motor sai do Explorador logo depois de encerrar. A aparência só está restaurada quando isso termina.</summary>
+    /// <summary>
+    /// O motor sai do Explorador logo depois de encerrar, mas espera a vez se o Explorador acabou de iniciar e ainda está ocupado. A
+    /// aparência só está restaurada quando isso termina.
+    /// </summary>
     private async Task LeftExplorerAsync()
     {
-        for (var i = 0; i < 50; i++)
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (clock.Elapsed < TimeSpan.FromSeconds(60))
         {
-            if (!WindowsInterface.ExplorerUses(Root)) return;
+            if (!WindowsInterface.ExplorerUses(Root))
+            {
+                if (clock.Elapsed > TimeSpan.FromSeconds(10)) LocalLog.Info($"O motor do Windows Glass levou {clock.Elapsed.TotalSeconds:0} s para sair do Explorador.");
+                return;
+            }
+
             await Task.Delay(200).ConfigureAwait(false);
         }
 

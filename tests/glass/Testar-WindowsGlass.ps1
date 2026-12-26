@@ -91,7 +91,7 @@ New-Item -ItemType Directory -Force "$saida\Meus arquivos\Projetos", "$saida\Meu
 1..12 | ForEach-Object { Set-Content "$saida\Meus arquivos\arquivo $_.txt" ('x' * 900 * $_) }
 AbrirPasta; Foto 'original-explorador'
 
-Etapa 'completo' 'C:\t9-glass-dados' 1200
+Etapa 'completo' 'C:\t9-glass-dados' 1500
 
 '== Usuário comum'
 $nome = 't9glass'; $senha = ConvertTo-SecureString ([guid]::NewGuid().ToString('N') + 'aA1!') -AsPlainText -Force

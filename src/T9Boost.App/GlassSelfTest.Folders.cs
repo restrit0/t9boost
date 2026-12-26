@@ -54,6 +54,13 @@ internal sealed partial class GlassSelfTest
         var clear = await ShowAsync(glass with { Dock = dock with { Opacity = 0, Blur = 15 } }, "pastas_0_desfoque").ConfigureAwait(false);
         Check(clear.Through > blurred.Through && clear.Edge < 0.5, $"pastas: opacidade 0% com desfoque ({clear})");
 
+        for (var i = 0; i < 4; i++)
+        {
+            await ShowAsync(glass with { Dock = dock with { Opacity = 100, Blur = 15 } }, $"diagnostico_{i}_cheia").ConfigureAwait(false);
+            await ShowAsync(glass with { Dock = dock with { Opacity = 0, Blur = 15 } }, $"diagnostico_{i}_zero").ConfigureAwait(false);
+            await ViewAsync($"diagnostico_{i}_zero_sem_repintar").ConfigureAwait(false);
+        }
+
         // Uma pasta aberta depois, sem nenhum aviso do T9Boost, já aparece com o fundo escolhido.
         await ApplyWithFoldersAsync(_settings with { Dock = dock.Preset(TaskbarMode.Transparent, GlassLevel.Light) }, "pastas transparentes").ConfigureAwait(false);
         await CloseFoldersAsync().ConfigureAwait(false);
@@ -138,6 +145,14 @@ internal sealed partial class GlassSelfTest
             if (!IsInSight(folder)) continue;
             view = Look();
             if (!IsInSight(folder)) view = null;
+            if (view is null || !name.StartsWith("diagnostico", StringComparison.Ordinal)) continue;
+            List<string> steps = [view.ToString(), Between(folder, behind)];
+            await Task.Delay(2500).ConfigureAwait(false);
+            steps.Add("4 s: " + Look());
+            SetWindowPos(folder, 0, FolderLeft + 1, FolderTop, FolderWidth, FolderHeight, 0x0004 | 0x0010);
+            await Task.Delay(1000).ConfigureAwait(false);
+            steps.Add("movida: " + Look() + (IsInSight(folder) ? "" : " (coberta)"));
+            _measures[name + "_passos"] = steps;
         }
 
         SetWindowPos(folder, normal, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
@@ -149,6 +164,22 @@ internal sealed partial class GlassSelfTest
         {
             const uint root = 2;
             return new[] { Split - 180, Split - 7, Split + 6, Split + 178 }.All(x => GetAncestor(WindowFromPoint(new() { X = x, Y = EmptyTop + 15 }), root) == window);
+        }
+
+        static string Between(nint top, nint bottom)
+        {
+            var found = new List<string>();
+            for (var window = GetWindow(top, 2); window != 0 && found.Count < 12; window = GetWindow(window, 2))
+            {
+                if (window == bottom) return "entre: " + string.Join(", ", found);
+                if (IsWindowVisible(window) == 0) continue;
+                var type = new char[64];
+                var length = GetClassName(window, type, type.Length);
+                WindowInterop.GetWindowRect(window, out var r);
+                found.Add($"{new string(type, 0, length)} {r.Left},{r.Top},{r.Right},{r.Bottom}");
+            }
+
+            return "fundo não encontrado logo atrás: " + string.Join(", ", found);
         }
 
         static FolderView Look()
@@ -197,6 +228,15 @@ internal sealed partial class GlassSelfTest
 
     [LibraryImport("user32.dll")]
     private static partial nint WindowFromPoint(ScreenPoint point);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetWindow(nint window, uint relation);
+
+    [LibraryImport("user32.dll")]
+    private static partial int IsWindowVisible(nint window);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int GetClassName(nint window, [Out] char[] name, int size);
 
     [LibraryImport("user32.dll")]
     private static partial nint GetAncestor(nint window, uint kind);
