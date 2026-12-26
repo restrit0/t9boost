@@ -79,7 +79,7 @@ public sealed class GlassService : IDisposable
         {
             var reading = await Manager.ApplyAsync(wanted, progress, cancellation);
             _settings.Update(s => s with { Glass = wanted with { Enabled = true } });
-            if (session is not null) _journal.EndSession(session, reading.Unavailable.Count == 0 ? SessionStatus.Completed : SessionStatus.CompletedWithFailures, reading.Parts.Count(p => p.Value is GlassPartStatus.Applied or GlassPartStatus.WhenOpened), reading.Unavailable.Count, 0, 0, "Pode ser desfeito em Personalização ou no T9Recovery.");
+            if (session is not null) _journal.EndSession(session, reading.Unavailable.Count == 0 ? SessionStatus.Completed : SessionStatus.CompletedWithFailures, reading.Parts.Count(p => p.Value is GlassPartStatus.Applied or GlassPartStatus.WhenOpened), reading.Unavailable.Count, 0, 0, "Pode ser desfeito em Glass e widgets ou no T9Recovery.");
             return reading;
         }
         catch (Exception e)

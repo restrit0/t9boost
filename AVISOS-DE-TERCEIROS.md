@@ -20,7 +20,7 @@ O T9Boost não distribui estes programas. Ele os baixa sem modificações, do en
 | Componente | Autor | Licença | Código-fonte |
 | --- | --- | --- | --- |
 | Windhawk 1.7.3 | Michael Maltsev (ramensoftware) | GPL 3.0 | https://github.com/ramensoftware/windhawk |
-| Windows 11 File Explorer Styler, Taskbar Styler, Start Menu Styler e Notification Center Styler | Michael Maltsev (m417z) | GPL 3.0 | https://github.com/ramensoftware/windhawk-mods |
+| Windows 11 File Explorer Styler, Taskbar Styler, Start Menu Styler, Notification Center Styler e Taskbar height and icon size | Michael Maltsev (m417z) | GPL 3.0 | https://github.com/ramensoftware/windhawk-mods |
 | Explorer Translucent Menus | alkali210 | GPL 3.0 ou posterior | https://github.com/ramensoftware/windhawk-mods |
 
 ## Geração do instalador
@@ -56,3 +56,7 @@ OR OTHER DEALINGS IN THE SOFTWARE.
 ## PawnIO
 
 Driver de leitura do hardware, de namazso, sob a GPL-2.0 com exceção para programas que se comunicam com ele pela interface de dispositivo. O T9Boost não o distribui: baixa o instalador oficial, sem alterações, somente quando o usuário pede a temperatura do processador. Código em https://github.com/namazso/PawnIO.
+
+## Consultado somente se você escolher uma cidade
+
+A previsão do tempo é do [Open-Meteo.com](https://open-meteo.com/), sob a licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os valores são arredondados e o código do tempo é descrito em português.

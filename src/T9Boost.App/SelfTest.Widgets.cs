@@ -25,6 +25,7 @@ internal sealed partial class SelfTest
     {
         var wallpaper = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Web\Wallpaper\Windows\img0.jpg");
         if (Environment.GetEnvironmentVariable("CI") == "true" && File.Exists(wallpaper)) SystemParametersInfo(20, 0, wallpaper, 3);
+        Expect(Desk.Start() is null, "Os widgets avisaram de uma falha que não houve.");
         app.Model.Navigate("Glass");
         var page = (PersonalizationViewModel)app.Model.Page;
         await IdleAsync(page);

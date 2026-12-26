@@ -13,6 +13,7 @@ Leia antes de alterar qualquer coisa. Situação e próximas etapas em [ROADMAP.
 
 - Use somente GitHub, GitHub Actions, GitHub Releases, armazenamento local e Windows 11.
 - **É proibido usar a Discloud**, hospedagem externa, servidores, banco de dados remoto, APIs pagas ou assinaturas.
+- Única exceção, pedida pelo dono em 26/12/2026: a previsão do tempo consulta o Open-Meteo, gratuito e sem chave, e só depois que o usuário escolhe uma cidade.
 - Não altere outros repositórios ou projetos.
 
 ## Identidade visual
@@ -37,6 +38,7 @@ Leia antes de alterar qualquer coisa. Situação e próximas etapas em [ROADMAP.
 - Fan Boost: ventoinhas só são escritas por `FanEngine`, no processo administrativo `FanControl`, sempre com o aviso do Windows, releitura, mínimos, proteção perto do limite, devolução à BIOS e o vigia `FanGuardian`. Nunca controle bombas, altere tensão ou modo PWM/DC, nem escreva em controlador que a biblioteca não reconheça. Regras em [docs/FAN-BOOST.md](docs/FAN-BOOST.md).
 - Sem ajustes de registro genéricos, limpeza agressiva de RAM, placebo ou promessa de FPS.
 - Windows Glass: o Windhawk é a única exceção a carregar código em outros processos, só nos da lista `GlassCatalog.Processes` e nunca em jogos, Steam ou anticheats. Vem desligado, para durante jogos e nunca é redistribuído. Trocar versão exige novos hashes, a revisão do código-fonte dos módulos e o ciclo de `tests/glass`. Regras em [docs/WINDOWS-GLASS.md](docs/WINDOWS-GLASS.md).
+- Widgets: janelas do próprio T9Boost, sempre atrás dos programas, sem navegador embutido, sem novo leitor de sensores e sem leitura quando cobertos ou durante jogos. Regras em [docs/WIDGETS.md](docs/WIDGETS.md).
 - Nada de dados fictícios: uma leitura que falha aparece como não disponível.
 
 ## Proteção de arquivos

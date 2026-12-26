@@ -2,6 +2,24 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.14
+
+**Glass & Dock: barra de tarefas flutuante**
+
+- A barra do Windows agora pode **flutuar, compacta e centralizada**, com cantos arredondados, e cresce conforme os aplicativos abertos.
+- **Bandeja separada**, no canto ou ao lado da barra.
+- Ajuste **altura, tamanho e espaço dos ícones, arredondamento, distância da borda, opacidade e desfoque**, com prévia antes de aplicar.
+- Aplicativos fixados, notificações, Menu Iniciar e menus são os do próprio Windows. Durante um jogo, tudo volta à forma original.
+
+**Widgets na área de trabalho**
+
+- **14 widgets**: relógio, dia da semana, data, calendário, previsão do tempo, anotações, CPU, temperatura, memória, placa de vídeo, armazenamento, internet, ventoinhas e música.
+- **Arraste** para mudar de lugar e **puxe o canto** para mudar o tamanho. Fonte, cores, opacidade, fundo Glass, borda e monitor são escolhidos em cada um.
+- Ficam **atrás dos programas**, usam as leituras que o T9Boost já faz, param quando estão cobertos e somem durante os jogos.
+- **Modo de baixo consumo** e botão para **desativar tudo** de uma vez.
+
+Tudo começa desligado. Abra **Glass e widgets** no menu para ativar. Na primeira vez, a barra pode levar alguns minutos para ficar pronta.
+
 ## 0.1.0-beta.13
 
 **Fan Boost: controle das ventoinhas**

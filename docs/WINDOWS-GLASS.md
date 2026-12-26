@@ -1,18 +1,31 @@
 # Windows Glass
 
-Transparência e desfoque na interface do Windows 11, controlados pelo T9Boost e feitos pelo [Windhawk](https://windhawk.net/), gratuito e de código aberto. Vem desligado.
+Barra de tarefas flutuante, transparência e desfoque na interface do Windows 11, controlados pelo T9Boost e feitos pelo [Windhawk](https://windhawk.net/), gratuito e de código aberto. Vem desligado.
 
 ## O que muda
 
 | Componente | Módulo do Windhawk | Processos |
 | --- | --- | --- |
 | Explorador de Arquivos | Windows 11 File Explorer Styler 1.7.2 | `explorer.exe` |
-| Barra de tarefas | Windows 11 Taskbar Styler 1.11.2 | `explorer.exe` |
+| Barra de tarefas | Windows 11 Taskbar Styler 1.11.2 e, só com a barra flutuante, Taskbar height and icon size 1.3.11 | `explorer.exe` |
 | Menu Iniciar e pesquisa | Windows 11 Start Menu Styler 1.8 | `StartMenuExperienceHost.exe`, `SearchHost.exe`, `SearchApp.exe` |
 | Notificações e configurações rápidas | Windows 11 Notification Center Styler 1.8 | `ShellExperienceHost.exe`, `ShellHost.exe` |
 | Menus clássicos ("Mostrar mais opções") | Explorer Translucent Menus 1.4.1 | `explorer.exe` |
 
-Os estilos são do T9Boost e só mudam fundos. O tema WindowGlass foi avaliado, mas altera também tamanhos, margens e botões, o que vai além da transparência.
+Os estilos são do T9Boost. Fora da barra, eles só mudam fundos. O tema WindowGlass foi avaliado, mas altera também tamanhos, margens e botões de todos os componentes.
+
+## Barra flutuante
+
+É a barra do próprio Windows em outra forma, e não uma cópia dela. Aplicativos fixados, notificações, Menu Iniciar, miniaturas e menus continuam sendo os originais.
+
+- O grupo de aplicativos vira uma barra centralizada, que cresce e encolhe com a quantidade de ícones. A bandeja (relógio, rede, volume) fica em um bloco separado, no canto ou ao lado.
+- Ajustes: altura, tamanho dos ícones, espaço entre eles, arredondamento, distância da borda, opacidade e desfoque. **Aplicar** confirma no Windows; antes disso, só a prévia muda.
+- A área vazia em volta da barra deixa o clique passar para o que está atrás.
+- **Inteira** volta à barra de ponta a ponta, só com o vidro.
+
+A altura e o tamanho dos ícones dependem de um segundo módulo, que precisa consultar os símbolos públicos do Windows na primeira vez. Isso pode levar alguns minutos e exige internet (`ramensoftware.github.io` e, se faltar, o servidor de símbolos da Microsoft). Se ele não servir para a sua versão do Windows, a barra flutua do mesmo jeito, na altura original, e a página avisa.
+
+A barra vale para todos os monitores em que o Windows mostra a barra de tarefas. Com um jogo aberto, ela volta à forma original junto com o restante, e o próprio Windows a esconde em tela cheia.
 
 ## Níveis
 
@@ -63,6 +76,7 @@ No Windhawk instalado como programa, cada mudança pede administrador. Por isso 
 | --- | --- |
 | Sem internet, arquivo trocado ou cancelamento | Nada é alterado e os restos são removidos |
 | Um módulo não é confirmado | Só ele é desligado, e fica indisponível até o Windows ser atualizado ou você ligá-lo de novo |
+| O módulo de altura não é baixado ou não é confirmado | A barra flutua na altura original |
 | Nenhum módulo é confirmado | Volta ao ajuste anterior ou à aparência original |
 | O Explorador trava logo depois de uma mudança, ou duas vezes em pouco tempo | Os módulos que atuam nele são desligados |
 | Queda de energia no meio de uma mudança | A próxima entrada no Windows conclui ou desfaz |
@@ -93,9 +107,9 @@ A memória não voltou ao valor inicial ao suspender ou desativar, embora nenhum
 
 ## Conferir no seu computador
 
-1. Em **Personalização > Windows Glass**, clique em **Ativar** e confirme o download.
+1. Em **Glass e widgets > Glass & Dock**, clique em **Ativar** e confirme o download.
 2. Abra uma pasta, o Menu Iniciar, `Win+A` e `Win+N`. Confira se os textos estão legíveis nos temas claro e escuro.
-3. Passe pelos três níveis e desligue e ligue um componente.
+3. Passe pelos três níveis e desligue e ligue um componente. Na barra, mude a altura, os ícones e a bandeja e clique em **Aplicar**. Abra e feche programas para vê-la se ajustar, e teste o botão direito, as miniaturas e o ícone de notificações. Com mais de um monitor, confira os dois.
 4. Reinicie o computador. O efeito deve voltar sozinho.
 5. Com o T9Boost na bandeja, abra o CS2. Em alguns segundos aparece "Efeitos suspensos durante o jogo.", e `windhawk.exe` some do Gerenciador de Tarefas. Feche o jogo e espere 15 segundos.
 6. Clique em **Restaurar aparência original** e confira se tudo voltou.

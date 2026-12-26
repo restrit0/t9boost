@@ -27,7 +27,8 @@ Software nativo para Windows 11 que diagnostica o computador, limpa arquivos des
 | Fan Boost | Turbo Cooling, perfis e curvas para as ventoinhas da placa-mãe, com conferência, proteção térmica e devolução à BIOS ([detalhes](docs/FAN-BOOST.md)) |
 | Memória RAM | Pressão real de memória e consumo por aplicativo, com fechamento gentil |
 | Hardware | Componentes, sensores disponíveis e SMART |
-| Windows Glass | Transparência no Explorador, na barra, no Menu Iniciar e nas notificações, em três níveis, suspensa durante jogos e reversível ([detalhes](docs/WINDOWS-GLASS.md)) |
+| Glass & Dock | Barra de tarefas flutuante e ajustável, com a bandeja separada, e transparência no Explorador, no Menu Iniciar e nas notificações, suspensa durante jogos e reversível ([detalhes](docs/WINDOWS-GLASS.md)) |
+| Widgets | Relógio, calendário, previsão do tempo, anotações, medidores do computador e música na área de trabalho, cada um personalizável ([detalhes](docs/WIDGETS.md)) |
 | Quarentena e T9Recovery | Restauração individual, em massa ou de uma operação inteira, e recuperação após queda de energia |
 | Atualizações | Assinatura verificada, volta para a versão anterior |
 
@@ -36,7 +37,7 @@ O que ainda não existe, como a otimização do Windows com um clique, a otimiza
 ## Princípios
 
 - Nada pessoal é excluído sem a sua confirmação. Projetos, bancos de dados, credenciais, documentos fiscais, backups e pastas em nuvem são protegidos.
-- Nenhum dado é enviado. As únicas conexões são a consulta de versões no GitHub, que pode ser desativada, e o download do Windhawk, só se você ativar o Windows Glass.
+- Nenhum dado é enviado. As únicas conexões são a consulta de versões no GitHub, que pode ser desativada, o download do Windhawk, só se você ativar o Windows Glass, e a previsão do tempo, só se você escolher uma cidade.
 - Leituras que não existem aparecem como não disponíveis. Não há números inventados.
 - O aplicativo roda sem privilégios de administrador e pede autorização somente para a operação que precisa.
 

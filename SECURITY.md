@@ -14,7 +14,7 @@ Use [Security > Report a vulnerability](https://github.com/restrit0/t9boost/secu
 - **Processador.** O CPU Boost só altera um plano de energia criado por ele, sem pedir administrador; se o Windows negar, nada muda. Não escreve em tensão, registradores nem BIOS, e o leitor de sensores continua somente leitura.
 - **Ventoinhas.** O Fan Boost usa um processo administrativo próprio, sempre com o aviso do Windows, que aceita só pedidos enumerados e com limites conferidos. Fechar o T9Boost devolve o controle à BIOS e, se o processo cair, um segundo processo põe as ventoinhas em 100%. Detalhes em [docs/FAN-BOOST.md](docs/FAN-BOOST.md).
 - **Quarentena privada.** A pasta dá acesso somente ao usuário, ao sistema e aos administradores.
-- **Sem telemetria.** As conexões são com o GitHub, por HTTPS, para consultar e baixar versões e, só se você ativar o Windows Glass, com o GitHub e `mods.windhawk.net` para baixar o Windhawk e os módulos.
+- **Sem telemetria.** As conexões são com o GitHub, por HTTPS, para consultar e baixar versões e, só se você ativar o Windows Glass, com o GitHub e `mods.windhawk.net` para baixar o Windhawk e os módulos. O módulo de altura da barra consulta os símbolos públicos do Windows em `ramensoftware.github.io` ou no servidor da Microsoft. Só se você buscar uma cidade no widget de previsão, o nome dela e as coordenadas vão para o `open-meteo.com`.
 - **Downloads fixados.** O Windhawk e cada módulo só são usados se o SHA-256 for o que está no código do T9Boost; o instalador também precisa ter a assinatura digital do autor.
 - **Registros sem dados sensíveis.** O nome do perfil é ocultado nos logs locais.
 
