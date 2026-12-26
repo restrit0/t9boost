@@ -15,14 +15,6 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - **Temas** para guardar, exportar e importar a sua aparência.
 - Durante um jogo, tudo isso sai da tela e devolve os atalhos.
 
-Vem desligado. Dock próprio, visualização rápida, papéis de parede e o restante chegam nas próximas etapas.
-
-**Correção**
-
-- O campo de atalho do painel flutuante, em Configurações, aparecia vazio. Agora mostra a combinação escolhida.
-
-## 0.1.0-beta.14
-
 **Glass & Dock: barra de tarefas flutuante**
 
 - A barra do Windows agora pode **flutuar, compacta e centralizada**, com cantos arredondados, e cresce conforme os aplicativos abertos.
@@ -49,7 +41,11 @@ Vem desligado. Dock próprio, visualização rápida, papéis de parede e o rest
 - Ficam **atrás dos programas**, usam as leituras que o T9Boost já faz, param quando estão cobertos e somem durante os jogos.
 - **Modo de baixo consumo** e botão para **desativar tudo** de uma vez.
 
-Tudo começa desligado. Abra **Aparência** no menu para ativar. Na primeira vez, a barra pode levar alguns minutos para ficar pronta.
+**Correção**
+
+- O campo de atalho do painel flutuante, em Configurações, aparecia vazio. Agora mostra a combinação escolhida.
+
+Tudo começa desligado. Abra **Aparência** no menu para ativar. Na primeira vez, a barra pode levar alguns minutos para ficar pronta. Dock próprio, visualização rápida, papéis de parede e o restante do macOS Experience chegam nas próximas etapas.
 
 ## 0.1.0-beta.13
 

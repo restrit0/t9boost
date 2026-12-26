@@ -214,7 +214,18 @@ internal sealed partial class SelfTest
             await ShowDesktopAsync();
             Expect(Desk.Windows.Values.All(w => !DesktopProbe.IsDesktopAbove(w.Handle)) && Desk.Visible.Count > 0, "\"Mostrar área de trabalho\" escondeu os widgets.");
             CaptureScreen("widgets-8-mostrar-area-de-trabalho");
+            // O foco na barra de tarefas não muda o que está à vista.
+            WindowInterop.SetForegroundWindow(FindWindow("Shell_TrayWnd", null));
+            await Task.Delay(2000);
+            Expect(Desk.Windows.Values.All(w => !DesktopProbe.IsDesktopAbove(w.Handle)) && Desk.Visible.Count > 0, "Os widgets sumiram com o foco na barra de tarefas.");
             await ShowDesktopAsync();
+            for (var i = 0; i < 4; i++)
+            {
+                await ShowDesktopAsync();
+                Expect(Desk.Windows.Values.All(w => !DesktopProbe.IsDesktopAbove(w.Handle)) && Desk.Visible.Count > 0, $"\"Mostrar área de trabalho\" escondeu os widgets na repetição {i + 1}.");
+                await ShowDesktopAsync();
+            }
+
             WindowInterop.SetForegroundWindow(front);
             await Task.Delay(1500);
             Expect(Desk.Windows.Values.All(w => !w.IsRaised && IsAbove(front, w.Handle)), "Os widgets não voltaram para trás do programa.");

@@ -20,7 +20,7 @@ Nenhum pacote de terceiros é usado ou distribuído. O estilo macOS só lembra a
 
 ## Tamanho
 
-É a escala de 1 a 15 das Configurações do Windows. Para mudar na hora, o T9Boost usa a mesma chamada das Configurações, que a Microsoft não documenta. Se uma versão futura do Windows deixar de aceitá-la, o tamanho passa a valer na próxima entrada. O tamanho visto na tela ainda não foi confirmado em um computador real: a máquina de testes não mostra o ponteiro.
+É a escala de 1 a 15 das Configurações do Windows. Para mudar na hora, o T9Boost usa a mesma chamada das Configurações, que a Microsoft não documenta. Se uma versão futura do Windows deixar de aceitá-la, o tamanho passa a valer na próxima entrada. **Ainda não confirmado**: na máquina de testes, o Windows aceitou o pedido de 80 pixels, mas continuou informando 32. Pode ser que o tamanho só mude ao entrar de novo no Windows.
 
 ## Desfazer
 

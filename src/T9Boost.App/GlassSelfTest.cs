@@ -185,7 +185,7 @@ internal sealed partial class GlassSelfTest(string output)
 
         // Cada modo da página, e a transparência total na forma flutuante.
         var glass = new DockSettings();
-        var programs = 0;
+        HashSet<string>? expected = null; // Os programas das duas barras inteiras: uma janela que abriu só por um instante não conta.
         foreach (var (name, dock) in new[]
         {
             ("barra-modo-vidro", glass.Preset(TaskbarMode.Glass, GlassLevel.Light)), ("barra-modo-transparente", glass.Preset(TaskbarMode.Transparent, GlassLevel.Light)), ("barra-modo-dock", glass), ("barra-modo-escuro", glass.Preset(TaskbarMode.DarkDock, GlassLevel.Light)),
@@ -199,9 +199,18 @@ internal sealed partial class GlassSelfTest(string output)
             Check(buttons.Contains("StartButton"), $"{name}: o menu Iniciar continua na barra");
             Check(dock.Hidden.HasFlag(TaskbarItems.Search) != buttons.Contains("SearchButton"), $"{name}: pesquisa {(dock.Hidden.HasFlag(TaskbarItems.Search) ? "oculta" : "visível")}");
             Check(dock.Hidden.HasFlag(TaskbarItems.TaskView) != buttons.Contains("TaskViewButton"), $"{name}: visão de tarefas {(dock.Hidden.HasFlag(TaskbarItems.TaskView) ? "oculta" : "visível")}");
-            var shown = buttons.Count(b => b.StartsWith("Appid:", StringComparison.OrdinalIgnoreCase));
-            programs = Math.Max(programs, shown);
-            Check(shown == programs, $"{name}: mostra os {programs} programas da barra inteira ({shown})");
+            var shown = buttons.Where(b => b.StartsWith("Appid:", StringComparison.OrdinalIgnoreCase)).ToHashSet();
+            if (expected is null || !dock.Enabled)
+            {
+                expected ??= shown;
+                expected.IntersectWith(shown);
+                Check(expected.Count >= 3, $"{name}: a barra inteira mostra os programas ({expected.Count})");
+            }
+            else
+            {
+                Check(expected.IsSubsetOf(shown), $"{name}: mostra os {expected.Count} programas da barra inteira ({shown.Count})");
+            }
+
             if (dock.Enabled) await CheckPlacementAsync(name, dock).ConfigureAwait(false);
             await PhotoAsync(name).ConfigureAwait(false);
         }

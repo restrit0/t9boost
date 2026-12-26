@@ -20,9 +20,28 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
 {
     private readonly List<string> _problems = [];
     private readonly Dictionary<string, object> _measures = [];
+    private string _step = "abertura";
+
+    /// <summary>O que falhar antes de uma espera sem fim precisa aparecer no relatório, e não só o tempo esgotado.</summary>
+    private void GiveUp()
+    {
+        LocalLog.Error($"O autoteste parou em: {_step}.");
+        var result = JsonSerializer.Serialize(new { aprovado = false, problemas = _problems.ToArray().Append($"O autoteste parou em: {_step}."), medidas = new Dictionary<string, object>(_measures) }, Indented);
+        File.WriteAllText(Path.Combine(output, "resultado.json"), result);
+        CaptureScreen("parou-aqui");
+        Environment.Exit(3);
+    }
+
+    private void Step(string name)
+    {
+        _step = name;
+        LocalLog.Info($"Autoteste, etapa: {name}");
+    }
 
     public async Task RunAsync()
     {
+        // Em outra linha de execução: funciona também com a interface travada.
+        using var limit = new Timer(_ => GiveUp(), null, TimeSpan.FromMinutes(15), Timeout.InfiniteTimeSpan);
         try
         {
             if (Environment.GetEnvironmentVariable("T9BOOST_DATA") is not { Length: > 0 }) throw new InvalidOperationException("O autoteste exige T9BOOST_DATA apontando para uma pasta descartável.");
@@ -34,15 +53,25 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
             Capture("00-boas-vindas");
             await PrepareAsync();
             Resize(1440, 900);
+            Step("páginas");
             await PagesAsync("escuro");
+            Step("análise");
             await AnalysisAsync();
+            Step("ciclo de arquivos");
             await CycleAsync();
+            Step("CPU Boost");
             await CpuBoostAsync();
+            Step("Fan Boost");
             await FanBoostAsync();
+            Step("painel");
             await OverlayAsync();
+            Step("widgets");
             await WidgetsAsync();
+            Step("cursor");
             await CursorsAsync();
+            Step("macOS Experience");
             await ExperienceAsync();
+            Step("leituras e tema claro");
             await CpuReadingsAsync();
             await FanReadingsAsync();
             services.Settings.Update(s => s with { LightTheme = true });

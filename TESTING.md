@@ -47,7 +47,7 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Windows Glass: roteiro em [docs/WINDOWS-GLASS.md](docs/WINDOWS-GLASS.md#conferir-no-seu-computador)
 - [ ] Barra flutuante com os seus aplicativos, em mais de um monitor, e o custo dela na placa de vídeo
 - [ ] Widgets: música, previsão da sua cidade, mais de um monitor e volta depois de reiniciar ([roteiro](docs/WIDGETS.md#conferir-no-seu-computador))
-- [ ] Cursor: tamanho visto na tela, que a máquina de testes não mostra, e volta depois de reiniciar ([roteiro](docs/CURSOR.md#conferir-no-seu-computador))
+- [ ] Cursor: tamanho visto na tela (na máquina de testes, o Windows aceitou a troca, mas continuou informando 32 pixels) e volta depois de reiniciar ([roteiro](docs/CURSOR.md#conferir-no-seu-computador))
 - [ ] macOS Experience: Wi-Fi, Bluetooth, brilho, bateria, arquivos na pesquisa, mais de um monitor, escala diferente de 100% e CS2 ([roteiro](docs/MACOS.md#conferir-no-seu-computador))
 - [ ] Placa de vídeo: uso, temperatura, frequência, memória e consumo
 - [ ] Temperatura da CPU com o PawnIO e limites térmicos do seu processador e da sua placa

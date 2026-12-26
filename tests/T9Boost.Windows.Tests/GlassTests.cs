@@ -82,6 +82,30 @@ public sealed class GlassTests : IDisposable
     }
 
     [Fact]
+    public void Modulo_igual_nao_e_gravado_de_novo()
+    {
+        var store = new IniModuleStore(_folder);
+        store.Write(Plan(GlassPart.Taskbar));
+        var file = Path.Combine(_folder, "Mods", GlassCatalog.Taskbar.Id + ".ini");
+        var before = File.ReadAllText(file);
+        store.Write(Plan(GlassPart.Taskbar));
+        Assert.Equal(before, File.ReadAllText(file));
+        store.Write(Plan(GlassPart.Taskbar), disabled: true);
+        Assert.NotEqual(IniDocument.Parse(before).Get("Mod", "SettingsChangeTime"), IniDocument.Parse(File.ReadAllText(file)).Get("Mod", "SettingsChangeTime"));
+    }
+
+    /// <summary>Quem segura um arquivo é identificado, e um processo comum nunca é encerrado por isso.</summary>
+    [Fact]
+    public void Processo_comum_com_o_arquivo_aberto_e_encontrado_e_continua_aberto()
+    {
+        var file = Path.Combine(_folder, "preso.ini");
+        File.WriteAllText(file, "x");
+        using var held = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        Assert.Contains(Environment.ProcessId, FrozenPanels.Holders(file));
+        Assert.False(FrozenPanels.Release(file));
+    }
+
+    [Fact]
     public void Windhawk_existente_e_lido_dos_arquivos_dele()
     {
         Assert.Null(WindhawkLocator.Read(_folder));

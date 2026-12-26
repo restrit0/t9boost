@@ -56,10 +56,15 @@ internal sealed partial class SelfTest
             Expect(front != 0, "O programa de apoio não abriu.");
             WindowInterop.SetForegroundWindow(front);
             await Task.Delay(3500);
+            Step("macOS Experience: barra superior");
             await MenuBarAsync(front);
+            Step("macOS Experience: central de controle");
             await ControlCenterAsync();
+            Step("macOS Experience: pesquisa");
             await SpotlightAsync();
+            Step("macOS Experience: cantos");
             await CornersAsync(free);
+            Step("macOS Experience: jogo");
             await ExperienceGameAsync(program, free);
         }
         finally
@@ -67,8 +72,11 @@ internal sealed partial class SelfTest
             if (!program.HasExited) program.Kill();
         }
 
+        Step("macOS Experience: temas");
         await ThemesAsync(tab);
+        Step("macOS Experience: recuperação");
         await ExperienceRecoveryAsync(free);
+        Step("macOS Experience: experiência completa");
         await FullExperienceAsync(tab, free);
         app.ShowWindow();
         await Task.Delay(800);
@@ -326,7 +334,13 @@ internal sealed partial class SelfTest
         if (Environment.GetEnvironmentVariable("CI") != "true") return;
         await tab.SetProfileCommand.ExecuteAsync("Full");
         var clock = Stopwatch.StartNew();
-        await tab.ToggleCommand.ExecuteAsync(null);
+        app.ShowWindow();
+        var turning = tab.ToggleCommand.ExecuteAsync(null);
+        while (app.Model.Dialog is null && !turning.IsCompleted && clock.Elapsed < TimeSpan.FromSeconds(60)) await Task.Delay(200);
+        Expect(app.Model.Dialog?.Title == "Ativar o Windows Glass?", "A experiência completa não pediu confirmação antes de baixar o Windhawk.");
+        app.Model.AnswerCommand.Execute("true");
+        await turning.WaitAsync(TimeSpan.FromMinutes(6));
+        app.Window!.Close();
         _measures["mac_completo_s"] = Math.Round(clock.Elapsed.TotalSeconds, 1);
         await Task.Delay(4000);
         const ExperienceParts all = ExperienceParts.Glass | ExperienceParts.Widgets | ExperienceParts.Cursor;

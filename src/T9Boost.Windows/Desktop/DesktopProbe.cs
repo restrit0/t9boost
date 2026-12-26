@@ -152,8 +152,25 @@ public static unsafe partial class DesktopProbe
         return order.DesktopFirst;
     }
 
-    /// <summary>A janela em primeiro plano é a própria área de trabalho.</summary>
-    public static bool IsDesktopInFront => GetForegroundWindow() is var window && window != 0 && IsShell(window);
+    /// <summary>
+    /// A área de trabalho está à frente de todos os programas, seja qual for a janela com o foco: depois de Win+D ele pode ir para a barra de
+    /// tarefas. Janelas sempre visíveis, de ferramenta, vazias e as informadas não contam.
+    /// </summary>
+    public static bool IsDesktopShown(IReadOnlyCollection<nint> except)
+    {
+        var front = new Front(except);
+        var handle = GCHandle.Alloc(front);
+        try
+        {
+            EnumWindows(&VisitFront, GCHandle.ToIntPtr(handle));
+        }
+        finally
+        {
+            handle.Free();
+        }
+
+        return front.IsDesktop;
+    }
 
     private sealed class Search(IReadOnlyCollection<(nint Window, int Left, int Top, int Right, int Bottom)> targets)
     {
@@ -167,22 +184,53 @@ public static unsafe partial class DesktopProbe
         public bool DesktopFirst;
     }
 
+    private sealed class Front(IReadOnlyCollection<nint> except)
+    {
+        public readonly IReadOnlyCollection<nint> Except = except;
+        public bool IsDesktop;
+    }
+
+    [UnmanagedCallersOnly]
+    private static int VisitFront(nint window, nint state)
+    {
+        var front = (Front)GCHandle.FromIntPtr(state).Target!;
+        const int extendedStyle = -20;
+        const long topmost = 0x8, tool = 0x80;
+        if (IsWindowVisible(window) == 0) return 1;
+        if (IsShell(window))
+        {
+            front.IsDesktop = true;
+            return 0;
+        }
+
+        Rectangle area;
+        if (IsIconic(window) != 0 || (GetWindowLongPtr(window, extendedStyle) & (nint)(topmost | tool)) != 0 || front.Except.Contains(window)) return 1;
+        if (GetWindowRect(window, &area) == 0 || area.Right <= area.Left || area.Bottom <= area.Top || IsCloaked(window)) return 1;
+        return 0; // Um programa está à frente da área de trabalho.
+    }
+
+    /// <summary>Aplicativos suspensos e de outras áreas de trabalho continuam "visíveis", mas não aparecem.</summary>
+    private static bool IsCloaked(nint window)
+    {
+        const int cloaked = 14;
+        var hidden = 0;
+        return DwmGetWindowAttribute(window, cloaked, &hidden, sizeof(int)) == 0 && hidden != 0;
+    }
+
     [UnmanagedCallersOnly]
     private static int Visit(nint window, nint state)
     {
         var search = (Search)GCHandle.FromIntPtr(state).Target!;
         search.Left.RemoveAll(t => t.Window == window); // Daqui em diante, só o que está atrás dela.
         if (search.Left.Count == 0) return 0;
-        const int extendedStyle = -20, cloaked = 14;
+        const int extendedStyle = -20;
         const long passesThrough = 0x20, layered = 0x80000;
         if (IsWindowVisible(window) == 0 || IsIconic(window) != 0 || (GetWindowLongPtr(window, extendedStyle) & (nint)(passesThrough | layered)) != 0) return 1;
         Rectangle area;
         if (GetWindowRect(window, &area) == 0) return 1;
         var r = area;
         if (!search.Left.Any(t => Contains(r, t))) return 1;
-        var hidden = 0;
-        // Aplicativos suspensos e de outras áreas de trabalho continuam "visíveis", mas não aparecem.
-        if ((DwmGetWindowAttribute(window, cloaked, &hidden, sizeof(int)) == 0 && hidden != 0) || IsShell(window)) return 1;
+        if (IsCloaked(window) || IsShell(window)) return 1;
         foreach (var target in search.Left.Where(t => Contains(r, t))) search.Covered.Add(target.Window);
         search.Left.RemoveAll(t => search.Covered.Contains(t.Window));
         return search.Left.Count > 0 ? 1 : 0;
@@ -217,9 +265,6 @@ public static unsafe partial class DesktopProbe
 
     [LibraryImport("user32.dll")]
     private static partial int EnumWindows(delegate* unmanaged<nint, nint, int> visit, nint state);
-
-    [LibraryImport("user32.dll")]
-    private static partial nint GetForegroundWindow();
 
     [LibraryImport("user32.dll")]
     private static partial int IsWindowVisible(nint window);

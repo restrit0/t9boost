@@ -6,7 +6,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 
 | Versão | Situação |
 | --- | --- |
-| 0.1 | `0.1.0-beta.14` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.14) em 26/12/2026; aguarda validação no computador do usuário |
+| 0.1 | `0.1.0-beta.13` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.13); aguarda validação no computador do usuário |
 | 1.0 | Em andamento, por etapas |
 | 2.0 | Planejada |
 | 3.0 | Planejada |
@@ -27,8 +27,8 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Temperatura do processador sem o aviso do Windows a cada abertura (beta.12; a beta.11 foi reprovada na publicação e não saiu)
 - [x] CPU Boost: perfis, otimização inteligente, benchmark, estabilidade e assistente de BIOS (beta.12, [detalhes](docs/CPU-BOOST.md))
 - [x] Fan Boost: Turbo Cooling, perfis, curvas, teste e proteção das ventoinhas (beta.13, [detalhes](docs/FAN-BOOST.md)). Falta confirmar em uma placa-mãe real
-- [x] Glass & Dock com barra flutuante e widgets da área de trabalho (beta.14, detalhes em [Glass](docs/WINDOWS-GLASS.md) e [widgets](docs/WIDGETS.md))
-- [x] Seis modos para a barra de tarefas e cursor do mouse (beta.14, [detalhes](docs/CURSOR.md))
+- [x] Glass & Dock com barra flutuante e widgets da área de trabalho (beta.15; a beta.14 foi reprovada na publicação e não saiu; detalhes em [Glass](docs/WINDOWS-GLASS.md) e [widgets](docs/WIDGETS.md))
+- [x] Seis modos para a barra de tarefas e cursor do mouse (beta.15, [detalhes](docs/CURSOR.md))
 
 ## 1.0: central de análise e otimização
 

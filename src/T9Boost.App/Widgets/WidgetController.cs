@@ -17,12 +17,13 @@ namespace T9Boost.App.Widgets;
 /// </summary>
 public sealed class WidgetController : IDisposable
 {
+    private static readonly TimeSpan FirstRecheck = TimeSpan.FromMilliseconds(300), LastRecheck = TimeSpan.FromMilliseconds(900);
     private readonly AppServices _services;
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private readonly WidgetStartGuard _guard;
     private readonly WidgetActions _actions;
     private readonly Dictionary<WidgetKind, WidgetWindow> _windows = [];
-    private readonly DispatcherTimer _beat = new(DispatcherPriority.Background), _minute = new(DispatcherPriority.Background), _settled = new() { Interval = TimeSpan.FromSeconds(10) };
+    private readonly DispatcherTimer _beat = new(DispatcherPriority.Background), _minute = new(DispatcherPriority.Background), _settled = new() { Interval = TimeSpan.FromSeconds(10) }, _recheck = new(DispatcherPriority.Background);
     private readonly CancellationTokenSource _stop = new();
     private HashSet<WidgetKind> _visible = [];
     private ForegroundWatch? _foreground;
@@ -30,6 +31,7 @@ public sealed class WidgetController : IDisposable
     private MediaSession? _media;
     private DateTime _nextMedia, _nextStorage, _nextWallpaper, _nextWeather;
     private bool _readingMedia, _readingWeather, _locked, _started, _arrangePending;
+    private int _rechecks;
 
     public WidgetController(AppServices services)
     {
@@ -41,6 +43,12 @@ public sealed class WidgetController : IDisposable
         _beat.Tick += (_, _) => Beat();
         _minute.Tick += (_, _) => Tick();
         _settled.Tick += (_, _) => Settle();
+        _recheck.Tick += (_, _) =>
+        {
+            if (_rechecks-- > 0) _recheck.Interval = LastRecheck;
+            else _recheck.Stop();
+            FollowDesktop();
+        };
     }
 
     /// <summary>A preferência ou as janelas mudaram; a página aberta lê de novo.</summary>
@@ -179,7 +187,7 @@ public sealed class WidgetController : IDisposable
 
         if (_foreground is null)
         {
-            _foreground = new(() => _dispatcher.BeginInvoke(DispatcherPriority.Background, FollowDesktop));
+            _foreground = new(() => _dispatcher.BeginInvoke(DispatcherPriority.Background, OnForeground));
             SystemEvents.SessionSwitch += OnSession;
             Tick();
         }
@@ -223,6 +231,7 @@ public sealed class WidgetController : IDisposable
     {
         _beat.Stop();
         _minute.Stop();
+        _recheck.Stop();
         foreach (var window in _windows.Values.ToList()) window.Close();
         _windows.Clear();
         _visible = [];
@@ -374,12 +383,22 @@ public sealed class WidgetController : IDisposable
         }
     }
 
+    /// <summary>O aviso do Windows chega antes de ele terminar de trocar as janelas de lugar; por isso a conferência se repete duas vezes.</summary>
+    private void OnForeground()
+    {
+        FollowDesktop();
+        if (_windows.Count == 0) return;
+        _recheck.Stop();
+        (_rechecks, _recheck.Interval) = (1, FirstRecheck);
+        _recheck.Start();
+    }
+
     private void FollowDesktop()
     {
         if (_windows.Count == 0) return;
         var above = _windows.Values.Any(w => !w.IsRaised && DesktopProbe.IsDesktopAbove(w.Handle));
         if (above) foreach (var window in _windows.Values) window.Raise();
-        else if (_windows.Values.Any(w => w.IsRaised) && !DesktopProbe.IsDesktopInFront && _windows.Values.All(w => !w.IsActive)) foreach (var window in _windows.Values) window.Lower();
+        else if (_windows.Values.Any(w => w.IsRaised) && !DesktopProbe.IsDesktopShown([.. _windows.Values.Select(w => w.Handle)])) foreach (var window in _windows.Values) window.Lower();
         Beat(); // Uma janela pode ter coberto ou revelado os widgets.
     }
 

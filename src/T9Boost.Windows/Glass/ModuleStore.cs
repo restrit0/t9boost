@@ -31,6 +31,8 @@ internal static class ModuleConfiguration
     /// <summary>O motor só relê as configurações quando este número muda.</summary>
     public static long NextChange(string? previous) => Math.Max(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), long.TryParse(previous, CultureInfo.InvariantCulture, out var last) ? last + 1 : 0);
 
+    public static long LastChange(string? previous) => long.TryParse(previous, CultureInfo.InvariantCulture, out var last) ? last : 0;
+
     /// <summary>Desliga a contagem de uso que os módulos enviam aos autores, pelo valor previsto no código deles.</summary>
     public const string StatisticsName = "statsTimerLastTime";
 }
@@ -46,16 +48,21 @@ internal sealed class IniModuleStore(string engineData) : IGlassModuleStore
 
     public void Write(GlassModulePlan plan, bool disabled = false)
     {
-        var changed = ModuleConfiguration.NextChange(Exists(plan.Module.Id) ? Read(plan.Module.Id).Get("Mod", "SettingsChangeTime") : null);
-        Save(Path.Combine(engineData, "ModsWritable", plan.Module.Id + ".ini"), new IniDocument().Add("LocalStorage", [new(ModuleConfiguration.StatisticsName, new string('F', 16))]), overwrite: false);
-        Save(FileOf(plan.Module.Id), new IniDocument().Add("Mod", Pairs(ModuleConfiguration.For(plan.Module, disabled, changed))).Add("Settings", Pairs(plan.Settings)));
+        var id = plan.Module.Id;
+        var previous = Exists(id) ? Read(id) : null;
+        Save(Path.Combine(engineData, "ModsWritable", id + ".ini"), new IniDocument().Add("LocalStorage", [new(ModuleConfiguration.StatisticsName, new string('F', 16))]), overwrite: false);
+        // Um módulo que continua igual não é gravado: o motor não relê à toa.
+        if (previous is not null && Compose(ModuleConfiguration.LastChange(previous.Get("Mod", "SettingsChangeTime"))).ToString() == previous.ToString()) return;
+        Save(FileOf(id), Compose(ModuleConfiguration.NextChange(previous?.Get("Mod", "SettingsChangeTime"))));
+
+        IniDocument Compose(long changed) => new IniDocument().Add("Mod", Pairs(ModuleConfiguration.For(plan.Module, disabled, changed))).Add("Settings", Pairs(plan.Settings));
     }
 
     public void SetDisabled(string id, bool disabled)
     {
         if (!Exists(id)) return;
         // Troca apenas esta linha: o restante do arquivo continua como está.
-        var lines = Patiently(() => File.ReadAllText(FileOf(id))).Split("\r\n");
+        var lines = Patiently(FileOf(id), () => File.ReadAllText(FileOf(id))).Split("\r\n");
         for (var i = 0; i < lines.Length; i++)
             if (lines[i].StartsWith("Disabled=", StringComparison.OrdinalIgnoreCase)) lines[i] = disabled ? "Disabled=1" : "Disabled=0";
         Save(FileOf(id), string.Join("\r\n", lines));
@@ -63,8 +70,9 @@ internal sealed class IniModuleStore(string engineData) : IGlassModuleStore
 
     public void Delete(string id)
     {
-        Patiently(() => File.Delete(FileOf(id)));
-        Patiently(() => File.Delete(Path.Combine(engineData, "ModsWritable", id + ".ini")));
+        Patiently(FileOf(id), () => File.Delete(FileOf(id)));
+        var writable = Path.Combine(engineData, "ModsWritable", id + ".ini");
+        Patiently(writable, () => File.Delete(writable));
     }
 
     internal static void Save(string file, IniDocument document, bool overwrite = true)
@@ -72,7 +80,7 @@ internal sealed class IniModuleStore(string engineData) : IGlassModuleStore
         if (overwrite || !File.Exists(file)) Save(file, document.ToString());
     }
 
-    private IniDocument Read(string id) => IniDocument.Parse(Patiently(() => File.ReadAllText(FileOf(id))));
+    private IniDocument Read(string id) => IniDocument.Parse(Patiently(FileOf(id), () => File.ReadAllText(FileOf(id))));
     private static IEnumerable<KeyValuePair<string, string>> Pairs(IEnumerable<GlassSetting> settings) => settings.Select(s => new KeyValuePair<string, string>(s.Name, s.Value));
 
     // Troca de uma vez: o motor lê o arquivo assim que ele muda e não pode encontrar metade.
@@ -83,12 +91,12 @@ internal sealed class IniModuleStore(string engineData) : IGlassModuleStore
         File.WriteAllText(temporary, text, IniDocument.Encoding);
         try
         {
-            Patiently(() => File.Move(temporary, file, overwrite: true));
+            Patiently(file, () => File.Move(temporary, file, overwrite: true));
         }
         catch (Exception e) when (IsInUse(e) && File.Exists(file))
         {
             // Um leitor que não solta o arquivo impede a troca, mas não a gravação. O motor lê de novo quando ela termina.
-            Patiently(() => Overwrite(file, text));
+            Patiently(file, () => Overwrite(file, text));
             File.Delete(temporary);
         }
     }
@@ -103,10 +111,10 @@ internal sealed class IniModuleStore(string engineData) : IGlassModuleStore
 
     private static bool IsInUse(Exception e) => e is UnauthorizedAccessException or IOException { HResult: unchecked((int)0x80070020) or unchecked((int)0x80070021) };
 
-    private static void Patiently(Action action) => Patiently(() => { action(); return true; });
+    private static void Patiently(string file, Action action) => Patiently(file, () => { action(); return true; });
 
-    /// <summary>O motor abre estes arquivos por instantes ao notar uma mudança, e o Windows recusa a troca enquanto isso. Uma recusa que dura é um erro de verdade.</summary>
-    private static T Patiently<T>(Func<T> action)
+    /// <summary>O motor abre estes arquivos por instantes ao notar uma mudança, e o Windows recusa a troca enquanto isso. Uma recusa que dura vem de um painel congelado ou é um erro de verdade.</summary>
+    private static T Patiently<T>(string file, Func<T> action)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -116,6 +124,7 @@ internal sealed class IniModuleStore(string engineData) : IGlassModuleStore
             }
             catch (Exception e) when (attempt < 30 && IsInUse(e))
             {
+                if (attempt == 15) FrozenPanels.Release(file);
                 Thread.Sleep(100);
             }
         }
