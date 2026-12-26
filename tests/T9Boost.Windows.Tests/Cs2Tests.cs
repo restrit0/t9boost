@@ -83,12 +83,15 @@ public sealed class Cs2Tests
             // A pasta temporária pode vir abreviada (RUNNER~1); vale o caminho que o Windows informa, como na lista do aplicativo.
             for (var i = 0; i < 50 && ProcessProbe.PathOf((uint)chosen.Id) is null; i++) await Task.Delay(100);
             tool = ProcessProbe.PathOf((uint)chosen.Id)!;
+            // Um programa aberto pelo executor de testes herda a prioridade dele, que pode não ser a normal.
+            chosen.PriorityClass = other.PriorityClass = ProcessPriorityClass.Normal;
             var programs = new BackgroundPrograms(new ProcessProbe());
             List<SessionProgram> recorded = [];
             // O segundo fica na pasta do Windows: mesmo marcado, a regra o recusa.
             BackgroundChoice[] choices = [new(tool, "Programa", BackgroundAction.LowerPriority), new(Path.Combine(Environment.SystemDirectory, "PING.EXE"), "Ping", BackgroundAction.LowerPriority)];
             Assert.Empty(await programs.PrepareAsync(choices, recorded.Add, TimeSpan.FromSeconds(2), default));
-            Assert.Equal(chosen.Id, Assert.Single(recorded).ProcessId);
+            Assert.True(recorded.Count == 1, $"{recorded.Count} alterados. {tool}, prioridade {BackgroundPrograms.PriorityOf(chosen.Id):X}, aberto {!chosen.HasExited}, na lista {new ProcessProbe().RunningProcesses().FirstOrDefault(p => p.Id == chosen.Id)}");
+            Assert.Equal(chosen.Id, recorded[0].ProcessId);
             Assert.Equal(0x4000u, BackgroundPrograms.PriorityOf(chosen.Id));
             Assert.Equal(0x20u, BackgroundPrograms.PriorityOf(other.Id));
 

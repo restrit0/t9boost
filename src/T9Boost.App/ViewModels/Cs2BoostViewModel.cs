@@ -32,7 +32,8 @@ public sealed record OptimizationRow(Cs2Optimization Optimization, string Status
 {
     public string Changes => string.Join("   ", Optimization.Edits.Select(Cs2BoostService.Describe));
     public string Facts => $"Risco: {Optimization.Risk}  Fonte: {Optimization.Source}.{(Optimization.NeedsGameClosed ? "  Precisa do jogo fechado." : "")}";
-    public string Level => Optimization.Level == OptimizationLevel.Recommended ? "Recomendada" : "Experimental";
+    /// <summary>Depois de medida, vale o resultado neste computador, e não a recomendação geral.</summary>
+    public string? Level => Result is not null ? null : Optimization.Level == OptimizationLevel.Recommended ? "Recomendada" : "Experimental";
 }
 
 public sealed record TestRow(string Title, string When, string Status, string Tint, string Summary, IReadOnlyList<MetricLine> Lines);
@@ -347,7 +348,7 @@ public sealed partial class Cs2BoostViewModel(AppServices services, IUserInterfa
         [
             new("FPS médio e mediano", $"{Value(f.AverageFps, "")} e {Value(f.MedianFps, "")}"), new("1% low e 0,1% low", $"{Value(f.Low1, "")} e {Value(f.Low01, "")}"), new("Tempo de quadro médio", Value(f.MeanMs, " ms", "0.00")), new("P95 e P99", $"{Value(f.P95Ms, " ms", "0.00")} e {Value(f.P99Ms, " ms", "0.00")}"),
             new("Variação entre quadros", Value(f.StepMs, " ms", "0.00")), new("Travadas por minuto", Value(f.StuttersPerMinute, "", "0.0")), new("Placa de vídeo ocupada por quadro", $"{Value(f.GpuBusyMs, " ms", "0.00")}{(f.GpuBusyPercent is { } busy ? $", {busy:0}%" : "")}"), new("Entrega até a tela", Value(f.UntilDisplayedMs, " ms", "0.0")),
-            new("Uso do processador e da placa de vídeo", $"{Value(r.CpuPercent, "%")} e {Value(r.GpuPercent, "%")}"), new("Núcleo mais ocupado", Value(r.BusiestThread, "%")), new("Temperatura do processador", $"{Value(r.CpuTemperature, " °C")}, máxima {Value(r.CpuMaximum, " °C")}"), new("Temperatura da placa de vídeo", $"{Value(r.GpuTemperature, " °C")}, máxima {Value(r.GpuMaximum, " °C")}"),
+            new("Uso do processador e da placa de vídeo", $"{Value(r.CpuPercent, "%")} e {Value(r.GpuPercent, "%")}"), new("Núcleo mais ocupado", Value(r.BusiestThread, "%")), new("Temperatura do processador", r.CpuTemperature is null ? Missing : $"{Value(r.CpuTemperature, " °C")}, máxima {Value(r.CpuMaximum, " °C")}"), new("Temperatura da placa de vídeo", r.GpuTemperature is null ? Missing : $"{Value(r.GpuTemperature, " °C")}, máxima {Value(r.GpuMaximum, " °C")}"),
             new("Frequência do processador e da placa", $"{Value(r.CpuMhz, " MHz")} e {Value(r.GpuMhz, " MHz")}"), new("Consumo do processador e da placa", $"{Value(r.CpuWatts, " W")} e {Value(r.GpuWatts, " W")}"), new("Memória e memória de vídeo em uso", $"{Value(r.MemoryPercent, "%")} e {Value(r.VideoMemoryPercent, "%")}"),
             new("API e caminho até a tela", $"{f.Runtime ?? Missing}, {f.PresentMode ?? Missing}"), new("Versão do jogo", c.Conditions.Game ?? Missing), new("Driver de vídeo", c.Conditions.Driver ?? Missing), new("Windows", c.Conditions.Windows ?? Missing), new("Resolução", c.Conditions.Resolution ?? Missing), new("Plano de energia", c.Conditions.PowerPlan),
         ];

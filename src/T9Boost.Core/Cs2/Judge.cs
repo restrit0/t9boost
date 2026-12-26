@@ -51,7 +51,8 @@ public sealed record MetricLine(string Name, double Before, double After, string
     private bool IsTemperature => Unit == "°C";
     public string BeforeText => Text(Before);
     public string AfterText => Text(After);
-    public string ChangeText => IsTemperature ? Change.ToString("+0.0;-0.0;0", Portuguese) + " °C" : Change.ToString("+0.0;-0.0;0", Portuguese) + "%";
+    // Uma porcentagem de uso muda em pontos: de 2% para 12% são 10 pontos, e não 500%.
+    public string ChangeText => Unit == "%" ? (After - Before).ToString("+0.0;-0.0;0", Portuguese) + " pontos" : IsTemperature ? Change.ToString("+0.0;-0.0;0", Portuguese) + " °C" : Change.ToString("+0.0;-0.0;0", Portuguese) + "%";
     private string Text(double value) => value.ToString(Unit == "ms" ? "0.00" : "0.#", Portuguese) + " " + Unit;
 }
 
