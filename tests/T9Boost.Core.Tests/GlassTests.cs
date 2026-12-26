@@ -162,10 +162,13 @@ public sealed class GlassTests
     }
 
     [Fact]
-    public void Suspenso_perde_so_o_desfoque_e_sem_transparencia_do_Windows_fica_inteiro()
+    public void Sem_o_desfoque_pedido_o_painel_nunca_fica_so_com_as_letras()
     {
         var bar = Bar(TaskbarMode.Glass, 45, 15);
-        Assert.Equal((45, 0), Read(PanelFill.For(bar, true, suspended: true)));
+        Assert.Equal((60, 0), Read(PanelFill.For(bar, true, suspended: true)));
+        Assert.Equal((60, 0), Read(PanelFill.For(Bar(TaskbarMode.Glass, 0, 15), true, suspended: true)));
+        Assert.Equal((80, 0), Read(PanelFill.For(Bar(TaskbarMode.Glass, 80, 15), true, suspended: true)));
+        Assert.Equal((0, 0), Read(PanelFill.For(Bar(TaskbarMode.Glass, 0, 0), true, suspended: true))); // Escolheu ficar sem desfoque.
         Assert.Equal((100, 0), Read(PanelFill.For(bar, true, transparency: false)));
         Assert.Equal((45, 0), Read(PanelFill.For(Bar(TaskbarMode.Glass, 45, 0), true, transparency: false))); // Só opacidade não depende do Windows.
 

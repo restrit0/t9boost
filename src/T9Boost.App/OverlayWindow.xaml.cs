@@ -59,6 +59,9 @@ public partial class OverlayWindow : Window
     internal nint Handle => _handle;
     internal BackdropWindow? Blur => _backdrop;
 
+    /// <summary>Este Windows recusou o desfoque: o painel usa a cor no lugar.</summary>
+    internal bool HasNoBlur => _noBackdrop;
+
     internal void Apply(OverlaySettings options)
     {
         _options = options;
@@ -91,14 +94,15 @@ public partial class OverlayWindow : Window
     private void ApplyLook()
     {
         Zoom.ScaleX = Zoom.ScaleY = Math.Clamp(_options.ScalePercent, 70, 200) / 100.0;
-        var light = _fill is { IsDark: false };
+        var look = _noBackdrop ? _fill?.WithoutBlur() : _fill;
+        var light = look is { IsDark: false };
         if (light != _light)
         {
             _light = light;
             Resources.MergedDictionaries[0] = new ResourceDictionary { Source = new Uri($"pack://application:,,,/Themes/{(light ? "Light" : "Dark")}.xaml") };
         }
 
-        if (_fill is not { } fill)
+        if (look is not { } fill)
         {
             Backdrop.SetResourceReference(Border.BackgroundProperty, "Bg");
             Backdrop.SetResourceReference(Border.BorderBrushProperty, "BorderStrong");
@@ -114,7 +118,7 @@ public partial class OverlayWindow : Window
         else Backdrop.BorderBrush = Brushes.Transparent;
     }
 
-    /// <summary>A janela do desfoque só existe quando há desfoque. Sem suporte no Windows, ficam a cor e a opacidade.</summary>
+    /// <summary>A janela do desfoque só existe quando há desfoque. Sem suporte no Windows, uma cor translúcida fica no lugar.</summary>
     private void FollowBackdrop()
     {
         if (_handle == 0) return;
@@ -133,6 +137,7 @@ public partial class OverlayWindow : Window
             if (_backdrop is null)
             {
                 _noBackdrop = true;
+                ApplyLook();
                 return;
             }
 
@@ -146,6 +151,7 @@ public partial class OverlayWindow : Window
             _backdrop?.Dispose();
             _backdrop = null;
             _noBackdrop = true;
+            ApplyLook();
         }
     }
 

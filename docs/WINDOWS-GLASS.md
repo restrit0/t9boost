@@ -82,9 +82,10 @@ O painel de desempenho usa o mesmo fundo da barra, lido das mesmas preferências
 - **Na hora**: cada ajuste na página aparece no painel antes de Aplicar. Descartar, sair da página ou uma falha ao aplicar devolvem o que está em vigor. Tudo chega por eventos, sem consultas em intervalos.
 - **Como o desfoque é feito**: uma janela vazia do próprio T9Boost fica logo abaixo do painel, com a mesma conta do módulo da barra: o pincel de fundo do compositor do Windows (`CreateBackdropBrush`) e um desfoque gaussiano do Direct2D (`BlurEffect`). Não há captura de tela, processo novo nem código em outro programa. A janela só existe enquanto há desfoque. Implementação em `BackdropWindow`.
 - **Prova de igualdade**: o ciclo do Windows Glass lê na tela a barra de verdade e o fundo do painel sobre a mesma imagem, ponto a ponto, em quatro ajustes.
-- **Sem suporte**: se o Windows recusar o efeito, o painel fica com a cor e a opacidade, e o motivo vai para o registro local.
+- **Sem suporte**: se o Windows recusar o efeito, uma cor translúcida, com pelo menos 60% de opacidade, fica no lugar. As Configurações avisam, e o motivo vai para o registro local.
 - **Efeitos de transparência desligados no Windows**, economia de energia ligada ou PC sem placa de vídeo: onde haveria desfoque, a cor fica inteira.
-- **Durante um jogo**, com a suspensão ligada, só o desfoque sai. Com ela desligada, ele continua e tem um custo na placa de vídeo, que só pode ser medido no seu computador.
+- **Com um jogo aberto** e a suspensão ligada, o desfoque para só enquanto o jogo está na frente, e uma cor translúcida, com pelo menos 60% de opacidade, fica no lugar. Ao olhar outra janela, o vidro volta inteiro, mesmo com a barra ainda suspensa. O Windows avisa quando a janela da frente muda. Com a suspensão desligada, o desfoque continua no jogo e tem um custo na placa de vídeo, que só pode ser medido no seu computador.
+- **Nunca só as letras** por falta do desfoque. O painel só fica sem fundo quando a barra também está assim por escolha: Transparente, Só ícones, ou opacidade e desfoque em 0.
 - **Windhawk que você já usava**: se a barra é personalizada por você nele, o painel mantém a aparência original.
 - Com pouca opacidade, a leitura depende do que estiver atrás.
 

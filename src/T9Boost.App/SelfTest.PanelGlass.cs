@@ -61,7 +61,7 @@ internal sealed partial class SelfTest
             foreach (var (name, mode, opacity, blur, tint) in new[]
                      {
                          ("vidro_45", TaskbarMode.Glass, 45, 0, 0x1F), ("vidro_45_desfoque", TaskbarMode.Glass, 45, 30, 0x1F), ("vidro_20_desfoque_leve", TaskbarMode.Glass, 20, 7, 0x1F),
-                         ("vidro_100", TaskbarMode.Glass, 100, 15, 0x1F), ("dock_30", TaskbarMode.Dock, 30, 0, 0x1F), ("dock_30_desfoque", TaskbarMode.Dock, 30, 30, 0x1F),
+                         ("vidro_0_desfoque", TaskbarMode.Glass, 0, 15, 0x1F), ("vidro_100", TaskbarMode.Glass, 100, 15, 0x1F), ("dock_30", TaskbarMode.Dock, 30, 0, 0x1F), ("dock_30_desfoque", TaskbarMode.Dock, 30, 30, 0x1F),
                          ("dock_escuro_60", TaskbarMode.DarkDock, 60, 0, 0x0C), ("transparente", TaskbarMode.Transparent, 0, 0, 0), ("so_icones", TaskbarMode.IconsOnly, 0, 0, 0),
                      })
             {
@@ -114,18 +114,14 @@ internal sealed partial class SelfTest
 
             // Fechar e abrir o T9Boost: a aparência vem do que está gravado.
             await UseAsync(new DockSettings { Opacity = 45, Blur = 15 });
-            using (var reopened = new PanelGlass(services.Glass, services.Settings)) Expect(reopened.Fill == services.PanelGlass.Fill && reopened.Fill is { Opacity: 45, Blur: 15 }, "A aparência do painel não voltou ao reabrir.");
+            using (var reopened = new PanelGlass(services.Glass, services.Settings, services.Guard)) Expect(reopened.Fill == services.PanelGlass.Fill && reopened.Fill is { Opacity: 45, Blur: 15 }, "A aparência do painel não voltou ao reabrir.");
             services.Overlay.Close();
             services.Overlay.Open();
             await Task.Delay(700);
             Raise();
             Expect(Panel.Blur is not null && Look("reaberto").Edge < 0.5, "O painel reaberto voltou sem o vidro.");
 
-            // Durante um jogo com a suspensão ligada, sai só o desfoque ao vivo.
-            state.Update(s => s with { Suspended = true });
-            await UseAsync(new DockSettings { Opacity = 46, Blur = 15 });
-            Expect(Panel.Blur is null && Look("suspenso_no_jogo").Through is > 0.45 and < 0.6, "Suspenso no jogo, o painel não manteve só a cor.");
-            state.Update(s => s with { Suspended = false });
+            await PanelInGameAsync(state, Look);
 
             // Desativar pela própria página devolve a aparência original na hora, antes mesmo de o Windows terminar.
             await UseAsync(new DockSettings { Opacity = 20, Blur = 15 });
@@ -166,6 +162,61 @@ internal sealed partial class SelfTest
         {
             if (value is null) key.DeleteValue(name, throwOnMissingValue: false);
             else key.SetValue(name, value);
+        }
+    }
+
+    /// <summary>
+    /// Com um jogo aberto e quase sem opacidade: na frente do jogo, uma cor translúcida; olhando outra janela, o vidro inteiro. Nunca só as
+    /// letras. A troca vem do aviso do Windows, com um programa de verdade no papel do jogo.
+    /// </summary>
+    private async Task PanelInGameAsync(GlassStateStore state, Func<string, PanelView> look)
+    {
+        var glass = services.PanelGlass;
+        var processes = glass.GameProcesses;
+        using var program = Process.Start(new ProcessStartInfo("notepad.exe") { UseShellExecute = false })!;
+        try
+        {
+            await UntilAsync(() =>
+            {
+                program.Refresh();
+                return program.MainWindowHandle != 0;
+            }, 20);
+            var (game, other) = (program.MainWindowHandle, new WindowInteropHelper(app.Window!).Handle);
+            Expect(game != 0, "O programa que faz o papel do jogo não abriu.");
+            // Pequeno e fora da área medida: só a janela em primeiro plano importa aqui.
+            WindowInterop.SetWindowPos(game, 0, 0, 0, 300, 200, WindowInterop.KeepOrder | WindowInterop.WithoutActivating);
+            glass.GameProcesses = () => [program.Id];
+            state.Update(s => s with { Suspended = true });
+            await UseAsync(new DockSettings { Opacity = 0, Blur = 15 });
+            for (var i = 0; i < 2; i++)
+            {
+                await FrontAsync(game);
+                Raise();
+                Expect(glass.IsHeldByGame && Panel.Blur is null && look("jogo_na_frente").Through is > 0.3 and < 0.5, "Com o jogo na frente, o painel não ficou translúcido.");
+                await FrontAsync(other);
+                Raise();
+                Expect(!glass.IsHeldByGame && Panel.Blur is not null && look("jogo_atras") is { Edge: < 0.5, Through: > 0.25 }, "Com o jogo aberto atrás de outra janela, o painel ficou sem o vidro.");
+            }
+
+            CaptureScreen("painel-vidro-jogo-atras");
+        }
+        finally
+        {
+            glass.GameProcesses = processes;
+            state.Update(s => s with { Suspended = false });
+            program.Kill();
+        }
+
+        async Task FrontAsync(nint window)
+        {
+            for (var i = 0; i < 20 && GetForegroundWindow() != window; i++)
+            {
+                WindowInterop.SetForegroundWindow(window);
+                await Task.Delay(150);
+            }
+
+            Expect(GetForegroundWindow() == window, "O teste não conseguiu trazer a janela para a frente.");
+            await Task.Delay(700);
         }
     }
 

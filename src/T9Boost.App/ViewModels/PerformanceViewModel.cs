@@ -186,7 +186,8 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
 
     /// <summary>Com o Windows Glass ligado, o fundo do painel é o da barra, e este ajuste espera.</summary>
     public bool HasOwnOpacity => Services.PanelGlass.Fill is null;
-    public string OpacityNote => HasOwnOpacity ? "Os números continuam nítidos." : "Agora vem do Windows Glass, em Aparência > Glass & Dock.";
+    public string OpacityNote => HasOwnOpacity ? "Os números continuam nítidos."
+        : "Agora vem do Windows Glass, em Aparência > Glass & Dock." + (Services.PanelGlass.IsHeldByGame ? " O desfoque volta quando o jogo sair da frente." : Services.Overlay.Window is { HasNoBlur: true } ? " Este Windows recusou o desfoque, e uma cor translúcida ficou no lugar." : "");
 
     public double Opacity { get => O.OpacityPercent; set => Set(o => o with { OpacityPercent = (int)value }); }
     public double Scale { get => O.ScalePercent; set => Set(o => o with { ScalePercent = (int)value }); }

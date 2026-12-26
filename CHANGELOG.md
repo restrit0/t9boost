@@ -2,6 +2,14 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.24
+
+**Painel flutuante: o vidro não some mais com um jogo aberto**
+
+- Com um jogo aberto e pouca opacidade na barra, o painel perdia o desfoque e ficava **só com as letras**. Agora, ao olhar qualquer outra janela, ele mostra o **mesmo vidro da barra e das pastas**.
+- **Com o jogo na frente** e **Suspender durante jogos** ligado, o desfoque para, para não pesar, e um fundo translúcido fica no lugar. Para manter o desfoque também dentro do jogo, desligue essa opção em **Glass & Dock**.
+- Se o Windows recusar o desfoque, o painel também usa o fundo translúcido, e as **Configurações** avisam.
+
 ## 0.1.0-beta.23
 
 **Temperatura do processador: autorizou uma vez, não pede mais**
