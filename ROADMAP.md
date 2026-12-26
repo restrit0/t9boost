@@ -29,7 +29,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Fan Boost: Turbo Cooling, perfis, curvas, teste e proteção das ventoinhas (beta.13, [detalhes](docs/FAN-BOOST.md)). Falta confirmar em uma placa-mãe real
 - [x] Glass & Dock com barra flutuante e widgets da área de trabalho (beta.15; a beta.14 foi reprovada na publicação e não saiu; detalhes em [Glass](docs/WINDOWS-GLASS.md) e [widgets](docs/WIDGETS.md))
 - [x] Seis modos para a barra de tarefas e cursor do mouse (beta.15, [detalhes](docs/CURSOR.md))
-- [x] Janelas de pastas com a mesma opacidade, desfoque e estilo da barra; macOS Experience retirado a pedido do dono (beta.16, [detalhes](docs/WINDOWS-GLASS.md#janelas-de-pastas))
+- [x] Janelas de pastas com a mesma opacidade, desfoque e estilo da barra; macOS Experience retirado a pedido do dono (beta.17; a beta.16 foi reprovada na publicação e não saiu; [detalhes](docs/WINDOWS-GLASS.md#janelas-de-pastas))
 
 ## 1.0: central de análise e otimização
 

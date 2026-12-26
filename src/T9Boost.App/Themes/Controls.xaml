@@ -342,7 +342,14 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- Ao sair de uma lista, o item perde o estilo dela e cairia no do Windows, que procura uma lista que não existe mais. -->
+    <Style TargetType="ListBoxItem">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
     <Style TargetType="ComboBoxItem">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="Template">
             <Setter.Value>

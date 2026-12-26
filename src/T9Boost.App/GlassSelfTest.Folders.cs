@@ -38,12 +38,13 @@ internal sealed partial class GlassSelfTest
         var glass = _settings with { Dock = dock with { Opacity = 45, Blur = 15 } };
         await ApplyWithFoldersAsync(glass, "pastas com vidro").ConfigureAwait(false);
         await PhotoAsync("barra-pastas-vidro").ConfigureAwait(false);
-        var blurred = await BlurredViewAsync("pastas_45_desfoque").ConfigureAwait(false);
+        var blurred = await SeeThroughAsync("pastas_45_desfoque").ConfigureAwait(false);
         Check(blurred.Through is > 0.3 and < 0.75, $"pastas: opacidade 45% deixa ver o que está atrás ({blurred})");
         Check(blurred.Edge < 0.5, $"pastas: o desfoque suaviza o que está atrás ({blurred})");
 
         // O restante só troca o fundo, sem gravar módulos: é o que muda de um valor para outro.
-        var sharp = await ShowAsync(glass with { Dock = dock with { Opacity = 45, Blur = 0 } }, "pastas_45_sem_desfoque").ConfigureAwait(false);
+        await FollowAsync(glass with { Dock = dock with { Opacity = 45, Blur = 0 } }).ConfigureAwait(false);
+        var sharp = await SeeThroughAsync("pastas_45_sem_desfoque").ConfigureAwait(false);
         Check(sharp.Through is > 0.45 and < 0.65, $"pastas: a opacidade medida é a pedida ({sharp})");
         Check(sharp.Edge > 0.8, $"pastas: sem desfoque, a borda atrás fica nítida ({sharp})");
         await MeasureAsync("pastas_sem_desfoque").ConfigureAwait(false);
@@ -52,7 +53,7 @@ internal sealed partial class GlassSelfTest
         solid = await ShowAsync(glass with { Dock = dock with { Opacity = 100, Blur = 15 } }, "pastas_100_desfoque").ConfigureAwait(false);
         Check(solid.Through < 0.05, $"pastas: opacidade 100% com desfoque também cobre tudo ({solid})");
         await FollowAsync(glass with { Dock = dock with { Opacity = 0, Blur = 15 } }).ConfigureAwait(false);
-        var clear = await BlurredViewAsync("pastas_0_desfoque").ConfigureAwait(false);
+        var clear = await SeeThroughAsync("pastas_0_desfoque").ConfigureAwait(false);
         Check(clear.Through > blurred.Through && clear.Edge < 0.5, $"pastas: opacidade 0% com desfoque ({clear})");
 
         // Uma pasta aberta depois, sem nenhum aviso do T9Boost, já aparece com o fundo escolhido.
@@ -60,7 +61,7 @@ internal sealed partial class GlassSelfTest
         await CloseFoldersAsync().ConfigureAwait(false);
         await PhotoAsync("barra-pastas-transparente").ConfigureAwait(false);
         await Task.Delay(1500).ConfigureAwait(false);
-        clear = await ViewAsync("pastas_nova_transparente").ConfigureAwait(false);
+        clear = await SeeThroughAsync("pastas_nova_transparente").ConfigureAwait(false);
         Check(clear.Through > 0.9 && clear.Edge > 0.8, $"pastas: uma janela nova já abre transparente ({clear})");
     }
 
@@ -69,7 +70,7 @@ internal sealed partial class GlassSelfTest
     {
         await ApplyWithFoldersAsync(_settings with { Dock = new DockSettings().Preset(TaskbarMode.DarkDock, GlassLevel.Light) with { Opacity = 60 } }, "pastas no dock escuro").ConfigureAwait(false);
         await PhotoAsync("barra-pastas-escuro").ConfigureAwait(false);
-        var dark = await ViewAsync("pastas_escuro_60").ConfigureAwait(false);
+        var dark = await SeeThroughAsync("pastas_escuro_60").ConfigureAwait(false);
         Check(dark.Through is > 0.3 and < 0.5 && dark.Black < 20, $"pastas: tom do dock escuro ({dark})");
     }
 
@@ -112,14 +113,14 @@ internal sealed partial class GlassSelfTest
     }
 
     /// <summary>
-    /// Mede com o desfoque ligado. O desfoque do Windows às vezes não percebe uma janela que acabou de surgir atrás e mostra a que estava
-    /// lá antes: aconteceu 2 vezes em 14 com o fundo do T9Boost e 2 em 14 só com o do módulo. Por isso, um fundo liso é medido de novo
-    /// com outra janela atrás, e só três seguidos contam. Todas as leituras ficam no relatório.
+    /// Mede quando a pasta deve deixar ver o que está atrás. O Windows às vezes não percebe, dentro da pasta, uma janela que acabou de surgir
+    /// atrás, e mostra a que estava lá antes: aconteceu 2 vezes em 14 com o fundo do T9Boost e 2 em 14 só com o do módulo. Por isso, um
+    /// fundo liso é medido de novo com outra janela atrás, até quatro vezes. Todas as leituras ficam no relatório.
     /// </summary>
-    private async Task<FolderView> BlurredViewAsync(string name)
+    private async Task<FolderView> SeeThroughAsync(string name)
     {
         var view = await ViewAsync(name).ConfigureAwait(false);
-        for (var i = 2; i <= 3 && view.Through < 0.1; i++) view = await ViewAsync($"{name}_tentativa_{i}").ConfigureAwait(false);
+        for (var i = 2; i <= 4 && view.Through < 0.1; i++) view = await ViewAsync($"{name}_tentativa_{i}").ConfigureAwait(false);
         return view;
     }
 

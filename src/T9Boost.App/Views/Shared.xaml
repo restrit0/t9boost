@@ -55,6 +55,7 @@
                 <Style TargetType="ListBoxItem">
                     <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="VerticalContentAlignment" Value="Center" />
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ListBoxItem">

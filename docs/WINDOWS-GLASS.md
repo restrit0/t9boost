@@ -59,7 +59,7 @@ O módulo do Windhawk deixa o fundo da janela transparente, mas usa uma cor fixa
 
 - O T9Boost precisa estar aberto ou na bandeja. Sem ele, uma pasta nova fica com o vidro escuro do módulo até ele abrir.
 - Com pouca opacidade, a leitura dos nomes depende do que estiver atrás. A página avisa abaixo de 30%.
-- Com desfoque, o Windows às vezes não percebe uma janela que surge atrás da pasta e continua mostrando o que estava lá. Isso também acontece sem o ajuste do T9Boost, e costuma se corrigir quando algo se move atrás. Com o desfoque em 0, não foi visto.
+- O Windows às vezes não percebe uma janela que surge atrás da pasta e continua mostrando o que estava lá. Isso também acontece sem o ajuste do T9Boost, e costuma se corrigir quando algo se move atrás. É mais comum com desfoque; sem ele, foi visto uma vez nos testes.
 - O Painel de Controle antigo e as janelas de outros programas não mudam.
 - O Menu Iniciar, as notificações e as configurações rápidas continuam seguindo o nível.
 
@@ -138,7 +138,7 @@ Soma do Explorador, do Menu Iniciar, da pesquisa, das notificações, do `dwm.ex
 | Suspenso para o jogo | 375 / 529 MB | 12% / 18% |
 | Desativado | 370 / 458 MB | 7% / 6% |
 
-Na beta.16, com as pastas acompanhando a barra, em duas execuções de 26/12/2026:
+Na beta.17, com as pastas acompanhando a barra, em duas execuções de 26/12/2026:
 
 | Cenário | CPU movendo uma pasta x64 | ARM |
 | --- | --- | --- |
