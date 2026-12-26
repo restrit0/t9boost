@@ -22,7 +22,7 @@ GitHub Actions, em 26/12/2026: Windows Server 2025 x64 e Windows 11 ARM. Release
 
 **Publicações reprovadas antes desta**: a beta.16, por um fundo que o Windows não atualizou atrás da pasta e por um aviso interno das listas do aplicativo; a beta.17, porque o console da máquina de testes cobriu a pasta na medição. O aviso das listas foi corrigido no aplicativo; os outros dois, no teste, que agora repete a medição e registra o que estiver na frente.
 
-**Limitação observada**: o Windows às vezes não atualiza o fundo da pasta quando uma janela surge atrás. Em um ensaio com o desfoque, aconteceu 2 vezes em 14 com o T9Boost e 2 em 14 sem o ajuste dele. No Windows 11, foi visto uma vez com o T9Boost, sem desfoque, e uma vez sem o ajuste. Ao desativar, o vidro pode levar até 27 segundos para sair do Explorador.
+**Limitação observada**: o Windows às vezes não atualiza o fundo da pasta quando uma janela surge atrás. Em um ensaio com o desfoque, aconteceu 2 vezes em 14 com o T9Boost e 2 em 14 sem o ajuste dele. No Windows 11, foi visto duas vezes com o T9Boost, uma delas sem desfoque, e uma vez sem o ajuste. Ao desativar, o vidro pode levar até 27 segundos para sair do Explorador.
 
 **Não verificado**: placa de vídeo, mais de um monitor, escalas diferentes, CS2 e reinício do computador.
 
