@@ -115,12 +115,12 @@ internal sealed partial class GlassSelfTest
     /// <summary>
     /// Mede quando a pasta deve deixar ver o que está atrás. O Windows às vezes não percebe, dentro da pasta, uma janela que acabou de surgir
     /// atrás, e mostra a que estava lá antes: aconteceu 2 vezes em 14 com o fundo do T9Boost e 2 em 14 só com o do módulo. Por isso, um
-    /// fundo liso é medido de novo com outra janela atrás, até quatro vezes. Todas as leituras ficam no relatório.
+    /// fundo quase liso é medido de novo com outra janela atrás, até quatro vezes: nenhum ajuste medido aqui deixa passar menos de 0,4. Todas as leituras ficam no relatório.
     /// </summary>
     private async Task<FolderView> SeeThroughAsync(string name)
     {
         var view = await ViewAsync(name).ConfigureAwait(false);
-        for (var i = 2; i <= 4 && view.Through < 0.1; i++) view = await ViewAsync($"{name}_tentativa_{i}").ConfigureAwait(false);
+        for (var i = 2; i <= 4 && view.Through < 0.2; i++) view = await ViewAsync($"{name}_tentativa_{i}").ConfigureAwait(false);
         return view;
     }
 
@@ -149,9 +149,9 @@ internal sealed partial class GlassSelfTest
             SetWindowPos(folder, topmost, FolderLeft, FolderTop, FolderWidth, FolderHeight, 0x0010);
             SetWindowPos(behind, folder, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
             await Task.Delay(1500).ConfigureAwait(false);
-            if (!IsInSight(folder)) continue;
+            if (!InSight()) continue;
             view = Look();
-            if (!IsInSight(folder)) view = null;
+            if (!InSight()) view = null;
         }
 
         SetWindowPos(folder, normal, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
@@ -159,33 +159,57 @@ internal sealed partial class GlassSelfTest
         _measures[name] = view?.ToString() ?? "a pasta ficou coberta";
         return view ?? throw new InvalidOperationException(name + ": outra janela cobriu a pasta em todas as tentativas.");
 
+        // Acima e abaixo da pasta aparece a própria imagem de comparação.
+        bool InSight() => IsInSight(folder) && HasReference(behind, name, FolderTop - 30, Split - 180, Split + 178) && HasReference(behind, name, FolderTop + FolderHeight + 10, Split - 180, Split + 178);
+
         static string Obstacle(nint window)
         {
             var above = GetAncestor(WindowFromPoint(new() { X = Split - 180, Y = EmptyTop + 15 }), 2);
             var folders = new List<string>();
-            for (nint w = 0; folders.Count < 10 && (w = FindWindowEx(0, w, "CabinetWClass", null)) != 0;) folders.Add(Describe(w));
-            return $"pasta {Describe(window)}; no ponto {Describe(above)}; todas: {string.Join(" | ", folders)}";
+            for (nint w = 0; folders.Count < 10 && (w = FindWindowEx(0, w, "CabinetWClass", null)) != 0;) folders.Add(DescribeWindow(w));
+            return $"pasta {DescribeWindow(window)}; no ponto {DescribeWindow(above)}; todas: {string.Join(" | ", folders)}";
         }
+    }
 
-        static string Describe(nint window)
+    private static string DescribeWindow(nint window)
+    {
+        var type = new char[64];
+        var length = GetClassName(window, type, type.Length);
+        _ = GetWindowThreadProcessId(window, out var id);
+        WindowInterop.GetWindowRect(window, out var r);
+        string process;
+        try
         {
-            var type = new char[64];
-            var length = GetClassName(window, type, type.Length);
-            _ = GetWindowThreadProcessId(window, out var id);
-            WindowInterop.GetWindowRect(window, out var r);
-            string process;
-            try
-            {
-                using var owner = System.Diagnostics.Process.GetProcessById((int)id);
-                process = owner.ProcessName;
-            }
-            catch (Exception e) when (e is ArgumentException or InvalidOperationException)
-            {
-                process = "?";
-            }
-
-            return $"{window:X} {new string(type, 0, length)} de {process}, visível {IsWindowVisible(window)}, sem resposta {IsHungAppWindow(window)}, {r.Left},{r.Top},{r.Right},{r.Bottom}";
+            using var owner = System.Diagnostics.Process.GetProcessById((int)id);
+            process = owner.ProcessName;
         }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            process = "?";
+        }
+
+        return $"{window:X} {new string(type, 0, length)} de {process}, visível {IsWindowVisible(window)}, sem resposta {IsHungAppWindow(window)}, {r.Left},{r.Top},{r.Right},{r.Bottom}";
+    }
+
+    /// <summary>
+    /// A imagem de comparação precisa estar logo atrás do que é medido. Outra janela da máquina, como o console do GitHub, pode entrar no meio
+    /// sem cobrir nada na frente: ela vai para o fundo, fica anotada e a leitura é refeita.
+    /// </summary>
+    private bool HasReference(nint reference, string name, int y, params int[] columns)
+    {
+        const int bottom = 1;
+        var clear = true;
+        foreach (var x in columns)
+        {
+            var found = GetAncestor(WindowFromPoint(new() { X = x, Y = y }), 2);
+            if (found == reference) continue;
+            clear = false;
+            var intruder = DescribeWindow(found);
+            _measures[name + "_no_meio"] = intruder;
+            if (!intruder.Contains(" de explorer,", StringComparison.Ordinal)) SetWindowPos(found, bottom, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+        }
+
+        return clear;
     }
 
     private static bool IsInSight(nint window)
@@ -348,8 +372,13 @@ internal sealed partial class GlassSelfTest
                     });
                     await Task.Delay(1500).ConfigureAwait(false);
                     var middle = (area.Top + area.Bottom) / 2;
-                    if (!Shows(bar, middle) || !Shows(above, top + 49)) continue;
+                    if (!InSight()) continue;
                     (ofBar, ofPanel) = (Profile(middle), Profile(top + 49));
+                    if (!InSight()) (ofBar, ofPanel) = (null, null);
+
+                    // Entre o painel e a barra e logo acima do painel aparece a própria imagem de comparação.
+                    bool InSight() => Shows(bar, middle) && Shows(above, top + 49) && HasReference(behind, name, area.Top - 8, split - reach, split, split + reach)
+                        && HasReference(behind, name, top + 98 + 8, split - reach, split + reach) && HasReference(behind, name, top - 8, split - reach, split + reach);
                 }
 
                 if (opacity == 45 && amount == 18) await PhotoAsync("barra-e-painel").ConfigureAwait(false);
