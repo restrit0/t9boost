@@ -195,7 +195,7 @@ public partial class App : Application
         _window = null;
         if (_stop.IsCancellationRequested) return;
         // A janela inteira foi descartada; devolve ao Windows a memória que ela ocupava.
-        Dispatcher.BeginInvoke(() => GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true), DispatcherPriority.ApplicationIdle);
+        Dispatcher.BeginInvoke(() => OwnMemory.Release(), DispatcherPriority.ApplicationIdle);
     }
 
     private ContextMenu BuildMenu()

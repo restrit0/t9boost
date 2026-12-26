@@ -33,7 +33,7 @@ public sealed class ExperienceController : IDisposable
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private readonly WidgetStartGuard _guard;
     private readonly GlobalHotkey _spotlightKey, _centerKey;
-    private readonly DispatcherTimer _minute = new(DispatcherPriority.Background), _pointer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(150) }, _settled = new() { Interval = TimeSpan.FromSeconds(10) };
+    private readonly DispatcherTimer _minute = new(DispatcherPriority.Background), _pointer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(150) }, _settled = new() { Interval = TimeSpan.FromSeconds(10) }, _idle = new(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromSeconds(20) };
     private readonly HotCornerTracker _corners = new();
     private readonly Dictionary<string, MenuBarWindow> _bars = [];
     private ForegroundWatch? _foreground;
@@ -56,6 +56,12 @@ public sealed class ExperienceController : IDisposable
         _minute.Tick += (_, _) => Tick();
         _pointer.Tick += (_, _) => FollowPointer();
         _settled.Tick += (_, _) => Settle();
+        _idle.Tick += (_, _) =>
+        {
+            _idle.Stop();
+            // Com a janela principal ou outra pesquisa aberta, a memória ainda está em uso.
+            if (_popup is null && (MainWindow?.Invoke() ?? 0) == 0) OwnMemory.Release();
+        };
     }
 
     /// <summary>A preferência ou as janelas mudaram; a página aberta lê de novo.</summary>
@@ -136,6 +142,7 @@ public sealed class ExperienceController : IDisposable
             SystemEvents.DisplaySettingsChanged -= OnDisplay;
         }
 
+        _idle.Stop();
         if (_settled.IsEnabled) Settle(); // Encerramento normal não conta como falha.
         CloseAll();
         _spotlightKey.Dispose();
@@ -300,6 +307,8 @@ public sealed class ExperienceController : IDisposable
             if (_popup != popup) return;
             (_popup, PopupModel, _popupClosed) = (null, null, DateTime.UtcNow);
             if (kind == "Center") ReadConnections();
+            _idle.Stop();
+            _idle.Start();
         };
         if (model is ControlCenterViewModel c) c.Start();
         else ((SpotlightViewModel)model).Start();

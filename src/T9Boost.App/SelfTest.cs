@@ -263,6 +263,7 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
         app.Window!.Close();
         await Task.Delay(3000);
         _measures["memoria_bandeja_mb"] = PrivateMegabytes();
+        _measures["memoria_bandeja_detalhe"] = $"{T9Boost.Windows.OwnMemory.Managed / 1048576.0:0.0} MB do .NET, {Process.GetCurrentProcess().Modules.Count} componentes carregados";
         _measures["cpu_bandeja_percentual"] = await CpuAsync(TimeSpan.FromSeconds(12));
         app.ShowWindow();
         await Task.Delay(1000);
