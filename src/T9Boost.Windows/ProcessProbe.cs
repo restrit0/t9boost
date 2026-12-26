@@ -50,6 +50,10 @@ public sealed unsafe class ProcessProbe
 
     internal static IReadOnlyList<Relation> Relations() => [.. Snapshot().Select(s => new Relation(s.Id, s.Parent, s.Created))];
 
+    internal static uint? Named(string image) => Snapshot().Where(s => s.Image.Equals(image, StringComparison.OrdinalIgnoreCase)).Select(s => (uint?)s.Id).FirstOrDefault();
+
+    internal static TimeSpan? CpuTimeOf(uint id) => Snapshot().Where(s => s.Id == id).Select(s => (TimeSpan?)TimeSpan.FromTicks(s.CpuTime)).FirstOrDefault();
+
     private static (string, string?) Identify(Sample sample)
     {
         var path = PathOf(sample.Id);

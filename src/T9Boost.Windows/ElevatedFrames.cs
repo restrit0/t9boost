@@ -5,12 +5,12 @@ using T9Boost.Core.Performance;
 namespace T9Boost.Windows;
 
 /// <summary>Pedido que atravessa o canal: três números. Qualquer outra coisa é recusada.</summary>
-internal readonly record struct FrameCommand(int Run, int ProcessId, bool EveryApi)
+internal readonly record struct FrameCommand(int Run, int ProcessId, FrameDetail Detail)
 {
-    public override string ToString() => $"{Run} {ProcessId} {(EveryApi ? 1 : 0)}";
+    public override string ToString() => $"{Run} {ProcessId} {(int)Detail}";
 
     public static FrameCommand? Parse(string line) =>
-        line.Split(' ') is [var run, var process, "0" or "1"] parts && int.TryParse(run, System.Globalization.NumberStyles.None, null, out var r) && int.TryParse(process, System.Globalization.NumberStyles.None, null, out var p) ? new(r, p, parts[2] == "1") : null;
+        line.Split(' ') is [var run, var process, "0" or "1" or "2"] parts && int.TryParse(run, System.Globalization.NumberStyles.None, null, out var r) && int.TryParse(process, System.Globalization.NumberStyles.None, null, out var p) ? new(r, p, (FrameDetail)(parts[2][0] - '0')) : null;
 }
 
 /// <summary>Lado administrativo: concede a permissão permanente e mede os processos pedidos até o T9Boost fechar o canal.</summary>
@@ -85,7 +85,7 @@ public static class FrameServer
         {
             try
             {
-                await capture.RunAsync(command.ProcessId, command.EveryApi, frame =>
+                await capture.RunAsync(command.ProcessId, command.Detail, frame =>
                 {
                     lock (gate) pending.Add(frame);
                 }, cancellation).ConfigureAwait(false);
@@ -138,7 +138,7 @@ public sealed class ElevatedFrameSession(ElevatedRunner runner) : IFrameSource, 
         _session = Task.Run(() => KeepAsync(stop));
     }
 
-    public async Task RunAsync(int processId, bool everyApi, Action<PresentedFrame> frame, CancellationToken cancellation)
+    public async Task RunAsync(int processId, FrameDetail detail, Action<PresentedFrame> frame, CancellationToken cancellation)
     {
         var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         int run;
@@ -148,7 +148,7 @@ public sealed class ElevatedFrameSession(ElevatedRunner runner) : IFrameSource, 
             _current?.Ended.TrySetResult();
             run = ++_runs;
             _current = (run, frame, ended);
-            _commands.WriteLine(new FrameCommand(run, processId, everyApi));
+            _commands.WriteLine(new FrameCommand(run, processId, detail));
         }
 
         try
@@ -161,7 +161,7 @@ public sealed class ElevatedFrameSession(ElevatedRunner runner) : IFrameSource, 
                 if (_current?.Run == run)
                 {
                     _current = null;
-                    Quietly(() => _commands?.WriteLine(new FrameCommand(0, 0, false)));
+                    Quietly(() => _commands?.WriteLine(new FrameCommand(0, 0, FrameDetail.Light)));
                 }
         }
     }

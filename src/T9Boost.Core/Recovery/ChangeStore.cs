@@ -27,6 +27,9 @@ public enum ChangeKind
 
     /// <summary>Tema claro ou escuro do Windows, trocado pela beta 15. Continua aqui para ainda poder ser desfeito.</summary>
     Theme,
+
+    /// <summary>Configurações do Counter-Strike 2 e do Windows alteradas pelo CS2 Boost.</summary>
+    Cs2,
 }
 
 /// <summary>Ajuste de configuração, com o valor anterior para que possa ser desfeito.</summary>
@@ -51,6 +54,11 @@ public sealed class ChangeStore(Database database)
 
     /// <summary>O ajuste não chegou a ser aplicado.</summary>
     public void Forget(string id) => database.Execute("DELETE FROM changes WHERE id=$i", ("$i", id));
+
+    /// <summary>Um ajuste mais antigo sobre a mesma configuração foi desfeito: este passa a voltar direto ao valor de antes dos dois.</summary>
+    public void SetOriginal(string id, string original) => database.Execute("UPDATE changes SET original=$o WHERE id=$i", ("$o", original), ("$i", id));
+
+    public void Rename(string id, string name) => database.Execute("UPDATE changes SET name=$n WHERE id=$i", ("$n", name), ("$i", id));
 
     public void MarkReverted(string id) => database.Execute("UPDATE changes SET reverted_utc=$t WHERE id=$i", ("$t", DateTime.UtcNow.Ticks), ("$i", id));
 

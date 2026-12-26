@@ -66,6 +66,7 @@ public sealed record AppSettings
     public Fans.FanSettings Fans { get; init; } = new();
     public Widgets.DesktopSettings Desktop { get; init; } = new();
     public Cursors.CursorSettings Cursor { get; init; } = new();
+    public Cs2.Cs2Settings Cs2 { get; init; } = new();
 
     /// <summary>Executáveis que o usuário marcou como jogo ou como "não é um jogo".</summary>
     public IReadOnlyList<string> AddedGames { get; init; } = [];

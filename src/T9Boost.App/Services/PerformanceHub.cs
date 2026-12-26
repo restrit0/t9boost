@@ -46,6 +46,7 @@ public sealed class PerformanceHub : IDisposable
     private readonly Dictionary<object, TimeSpan> _paces = [];
     private TimeSpan? _widgets;
     private bool _attached;
+    private volatile bool _benchmarking;
 
     public PerformanceHub(LiveFeed feed, SettingsStore settings, ActivityGuard guard, FrameCapture capture, ElevatedFrameSession frames, GameSessionStore sessions, CpuSensorSession cpuSensor)
     {
@@ -117,6 +118,14 @@ public sealed class PerformanceHub : IDisposable
         if (_guard.Activity is null && _frames.State == FrameSessionState.Off && _capture.Access == CaptureAccess.NeedsSignIn) _frames.Start();
     }
 
+    /// <summary>Mede o jogo aberto com todos os detalhes até ser chamado de novo com nulo, mesmo que o painel esteja desligado.</summary>
+    public void Benchmark(Action<PresentedFrame>? frame)
+    {
+        _benchmarking = frame is not null;
+        OnActivity(_guard.Activity);
+        _games.Benchmark(frame);
+    }
+
     internal PerformanceState Process(LiveSample sample)
     {
         var options = _settings.Current.Overlay;
@@ -157,15 +166,17 @@ public sealed class PerformanceHub : IDisposable
 
     private void OnActivity(GameActivity? activity)
     {
-        var wanted = _settings.Current.Overlay.Enabled ? activity : null;
+        var wanted = IsRecording ? activity : null;
         if (wanted is not null && wanted.Name != _games.Activity?.Name) (_cpu, _gpu) = (new(), new()); // Cada partida tem as próprias mínimas e máximas.
         _games.Update(wanted);
         Attach();
     }
 
+    private bool IsRecording => _benchmarking || _settings.Current.Overlay.Enabled;
+
     private void OnSettings(AppSettings settings)
     {
-        if (settings.Overlay.Enabled != (_games.Activity is not null) && _guard.Activity is not null) OnActivity(_guard.Activity);
+        if (IsRecording != (_games.Activity is not null) && _guard.Activity is not null) OnActivity(_guard.Activity);
         if (!settings.Overlay.ReadCpuTemperature) _cpuSensor.Stop();
         Attach();
     }

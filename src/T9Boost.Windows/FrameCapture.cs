@@ -23,8 +23,7 @@ public enum CaptureAccess
 /// <summary>Quem mede os quadros: o próprio T9Boost, com a permissão do Windows, ou o processo administrativo.</summary>
 public interface IFrameSource
 {
-    /// <param name="everyApi">Falso acompanha só DirectX, com menos custo. Verdadeiro inclui Vulkan e OpenGL.</param>
-    Task RunAsync(int processId, bool everyApi, Action<PresentedFrame> frame, CancellationToken cancellation);
+    Task RunAsync(int processId, FrameDetail detail, Action<PresentedFrame> frame, CancellationToken cancellation);
 }
 
 /// <summary>
@@ -67,12 +66,13 @@ public sealed class FrameCapture(string directory) : IFrameSource
     }
 
     /// <summary>
-    /// Entrega cada quadro do processo até que ele termine ou a captura seja cancelada. Só o intervalo entre quadros interessa:
+    /// Entrega cada quadro do processo até que ele termine ou a captura seja cancelada. No dia a dia só o intervalo entre quadros interessa:
     /// sem acompanhar GPU, entrada e tela, o Windows gera muito menos eventos. Já Vulkan e OpenGL só aparecem com a tela acompanhada.
+    /// Durante um benchmark, a placa de vídeo e o caminho até a tela também são medidos.
     /// </summary>
-    public async Task RunAsync(int processId, bool everyApi, Action<PresentedFrame> frame, CancellationToken cancellation)
+    public async Task RunAsync(int processId, FrameDetail detail, Action<PresentedFrame> frame, CancellationToken cancellation)
     {
-        using var process = Start($"--process_id {processId} --output_stdout --no_console_stats --v1_metrics --no_track_gpu --no_track_input {(everyApi ? "" : "--no_track_display ")}--terminate_on_proc_exit --stop_existing_session --session_name {SessionName}");
+        using var process = Start($"--process_id {processId} --output_stdout --no_console_stats --v1_metrics --no_track_input {(detail == FrameDetail.Benchmark ? "" : "--no_track_gpu ")}{(detail == FrameDetail.Light ? "--no_track_display " : "")}--terminate_on_proc_exit --stop_existing_session --session_name {SessionName}");
         var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
         try
         {

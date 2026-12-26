@@ -110,12 +110,36 @@ public sealed class FrameStatistics(TimeProvider? clock = null)
     }
 }
 
-public readonly record struct PresentedFrame(int ProcessId, string SwapChain, double Milliseconds);
+public readonly record struct PresentedFrame(int ProcessId, string SwapChain, double Milliseconds)
+{
+    /// <summary>Tempo em que a placa de vídeo trabalhou neste quadro. Só na medição detalhada.</summary>
+    public double? GpuBusy { get; init; }
+
+    /// <summary>Da entrega do quadro pelo jogo até ele aparecer na tela. Não inclui mouse, simulação nem monitor. Nulo se não apareceu.</summary>
+    public double? UntilDisplayed { get; init; }
+
+    /// <summary>Como o Windows levou o quadro à tela, nas palavras do PresentMon.</summary>
+    public string? PresentMode { get; init; }
+    public string? Runtime { get; init; }
+}
+
+/// <summary>Quanto o medidor acompanha. Menos detalhes, menos eventos e menos custo.</summary>
+public enum FrameDetail
+{
+    /// <summary>Só DirectX, só o intervalo entre quadros.</summary>
+    Light,
+
+    /// <summary>Inclui Vulkan e OpenGL.</summary>
+    EveryApi,
+
+    /// <summary>Também mede a placa de vídeo e o caminho até a tela. Usado apenas durante um benchmark.</summary>
+    Benchmark,
+}
 
 /// <summary>Lê a saída CSV do PresentMon pelo nome das colunas, que muda de posição entre versões.</summary>
 public sealed class PresentCsvReader
 {
-    private int _process = -1, _chain = -1, _time = -1;
+    private int _process = -1, _chain = -1, _time = -1, _gpu = -1, _displayed = -1, _mode = -1, _runtime = -1;
 
     public bool HasHeader => _time >= 0;
 
@@ -126,13 +150,18 @@ public sealed class PresentCsvReader
         {
             int Find(string name) => Array.FindIndex(fields, f => f.Trim().Equals(name, StringComparison.OrdinalIgnoreCase));
             if (Find("ProcessID") is var process and >= 0 && Find("msBetweenPresents") is var time and >= 0)
-                (_process, _chain, _time) = (process, Find("SwapChainAddress"), time);
+                (_process, _chain, _time, _gpu, _displayed, _mode, _runtime) = (process, Find("SwapChainAddress"), time, Find("msGPUActive"), Find("msUntilDisplayed"), Find("PresentMode"), Find("Runtime"));
             return null;
         }
 
         if (fields.Length <= Math.Max(_process, _time) || !int.TryParse(fields[_process], out var id)
-            || !double.TryParse(fields[_time], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ms)) return null;
-        return new(id, _chain >= 0 && _chain < fields.Length ? fields[_chain] : "", ms);
+            || Number(_time) is not { } ms) return null;
+        // Sem a coluna da placa de vídeo, a leitura é a leve: os textos nem são guardados, para não gastar memória a cada quadro.
+        if (_gpu < 0) return new(id, Text(_chain) ?? "", ms);
+        return new(id, Text(_chain) ?? "", ms) { GpuBusy = Number(_gpu), UntilDisplayed = Number(_displayed) is > 0 and var shown ? shown : null, PresentMode = Text(_mode), Runtime = Text(_runtime) };
+
+        string? Text(int column) => column >= 0 && column < fields.Length ? fields[column] : null;
+        double? Number(int column) => double.TryParse(Text(column), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) ? value : null;
     }
 }
 

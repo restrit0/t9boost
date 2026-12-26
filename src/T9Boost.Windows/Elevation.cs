@@ -85,6 +85,7 @@ public sealed record FrameBatch(int Run, IReadOnlyList<Core.Performance.Presente
 
 [JsonSerializable(typeof(ElevatedMessage))]
 [JsonSerializable(typeof(Core.Fans.FanCommand))]
+[JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)] // São centenas de quadros por segundo pelo canal.
 public sealed partial class ElevatedJson : JsonSerializerContext;
 
 public static partial class ElevatedProtocol

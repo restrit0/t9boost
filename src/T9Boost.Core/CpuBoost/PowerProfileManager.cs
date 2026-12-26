@@ -49,13 +49,17 @@ public sealed class PowerProfileManager(IPowerSchemes schemes, ChangeStore chang
         return Enum.GetValues<PowerSetting>().Where(s => schemes.Read(active, s).Plugged is not null).ToHashSet();
     }
 
-    public async Task<OptimizationRecord> ApplyAsync(CpuProfile profile, CancellationToken cancellation, string? testResult = null)
+    /// <summary>Teto de velocidade do processador que o plano em uso define, em porcentagem. Abaixo de 100, alguém o limitou de propósito.</summary>
+    public uint? MaximumState() => schemes.Read(schemes.Active(), PowerSetting.MaximumState).Plugged;
+
+    /// <param name="measured">Falso dispensa a medição do efeito, que ocupa um núcleo: um jogo pode estar abrindo.</param>
+    public async Task<OptimizationRecord> ApplyAsync(CpuProfile profile, CancellationToken cancellation, string? testResult = null, bool measured = true)
     {
         if (profile == CpuProfile.Original) throw new ArgumentOutOfRangeException(nameof(profile), "Use a restauração para voltar ao original.");
         await _one.WaitAsync(cancellation).ConfigureAwait(false);
         try
         {
-            var before = await measure(cancellation).ConfigureAwait(false);
+            var before = measured ? await measure(cancellation).ConfigureAwait(false) : null;
             cancellation.ThrowIfCancellationRequested(); // Daqui em diante a mudança vai até o fim ou é desfeita.
             var active = schemes.Active();
             var previous = Recorded();
@@ -107,7 +111,7 @@ public sealed class PowerProfileManager(IPowerSchemes schemes, ChangeStore chang
             Changed?.Invoke();
             try
             {
-                record = record with { LoadedMhzAfter = await measure(cancellation).ConfigureAwait(false) };
+                if (measured) record = record with { LoadedMhzAfter = await measure(cancellation).ConfigureAwait(false) };
                 store.Save(record);
             }
             catch (OperationCanceledException)

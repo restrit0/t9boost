@@ -119,11 +119,11 @@ public sealed class CaptureTests
     public async Task Sem_quadros_a_medicao_tenta_o_modo_completo_e_os_outros_processos()
     {
         using var box = new Sandbox();
-        var source = new PickySource(process: 222, everyApi: true);
+        var source = new PickySource(process: 222, FrameDetail.EveryApi);
         using var monitor = new GameMonitor(() => source, new GameSessionStore(box.Database)) { Patience = TimeSpan.FromMilliseconds(150), Candidates = () => [111, 222] };
         monitor.Update(new GameActivity("Jogo", 111, false));
         await Until(() => monitor.Frames.Current is not null, 10);
-        Assert.Equal([(111, false), (111, true), (222, false), (222, true)], source.Attempts);
+        Assert.Equal([(111, FrameDetail.Light), (111, FrameDetail.EveryApi), (222, FrameDetail.Light), (222, FrameDetail.EveryApi)], source.Attempts);
         await Task.Delay(1000);
         Assert.Equal(4, source.Attempts.Count); // Encontrou: permanece ali.
     }
@@ -177,7 +177,8 @@ public sealed class CaptureTests
 
     [Theory]
     [InlineData("1 4321 0", true)]
-    [InlineData("1 4321 2", false)]
+    [InlineData("1 4321 2", true)]
+    [InlineData("1 4321 3", false)]
     [InlineData("1 -4 0", false)]
     [InlineData("1 cmd.exe 0", false)]
     [InlineData("1 4321 0 extra", false)]
@@ -190,17 +191,17 @@ public sealed class CaptureTests
         Assert.True(condition());
     }
 
-    private sealed class PickySource(int process, bool everyApi) : IFrameSource
+    private sealed class PickySource(int process, FrameDetail wanted) : IFrameSource
     {
-        public List<(int, bool)> Attempts { get; } = [];
+        public List<(int, FrameDetail)> Attempts { get; } = [];
 
-        public async Task RunAsync(int processId, bool every, Action<PresentedFrame> frame, CancellationToken cancellation)
+        public async Task RunAsync(int processId, FrameDetail detail, Action<PresentedFrame> frame, CancellationToken cancellation)
         {
-            Attempts.Add((processId, every));
+            Attempts.Add((processId, detail));
             while (true)
             {
                 await Task.Delay(10, cancellation);
-                if ((processId, every) == (process, everyApi)) frame(new(processId, "a", 10));
+                if ((processId, detail) == (process, wanted)) frame(new(processId, "a", 10));
             }
         }
     }

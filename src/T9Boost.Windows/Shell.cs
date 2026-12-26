@@ -16,6 +16,9 @@ public static partial class Shell
     /// <summary>Páginas oficiais de terceiros que o T9Boost pode abrir, comparadas por inteiro.</summary>
     private static readonly string[] OfficialPages = ["https://pawnio.eu/", "https://windhawk.net/", "https://open-meteo.com/", Core.CpuBoost.BiosGuide.RyzenMaster, Core.CpuBoost.BiosGuide.IntelXtu];
 
+    /// <summary>Recursos oficiais da Steam para o Counter-Strike 2: abrir o jogo, conferir os arquivos e ver as propriedades.</summary>
+    private static readonly string[] SteamPages = ["steam://rungameid/730", "steam://validate/730", "steam://gameproperties/730"];
+
     private static readonly string[] SystemTools = ["devmgmt.msc", "eventvwr.msc", "cleanmgr.exe", "dfrgui.exe", "perfmon.exe", "taskmgr.exe"];
 
     public static bool OpenFile(string path) => Path.Exists(path) && Start(new ProcessStartInfo(path) { UseShellExecute = true });
@@ -26,7 +29,7 @@ public static partial class Shell
     /// <summary>Abre uma página de Configurações, uma ferramenta oficial da lista o repositório do T9Boost ou uma página oficial da lista. Qualquer outro destino é recusado.</summary>
     public static bool OpenTool(string target)
     {
-        if (target.StartsWith("ms-settings:", StringComparison.Ordinal) || target.StartsWith("https://github.com/restrit0/t9boost", StringComparison.Ordinal) || OfficialPages.Contains(target))
+        if (target.StartsWith("ms-settings:", StringComparison.Ordinal) || target.StartsWith("https://github.com/restrit0/t9boost", StringComparison.Ordinal) || OfficialPages.Contains(target) || SteamPages.Contains(target))
             return Start(new ProcessStartInfo(target) { UseShellExecute = true });
         return SystemTools.Contains(target) && Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, target)) { UseShellExecute = true });
     }

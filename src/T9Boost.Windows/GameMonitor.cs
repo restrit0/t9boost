@@ -15,6 +15,7 @@ public sealed class GameMonitor(Func<IFrameSource?> source, GameSessionStore sto
     private CancellationTokenSource? _stop;
     private Task _capture = Task.CompletedTask;
     private int? _process;
+    private Action<PresentedFrame>? _benchmark;
 
     /// <summary>Aberturas rápidas não viram partida no histórico.</summary>
     public TimeSpan MinimumSession { get; init; } = TimeSpan.FromSeconds(30);
@@ -54,6 +55,20 @@ public sealed class GameMonitor(Func<IFrameSource?> source, GameSessionStore sto
     {
         lock (_gate)
             if (Activity is not null) Capture(Activity.ProcessId);
+    }
+
+    /// <summary>
+    /// Troca a medição leve pela detalhada enquanto houver um benchmark, e volta ao terminar. Continua sendo uma sessão de medição por vez:
+    /// o painel e o registro da partida seguem recebendo os mesmos quadros.
+    /// </summary>
+    public void Benchmark(Action<PresentedFrame>? frame)
+    {
+        lock (_gate)
+        {
+            if (_benchmark is null && frame is null) return;
+            _benchmark = frame;
+            if (Activity is not null) Capture(Activity.ProcessId);
+        }
     }
 
     public void Add(LiveSample sample)
@@ -126,16 +141,18 @@ public sealed class GameMonitor(Func<IFrameSource?> source, GameSessionStore sto
             if (source() is not { } frames) return; // A permissão deixou de valer; Restart retoma quando ela voltar.
             var candidates = Candidates().Prepend(process).Distinct().ToList();
             var target = candidates[attempt / 2 % candidates.Count];
-            var everyApi = attempt % 2 == 1;
+            var benchmark = _benchmark;
+            var detail = benchmark is not null ? FrameDetail.Benchmark : attempt % 2 == 1 ? FrameDetail.EveryApi : FrameDetail.Light;
             // Depois de tentar tudo, insiste com menos frequência: o jogo pode estar minimizado.
             var patience = attempt < 2 * candidates.Count ? Patience : Patience * 3;
             var main = new MainSwapChain();
             long received = 0;
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            var run = frames.RunAsync(target, everyApi, frame =>
+            var run = frames.RunAsync(target, detail, frame =>
             {
                 Interlocked.Increment(ref received);
                 if (main.Accept(frame.SwapChain)) session.Frames.Add(frame.Milliseconds);
+                benchmark?.Invoke(frame);
             }, stop.Token);
 
             long seen = 0;
@@ -162,7 +179,7 @@ public sealed class GameMonitor(Func<IFrameSource?> source, GameSessionStore sto
             cancellation.ThrowIfCancellationRequested();
 
             if (seen > 0) attempt = -1; // Já houve quadros: recomeça pelo modo leve.
-            else LocalLog.Info($"Sem quadros no processo {target}, modo {(everyApi ? "completo" : "leve")}.");
+            else LocalLog.Info($"Sem quadros no processo {target}, modo {detail}.");
             if (ended) await Task.Delay(TimeSpan.FromSeconds(1), cancellation).ConfigureAwait(false);
         }
     }

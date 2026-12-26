@@ -117,7 +117,7 @@ internal sealed unsafe partial class GameSignals : IDisposable
     }
 
     [LibraryImport("pdh.dll", EntryPoint = "PdhGetFormattedCounterArrayW")]
-    private static partial uint PdhGetFormattedCounterArray(nint counter, uint format, ref uint size, out uint count, byte* items);
+    internal static partial uint PdhGetFormattedCounterArray(nint counter, uint format, ref uint size, out uint count, byte* items);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
