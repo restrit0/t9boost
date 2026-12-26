@@ -91,6 +91,7 @@ public static partial class Program
         }
 
         if (args is ["--autoteste-leitor", var folder, var part]) return SensorSelfTest.Run(folder, part);
+        if (args is ["--autoteste-barra"]) return Experience.EdgeBarProbe.Run();
         if (args is ["--remover-driver"])
         {
             // Usado pelo desinstalador, que já é administrador e já perguntou.

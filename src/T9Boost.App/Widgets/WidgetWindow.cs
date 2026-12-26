@@ -274,6 +274,7 @@ internal sealed class WidgetWindow : Window
                 var position = (WindowPosition*)l;
                 if ((position->Flags & KeepOrder) == 0) position->After = Bottom; // Nenhum clique ou programa traz o widget para a frente.
                 break;
+            case SettingChange when w == WorkArea: // Uma barra passou a ocupar, ou devolveu, parte da tela.
             case DisplayChange or ScaleChange:
                 _controller.OnDisplayChanged();
                 break;

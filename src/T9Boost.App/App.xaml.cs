@@ -49,6 +49,12 @@ public partial class App : Application
             Model.Navigate("Glass");
             (Model.Page as PersonalizationViewModel)?.OpenWidget(kind);
         };
+        _services.Experience = new Experience.ExperienceController(_services) { MainWindow = () => _window is null ? 0 : new System.Windows.Interop.WindowInteropHelper(_window).Handle };
+        _services.Experience.PageRequested += key =>
+        {
+            ShowWindow();
+            Model.Navigate(key);
+        };
         _services.CpuTemperatureRequested = () =>
         {
             ShowWindow();
@@ -87,6 +93,7 @@ public partial class App : Application
             if (_services.Guard.RunningGame is null && _services.Sessions.Recent(1) is [var last]) Model.Notify(SessionRow.Summarize(last));
         });
         _services.Overlay.Restore(_startedByWindows);
+        if (_services.Experience.Start() is { } warning) Model.Notify(warning, NoticeKind.Warning);
         if (_services.Widgets.Start() is { } notice) Model.Notify(notice, NoticeKind.Warning);
         _ = MaintainAsync(ApplyStartupDefault());
     }
@@ -115,6 +122,7 @@ public partial class App : Application
         _stop.Cancel();
         _showRequests.Unregister(null);
         _quitRequests.Unregister(null);
+        _services.Experience.Dispose();
         _services.Widgets.Dispose();
         _services.Overlay.Dispose();
         _tray?.Dispose();

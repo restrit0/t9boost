@@ -11,9 +11,9 @@ public static class HotkeyText
 
     public static string? Format(ModifierKeys modifiers, Key key)
     {
-        var allowed = key is >= Key.A and <= Key.Z or >= Key.D0 and <= Key.D9 or >= Key.F1 and <= Key.F11 or Key.Home or Key.End or Key.Insert or Key.PageUp or Key.PageDown;
+        var allowed = key is >= Key.A and <= Key.Z or >= Key.D0 and <= Key.D9 or >= Key.F1 and <= Key.F11 or Key.Home or Key.End or Key.Insert or Key.PageUp or Key.PageDown or Key.Space;
         var names = Modifiers.Where(m => modifiers.HasFlag(m.Key)).Select(m => m.Name).ToList();
-        // Só Shift com uma letra impediria de digitar maiúsculas em outros programas.
+        // Só Shift com uma letra ou com o espaço impediria de digitar maiúsculas em outros programas.
         if (!allowed || names.Count == 0 || modifiers == ModifierKeys.Shift && key is < Key.F1 or > Key.F11 && names is ["Shift"]) return null;
         return string.Join('+', names.Append(key is >= Key.D0 and <= Key.D9 ? key.ToString()[1..] : key.ToString()));
     }

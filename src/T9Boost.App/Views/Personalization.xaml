@@ -425,11 +425,13 @@
                 </DockPanel>
                 <Border Style="{StaticResource SegmentBar}" Margin="0,18,0,0">
                     <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource Segment}" GroupName="Personalization" Content="macOS Experience" Command="{Binding SetTabCommand}" CommandParameter="Mac" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Mac'}" />
                         <RadioButton Style="{StaticResource Segment}" GroupName="Personalization" Content="Glass &amp; Dock" Command="{Binding SetTabCommand}" CommandParameter="Glass" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Glass'}" />
                         <RadioButton Style="{StaticResource Segment}" GroupName="Personalization" Content="Widgets" Command="{Binding SetTabCommand}" CommandParameter="Widgets" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Widgets'}" />
                         <RadioButton Style="{StaticResource Segment}" GroupName="Personalization" Content="Cursor" Command="{Binding SetTabCommand}" CommandParameter="Cursor" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Cursor'}" />
                     </StackPanel>
                 </Border>
+                <Border Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Mac'}"><ContentPresenter Content="{Binding Mac}" /></Border>
                 <Border Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Glass'}"><ContentPresenter Content="{Binding Glass}" /></Border>
                 <Border Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Widgets'}"><ContentPresenter Content="{Binding Widgets}" /></Border>
                 <Border Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Cursor'}"><ContentPresenter Content="{Binding Cursor}" /></Border>

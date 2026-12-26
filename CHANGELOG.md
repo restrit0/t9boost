@@ -2,6 +2,21 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.15
+
+**macOS Experience, primeira etapa**
+
+- Nova aba **Aparência > macOS Experience**, com três perfis: **Full Experience**, **Balanced** e **Lite**. Um botão liga tudo e o mesmo botão desfaz só o que ele ligou.
+- **Barra superior** com o programa em uso, os menus dele quando o Windows permite, conexões, volume, bateria, data e hora. Pode mostrar CPU, GPU e RAM, e se esconder sozinha.
+- **Central de controle** (`Ctrl+Alt+C`): Wi-Fi, Bluetooth, volume, brilho, tema escuro, música, perfis do CPU Boost, temperaturas, captura, bloqueio e energia.
+- **Pesquisa** (`Alt+Espaço`): aplicativos, arquivos, configurações, contas, medidas, sites e ações. O que você digita não sai do computador.
+- **Cantos da tela** com a ação que você escolher.
+- **Vidro ajustável**: opacidade, desfoque, reflexo, sombra e arredondamento, com prévia.
+- **Temas** para guardar, exportar e importar a sua aparência.
+- Durante um jogo, tudo isso sai da tela e devolve os atalhos.
+
+Vem desligado. Dock próprio, visualização rápida, papéis de parede e o restante chegam nas próximas etapas.
+
 ## 0.1.0-beta.14
 
 **Glass & Dock: barra de tarefas flutuante**

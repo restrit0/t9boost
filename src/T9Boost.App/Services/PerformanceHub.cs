@@ -43,6 +43,7 @@ public sealed class PerformanceHub : IDisposable
     private readonly ThermalAlert _cpuAlert = new(), _gpuAlert = new();
     private ThermalHistory _cpu = new(), _gpu = new();
     private int _viewers;
+    private readonly Dictionary<object, TimeSpan> _paces = [];
     private TimeSpan? _widgets;
     private bool _attached;
 
@@ -75,13 +76,18 @@ public sealed class PerformanceHub : IDisposable
         Attach();
     }
 
-    /// <summary>Ritmo pedido pelos widgets da área de trabalho; nulo quando nenhum deles está à vista. O painel, se aberto, manda no ritmo.</summary>
-    public void SetWidgets(TimeSpan? interval)
+    /// <summary>
+    /// Ritmo pedido por quem mostra poucas leituras, como os widgets e a barra superior; nulo quando nada disso está à vista. Vale o mais
+    /// rápido entre os pedidos, e o painel, se aberto, manda no ritmo.
+    /// </summary>
+    public void SetPace(object owner, TimeSpan? interval)
     {
         lock (_gate)
         {
-            if (_widgets == interval) return;
-            _widgets = interval;
+            if (_paces.TryGetValue(owner, out var now) ? now == interval : interval is null) return;
+            if (interval is { } wanted) _paces[owner] = wanted;
+            else _paces.Remove(owner);
+            _widgets = _paces.Count > 0 ? _paces.Values.Min() : null;
         }
 
         Attach();

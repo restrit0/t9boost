@@ -24,6 +24,9 @@ public enum ChangeKind
 
     /// <summary>Ponteiro do mouse trocado pela página Cursor.</summary>
     Cursor,
+
+    /// <summary>Tema claro ou escuro do Windows, trocado pela central de controle.</summary>
+    Theme,
 }
 
 /// <summary>Ajuste de configuração, com o valor anterior para que possa ser desfeito.</summary>

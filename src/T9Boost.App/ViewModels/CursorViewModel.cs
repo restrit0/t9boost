@@ -110,6 +110,13 @@ public sealed partial class CursorViewModel : PageViewModel
         await Apply();
     }
 
+    /// <summary>Aplica uma escolha pronta, como a de um tema salvo.</summary>
+    internal async Task ApplyAsync(CursorSettings wanted)
+    {
+        _draft = wanted;
+        await Apply();
+    }
+
     [RelayCommand]
     private async Task Apply()
     {

@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using T9Boost.Core.Common;
+using static T9Boost.Windows.Desktop.WinRt;
 
 namespace T9Boost.Windows.Desktop;
 
@@ -21,7 +21,7 @@ public sealed unsafe partial class MediaSession : IDisposable
 {
     private const string ManagerClass = "Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager";
     private const int MaximumCover = 4 * 1024 * 1024;
-    private static readonly Guid ManagerStatics = new("2050c4ee-11a0-57de-aed7-c97c70338245"), AsyncInfo = new("00000036-0000-0000-c000-000000000046"), ComStream = new("0000000c-0000-0000-c000-000000000046");
+    private static readonly Guid ManagerStatics = new("2050c4ee-11a0-57de-aed7-c97c70338245"), ComStream = new("0000000c-0000-0000-c000-000000000046");
 
     private readonly Lock _gate = new();
     private void* _manager;
@@ -98,49 +98,20 @@ public sealed unsafe partial class MediaSession : IDisposable
 
     private void* Connect()
     {
-        void* factory = null;
-        nint name = 0;
+        var factory = Factory(ManagerClass, ManagerStatics);
+        if (factory is null)
+        {
+            _unavailable = true;
+            return null;
+        }
+
         try
         {
-            if (WindowsCreateString(ManagerClass, ManagerClass.Length, &name) < 0) return null;
-            var id = ManagerStatics;
-            var result = RoGetActivationFactory(name, &id, &factory);
-            if (result < 0)
-            {
-                LocalLog.Info($"Informações de mídia indisponíveis neste Windows: 0x{result:X8}.");
-                _unavailable = true;
-                return null;
-            }
-
             return Await(factory, 6);
         }
         finally
         {
             Release(factory);
-            _ = WindowsDeleteString(name);
-        }
-    }
-
-    /// <summary>Chama um método assíncrono sem parâmetros e espera o resultado por no máximo dois segundos.</summary>
-    private static void* Await(void* target, int slot)
-    {
-        void* operation = null, info = null, result = null;
-        try
-        {
-            if (Get(target, slot, &operation) < 0 || operation is null) return null;
-            var id = AsyncInfo;
-            if (((delegate* unmanaged<void*, Guid*, void**, int>)(*(void***)operation)[0])(operation, &id, &info) < 0) return null;
-            const int started = 0, completed = 1;
-            var status = started;
-            for (var i = 0; i < 200 && Get(info, 7, &status) >= 0 && status == started; i++) Thread.Sleep(10);
-            if (status == completed) return Get(operation, 8, &result) >= 0 ? result : null;
-            _ = ((delegate* unmanaged<void*, int>)(*(void***)info)[9])(info);
-            return null;
-        }
-        finally
-        {
-            Release(info);
-            Release(operation);
         }
     }
 
@@ -174,41 +145,6 @@ public sealed unsafe partial class MediaSession : IDisposable
             Release(reference);
         }
     }
-
-    private static int Get(void* target, int slot, void* result) => ((delegate* unmanaged<void*, void*, int>)(*(void***)target)[slot])(target, result);
-
-    private static bool Flag(void* target, int slot)
-    {
-        byte value = 0;
-        return target is not null && Get(target, slot, &value) >= 0 && value != 0;
-    }
-
-    private static string Text(void* target, int slot)
-    {
-        nint text = 0;
-        if (Get(target, slot, &text) < 0) return "";
-        uint length;
-        var value = new string(WindowsGetStringRawBuffer(text, &length));
-        _ = WindowsDeleteString(text);
-        return value.Trim();
-    }
-
-    private static void Release(void* target)
-    {
-        if (target is not null) ((delegate* unmanaged<void*, uint>)(*(void***)target)[2])(target);
-    }
-
-    [LibraryImport("combase.dll", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int WindowsCreateString(string source, int length, nint* result);
-
-    [LibraryImport("combase.dll")]
-    private static partial int WindowsDeleteString(nint text);
-
-    [LibraryImport("combase.dll")]
-    private static partial char* WindowsGetStringRawBuffer(nint text, uint* length);
-
-    [LibraryImport("combase.dll")]
-    private static partial int RoGetActivationFactory(nint name, Guid* id, void** factory);
 
     [LibraryImport("shcore.dll")]
     private static partial int CreateStreamOverRandomAccessStream(void* stream, Guid* id, void** result);

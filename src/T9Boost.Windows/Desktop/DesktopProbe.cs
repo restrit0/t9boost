@@ -240,28 +240,38 @@ public static unsafe partial class DesktopProbe
     private static partial int DwmGetWindowAttribute(nint window, int attribute, void* value, int size);
 }
 
-/// <summary>Avisa quando outra janela passa para a frente. Os eventos chegam pela fila da linha que o criou, sem carregar nada em outros programas.</summary>
+/// <summary>
+/// Avisa quando outra janela passa para a frente. Os eventos chegam pela fila da linha que o criou, sem carregar nada em outros programas.
+/// Todos os interessados dividem um único aviso do Windows; use sempre da linha da interface.
+/// </summary>
 public sealed unsafe partial class ForegroundWatch : IDisposable
 {
-    private static Action? _changed;
-    private nint _hook;
+    private static readonly List<Action> Handlers = [];
+    private static nint _hook;
+    private Action? _changed;
 
     public ForegroundWatch(Action changed)
     {
-        _changed = changed;
+        Handlers.Add(_changed = changed);
         const uint foreground = 3, outOfContext = 0;
-        _hook = SetWinEventHook(foreground, foreground, 0, &OnEvent, 0, 0, outOfContext);
+        if (_hook == 0) _hook = SetWinEventHook(foreground, foreground, 0, &OnEvent, 0, 0, outOfContext);
     }
 
     public void Dispose()
     {
-        if (_hook == 0) return;
+        if (_changed is null) return;
+        Handlers.Remove(_changed);
+        _changed = null;
+        if (Handlers.Count > 0 || _hook == 0) return;
         _ = UnhookWinEvent(_hook);
-        (_hook, _changed) = (0, null);
+        _hook = 0;
     }
 
     [UnmanagedCallersOnly]
-    private static void OnEvent(nint hook, uint kind, nint window, int item, int child, uint thread, uint time) => _changed?.Invoke();
+    private static void OnEvent(nint hook, uint kind, nint window, int item, int child, uint thread, uint time)
+    {
+        foreach (var handler in Handlers.ToArray()) handler();
+    }
 
     [LibraryImport("user32.dll")]
     private static partial nint SetWinEventHook(uint first, uint last, nint module, delegate* unmanaged<nint, uint, nint, int, int, uint, uint, void> handler, uint process, uint thread, uint flags);

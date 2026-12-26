@@ -178,7 +178,7 @@ public sealed class GlassPreview : FrameworkElement
         drawing.DrawText(new(text, Format.Culture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), size, ink is { } color ? new SolidColorBrush(color) { Opacity = opacity } : Ink(opacity), VisualTreeHelper.GetDpi(this).PixelsPerDip), new(x, y));
 
     /// <summary>O papel de parede já reduzido e recortado para a cena. Sem ele, um fundo nas cores do T9Boost.</summary>
-    private static ImageSource Load()
+    internal static ImageSource Load()
     {
         var visual = new DrawingVisual();
         using (var drawing = visual.RenderOpen())

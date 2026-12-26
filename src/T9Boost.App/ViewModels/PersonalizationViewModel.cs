@@ -13,7 +13,7 @@ using T9Boost.Windows;
 
 namespace T9Boost.App.ViewModels;
 
-/// <summary>Página de personalização: a barra e o vidro, os widgets e o cursor em abas, e um botão para ligar ou desligar tudo.</summary>
+/// <summary>Página de personalização: o macOS Experience, a barra e o vidro, os widgets e o cursor em abas, e um botão para ligar ou desligar tudo.</summary>
 public sealed partial class PersonalizationViewModel : PageViewModel
 {
     private bool _shown;
@@ -23,25 +23,28 @@ public sealed partial class PersonalizationViewModel : PageViewModel
         Glass = new(services, ui);
         Widgets = new(services, ui);
         Cursor = new(services, ui);
+        Mac = new(services, ui, Glass, Widgets, Cursor);
+        Mac.PropertyChanged += OnPart;
         Glass.PropertyChanged += OnPart;
         Widgets.PropertyChanged += OnPart;
         Cursor.PropertyChanged += OnPart;
     }
 
+    public ExperienceViewModel Mac { get; }
     public GlassViewModel Glass { get; }
     public WidgetsViewModel Widgets { get; }
     public CursorViewModel Cursor { get; }
 
-    [ObservableProperty] private string _tab = "Glass";
+    [ObservableProperty] private string _tab = "Mac";
 
-    public bool IsAnyOn => Glass.IsOn || Widgets.IsOn || Cursor.IsOn;
-    public bool CanSwitch => Glass.IsIdle && Cursor.IsIdle && IsIdle;
+    public bool IsAnyOn => Mac.IsOn || Glass.IsOn || Widgets.IsOn || Cursor.IsOn;
+    public bool CanSwitch => Mac.IsIdle && Glass.IsIdle && Cursor.IsIdle && IsIdle;
 
     public string Summary
     {
         get
         {
-            string[] on = [.. Glass.IsOn ? ["barra e vidro"] : Array.Empty<string>(), .. Widgets.IsOn ? ["widgets"] : Array.Empty<string>(), .. Cursor.IsOn ? ["cursor"] : Array.Empty<string>()];
+            string[] on = [.. Mac.IsOn ? ["macOS Experience"] : Array.Empty<string>(), .. Glass.IsOn ? ["barra e vidro"] : Array.Empty<string>(), .. Widgets.IsOn ? ["widgets"] : Array.Empty<string>(), .. Cursor.IsOn ? ["cursor"] : Array.Empty<string>()];
             return on.Length == 0 ? "Aparência original do Windows" : $"Ligados: {string.Join(", ", on)}";
         }
     }
@@ -64,12 +67,13 @@ public sealed partial class PersonalizationViewModel : PageViewModel
 
     [RelayCommand] private void SetTab(string tab) => Tab = tab;
 
-    /// <summary>Liga os dois recursos ou devolve a aparência original do Windows de uma vez.</summary>
+    /// <summary>Liga o vidro e os widgets ou devolve a aparência original do Windows de uma vez.</summary>
     [RelayCommand]
     private async Task ToggleAll()
     {
         if (IsAnyOn)
         {
+            Services.Experience.Save(e => e with { Enabled = false, Started = Core.Experience.ExperienceParts.None });
             if (Widgets.IsOn) Services.Widgets.SetEnabled(false);
             if (Cursor.IsOn) await Cursor.Restore();
             if (Glass.IsOn) await Glass.TurnOffAsync();
@@ -92,7 +96,7 @@ public sealed partial class PersonalizationViewModel : PageViewModel
         Widgets.Select(kind);
     }
 
-    private PageViewModel Current => Tab switch { "Glass" => Glass, "Cursor" => Cursor, _ => Widgets };
+    private PageViewModel Current => Tab switch { "Mac" => Mac, "Glass" => Glass, "Cursor" => Cursor, _ => Widgets };
 
     partial void OnTabChanged(string value)
     {
@@ -104,7 +108,7 @@ public sealed partial class PersonalizationViewModel : PageViewModel
 
     private void OnPart(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is not (nameof(GlassViewModel.IsOn) or nameof(IsIdle))) return;
+        if (e.PropertyName is not ((null or "") or nameof(GlassViewModel.IsOn) or nameof(IsIdle))) return;
         OnPropertyChanged(nameof(IsAnyOn));
         OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(CanSwitch));

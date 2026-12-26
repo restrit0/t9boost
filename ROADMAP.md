@@ -46,6 +46,15 @@ Pedido de 24/12/2026, entregue por etapas. Cada etapa sai em uma versão testada
 - [ ] Caixa-preta, central de reparo, drivers e saúde dos discos
 - [ ] Intensidade da análise configurável
 
+## 1.0: macOS Experience
+
+Pedido de 26/12/2026, entregue por etapas ([detalhes](docs/MACOS.md)).
+
+- [x] **beta.15** Central com perfis, barra superior, central de controle, pesquisa, cantos da tela, vidro ajustável e temas salvos
+- [ ] Dock próprio com ampliação, indicadores, lixeira, prévias e posição lateral; visualização rápida com Espaço
+- [ ] Todas as janelas com miniaturas, grupos laterais, papéis de parede e protetores de tela
+- [ ] Ícones, sons, tipografia, temas prontos, botões das janelas, Explorador, mais widgets, avisos de volume e brilho, e medição do consumo da personalização
+
 ## 1.0: demais itens
 
 - [ ] Otimização do Windows com um clique: energia, aplicativos em segundo plano, inicialização e notificações, com estado original registrado no T9Recovery

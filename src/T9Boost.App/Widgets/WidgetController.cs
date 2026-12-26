@@ -296,7 +296,7 @@ public sealed class WidgetController : IDisposable
 
     private void Listen(bool wanted)
     {
-        _services.Performance.SetWidgets(wanted ? WidgetPace.Sensors(IsLowPower) : null);
+        _services.Performance.SetPace(this, wanted ? WidgetPace.Sensors(IsLowPower) : null);
         if (wanted == _listening) return;
         _listening = wanted;
         if (wanted) _services.Performance.Updated += OnPerformance;

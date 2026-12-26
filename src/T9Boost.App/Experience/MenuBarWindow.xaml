@@ -1,0 +1,53 @@
+<Window x:Class="T9Boost.App.Experience.MenuBarWindow" x:ClassModifier="internal" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="T9Boost - Barra superior"
+        WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent" Topmost="True"
+        ShowInTaskbar="False" ShowActivated="False" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" FontFamily="{StaticResource UiFont}">
+    <Window.Resources>
+        <Style x:Key="BarButton" TargetType="Button">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent"><Border x:Name="Root" Background="Transparent" CornerRadius="6" Margin="0,2" Padding="{TemplateBinding Padding}"><ContentPresenter VerticalAlignment="Center" /></Border></Border>
+                        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Root" Property="Background" Value="{DynamicResource GlassHover}" /></Trigger></ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="BarGlyph" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource IconFont}" /><Setter Property="FontSize" Value="14" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
+    </Window.Resources>
+    <Grid x:Name="Root">
+        <Border x:Name="Backdrop" />
+        <Border x:Name="Tone" />
+        <DockPanel Margin="8,0" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <TextBlock FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource Text}" Text="{Binding System}" Visibility="{Binding System, Converter={StaticResource Show}}" />
+                <Button Style="{StaticResource BarButton}" Command="{Binding OpenControlCenterCommand}" IsEnabled="{Binding HasControlCenter}" Padding="6,0" AutomationProperties.Name="Conexões, bateria e volume">
+                    <StackPanel Orientation="Horizontal">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,10,0" ToolTip="Bateria" Visibility="{Binding BatteryText, Converter={StaticResource Show}}"><TextBlock FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center" Text="{Binding BatteryText}" /><TextBlock Style="{StaticResource BarGlyph}" Text="{Binding BatteryGlyph}" /></StackPanel>
+                        <TextBlock Style="{StaticResource BarGlyph}" Margin="0,0,10,0" Text="&#xE702;" ToolTip="Bluetooth ligado" Visibility="{Binding Bluetooth, Converter={StaticResource Show}}" />
+                        <TextBlock Style="{StaticResource BarGlyph}" Text="{Binding NetworkGlyph}" ToolTip="{Binding NetworkTip}" />
+                        <TextBlock Style="{StaticResource BarGlyph}" Margin="10,0,0,0" Text="{Binding VolumeGlyph}" ToolTip="{Binding VolumeTip}" Visibility="{Binding HasVolume, Converter={StaticResource Show}}" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource BarButton}" Command="{Binding OpenSpotlightCommand}" Visibility="{Binding HasSpotlight, Converter={StaticResource Show}}" ToolTip="Pesquisar" AutomationProperties.Name="Pesquisar"><TextBlock Style="{StaticResource BarGlyph}" Text="&#xE721;" /></Button>
+                <Button Style="{StaticResource BarButton}" Command="{Binding OpenControlCenterCommand}" Visibility="{Binding HasControlCenter, Converter={StaticResource Show}}" ToolTip="Central de controle" AutomationProperties.Name="Central de controle"><TextBlock Style="{StaticResource BarGlyph}" Text="&#xE9E9;" /></Button>
+                <Button Style="{StaticResource BarButton}" Command="{Binding OpenNotificationsCommand}" ToolTip="Notificações e calendário" AutomationProperties.Name="Notificações e calendário">
+                    <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" Text="{Binding Date}" Visibility="{Binding ShowDate, Converter={StaticResource Show}}" /><TextBlock FontWeight="SemiBold" Text="{Binding Clock}" /></StackPanel>
+                </Button>
+            </StackPanel>
+            <Button x:Name="LogoButton" Style="{StaticResource BarButton}" Command="{Binding OpenLogoCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" AutomationProperties.Name="Menu do T9Boost">
+                <Image Source="/Assets/logo.png" Width="17" Height="17" RenderOptions.BitmapScalingMode="HighQuality" />
+            </Button>
+            <Button x:Name="AppButton" Style="{StaticResource BarButton}" FontWeight="Bold" Command="{Binding OpenWindowCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" Content="{Binding App}" AutomationProperties.Name="Janela em uso" />
+            <ItemsControl x:Name="AppMenus" ItemsSource="{Binding Menus}" Focusable="False" ClipToBounds="True">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate><Button Style="{StaticResource BarButton}" Content="{Binding Text}" Command="{Binding DataContext.OpenMenuCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" /></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DockPanel>
+    </Grid>
+</Window>

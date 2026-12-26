@@ -167,6 +167,7 @@ public sealed record ChangeRow(SettingChange Change)
         ChangeKind.Power => $"CPU Boost: {Change.Name}",
         ChangeKind.Cursor => $"Cursor do mouse: {Change.Name}",
         ChangeKind.Fans => "Fan Boost: ventoinhas sob controle do T9Boost",
+        ChangeKind.Theme => $"{Change.Name} do Windows, ligado na central de controle",
         _ => $"{Change.Name}: não abre mais com o Windows",
     };
 }
@@ -236,6 +237,14 @@ public sealed partial class RecoveryViewModel(AppServices services, IUserInterfa
                 Services.Settings.Update(s => s with { Cursor = new() });
                 Ui.Notify("Cursor original restaurado.", NoticeKind.Success);
             });
+            Reload();
+            return;
+        }
+
+        if (change.Kind == ChangeKind.Theme)
+        {
+            if (Windows.Glass.WindowsInterface.RestoreTheme(change, Services.Changes)) Ui.Notify("Tema anterior do Windows restaurado.", NoticeKind.Success);
+            else Ui.Notify("O Windows não confirmou a troca. Ajuste em Configurações do Windows > Personalização > Cores.", NoticeKind.Error);
             Reload();
             return;
         }

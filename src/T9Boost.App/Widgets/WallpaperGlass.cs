@@ -5,6 +5,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using T9Boost.App.Services;
 using T9Boost.Core.Common;
+using T9Boost.Core.Experience;
 using T9Boost.Core.Performance;
 using T9Boost.Windows.Desktop;
 
@@ -23,17 +24,30 @@ internal sealed class WallpaperGlass
     /// <summary>Pedaço desfocado do papel de parede sob esta área, em pixels da tela.</summary>
     public Brush Behind(ScreenArea screen, NativeRect area)
     {
+        var (picture, box) = Find(screen, area);
+        var brush = new ImageBrush(picture) { ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill, Viewbox = box };
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>Luz média do papel de parede nesta área, para escolher entre texto claro e escuro.</summary>
+    public double Luminance(ScreenArea screen, NativeRect area)
+    {
+        var (picture, box) = Find(screen, area);
+        int left = Math.Clamp((int)box.X, 0, picture.PixelWidth - 1), top = Math.Clamp((int)box.Y, 0, picture.PixelHeight - 1);
+        var cut = new Int32Rect(left, top, Math.Clamp((int)Math.Ceiling(box.Width), 1, picture.PixelWidth - left), Math.Clamp((int)Math.Ceiling(box.Height), 1, picture.PixelHeight - top));
+        var data = new byte[cut.Width * cut.Height * 4];
+        picture.CopyPixels(cut, data, cut.Width * 4, 0);
+        return LiquidGlass.Luminance(new(data, cut.Width, cut.Height));
+    }
+
+    private (BitmapSource Picture, Rect Box) Find(ScreenArea screen, NativeRect area)
+    {
         var bounds = Screens.BoundsOf(screen.Id);
         if (bounds.Width <= 0) bounds = new() { Left = screen.Left, Top = screen.Top, Right = screen.Right, Bottom = screen.Bottom };
         if (!_ready.TryGetValue(screen.Id, out var ready) || !Same(ready.Bounds, bounds)) _ready[screen.Id] = ready = Render(DesktopProbe.Wallpaper(screen), bounds);
         var scale = ready.Picture.PixelWidth / (double)bounds.Width;
-        var brush = new ImageBrush(ready.Picture)
-        {
-            ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill,
-            Viewbox = new Rect((area.Left - bounds.Left) * scale, (area.Top - bounds.Top) * scale, Math.Max(1, area.Width * scale), Math.Max(1, area.Height * scale)),
-        };
-        brush.Freeze();
-        return brush;
+        return (ready.Picture, new Rect((area.Left - bounds.Left) * scale, (area.Top - bounds.Top) * scale, Math.Max(1, area.Width * scale), Math.Max(1, area.Height * scale)));
     }
 
     /// <summary>Descarta o que ficou diferente do papel de parede atual. Verdadeiro se algum mudou.</summary>

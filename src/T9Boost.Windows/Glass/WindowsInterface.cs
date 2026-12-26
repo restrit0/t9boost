@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using T9Boost.Core.Common;
 using T9Boost.Core.Glass;
+using T9Boost.Core.Recovery;
 
 namespace T9Boost.Windows.Glass;
 
@@ -37,9 +38,53 @@ public static unsafe partial class WindowsInterface
         set
         {
             using (var key = Registry.CurrentUser.CreateSubKey(Personalize)) key.SetValue("EnableTransparency", value, RegistryValueKind.DWord);
-            const uint settingChange = 0x001A, abortIfHung = 2;
-            fixed (char* area = "ImmersiveColorSet") _ = SendMessageTimeout(0xFFFF, settingChange, 0, (nint)area, abortIfHung, 2000, out _);
+            AnnounceColors();
         }
+    }
+
+    /// <summary>
+    /// Troca entre o tema claro e o escuro, como em Configurações > Cores. O tema de antes fica registrado na primeira troca, para o
+    /// T9Recovery poder voltar a ele; voltar por conta própria encerra o registro.
+    /// </summary>
+    /// <returns>Se o Windows guardou a mudança.</returns>
+    public static bool SetDark(bool dark, ChangeStore changes)
+    {
+        var before = ColorModes;
+        var wanted = dark ? "0,0" : "1,1";
+        if (before == wanted) return true;
+        var recorded = changes.Active().FirstOrDefault(c => c.Kind == ChangeKind.Theme);
+        recorded ??= changes.Add(ChangeKind.Theme, dark ? "Tema escuro" : "Tema claro", "Tema do Windows", before, wanted);
+        Write(wanted);
+        if (ColorModes == recorded.Original) changes.MarkReverted(recorded.Id);
+        return IsDark == dark;
+    }
+
+    /// <summary>Volta ao tema registrado. Um valor que não existia deixa de existir.</summary>
+    public static bool RestoreTheme(SettingChange change, ChangeStore changes)
+    {
+        if (change.Kind != ChangeKind.Theme || change.Original.Split(',') is not [("0" or "1" or ""), ("0" or "1" or "")]) return false;
+        Write(change.Original);
+        if (ColorModes != change.Original) return false;
+        changes.MarkReverted(change.Id);
+        return true;
+    }
+
+    /// <summary>Tema dos aplicativos e o da barra de tarefas, nesta ordem.</summary>
+    private static string ColorModes => $"{Read("AppsUseLightTheme")},{Read("SystemUsesLightTheme")}";
+
+    private static void Write(string modes)
+    {
+        using (var key = Registry.CurrentUser.CreateSubKey(Personalize))
+            foreach (var (name, value) in new[] { "AppsUseLightTheme", "SystemUsesLightTheme" }.Zip(modes.Split(',')))
+                if (value.Length == 0) key.DeleteValue(name, throwOnMissingValue: false);
+                else key.SetValue(name, value == "1" ? 1 : 0, RegistryValueKind.DWord);
+        AnnounceColors();
+    }
+
+    private static void AnnounceColors()
+    {
+        const uint settingChange = 0x001A, abortIfHung = 2;
+        fixed (char* area = "ImmersiveColorSet") _ = SendMessageTimeout(0xFFFF, settingChange, 0, (nint)area, abortIfHung, 2000, out _);
     }
 
     /// <summary>Ao entrar no Windows, o T9Boost liga o efeito e sai; nada dele fica aberto por causa disso.</summary>

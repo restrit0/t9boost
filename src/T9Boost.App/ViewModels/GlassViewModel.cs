@@ -339,7 +339,7 @@ public sealed partial class GlassViewModel : PageViewModel
         await ReloadAsync();
     }
 
-    private async Task ChangeAsync(GlassSettings wanted)
+    internal async Task ChangeAsync(GlassSettings wanted)
     {
         if (!IsOn || Services.Glass.HeldByGame)
         {

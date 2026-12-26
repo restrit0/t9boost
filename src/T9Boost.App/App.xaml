@@ -17,6 +17,7 @@
                 <ResourceDictionary Source="Views/FanBoost.xaml" />
                 <ResourceDictionary Source="Views/CpuBoost.xaml" />
                 <ResourceDictionary Source="Views/Personalization.xaml" />
+                <ResourceDictionary Source="Views/Experience.xaml" />
                 <ResourceDictionary Source="Views/Recovery.xaml" />
                 <ResourceDictionary Source="Views/System.xaml" />
             </ResourceDictionary.MergedDictionaries>

@@ -38,6 +38,7 @@ T9Boost.Core  (regras, sem dependência do Windows)
 - **Widgets** (`Widgets`): no Core, preferências, posição, ritmo e leitura da previsão. No Windows, `DesktopProbe` (papel de parede, cobertura e camadas) e `MediaSession`. No aplicativo, `WidgetController` abre as janelas e divide uma única leitura entre todos. Detalhes em [docs/WIDGETS.md](docs/WIDGETS.md).
 - **Windows Glass** (`Glass`): no Core, o catálogo fechado de módulos com hashes, os estilos de cada nível e as regras de jogo e de travamento. No Windows, `GlassManager` baixa, liga, confirma e desfaz pelo Windhawk; `GlassService` liga isso a jogos, tema e T9Recovery. Detalhes em [docs/WINDOWS-GLASS.md](docs/WINDOWS-GLASS.md).
 - **Cursor** (`Cursors`): no Core, desenho, leitura estrita de `.cur` e `.ani` e `CursorManager`, que aplica, confere e desfaz. No Windows, `WindowsCursorSystem` lê e grava o registro. Detalhes em [docs/CURSOR.md](docs/CURSOR.md).
+- **macOS Experience** (`Experience`, `Search`): no Core, preferências, temas, cantos, cálculo do vidro e a parte da pesquisa que não depende do Windows. No Windows (`Desktop`), `EdgeBar` reserva o topo da tela, `ClassicMenu` lê menus, `WirelessRadios`, `AudioVolume` e `ScreenBrightness` controlam o aparelho, e `FileIndex` consulta o índice do Windows. No aplicativo, `ExperienceController` abre e fecha tudo. Detalhes em [docs/MACOS.md](docs/MACOS.md).
 - **Atualizações** (`Updates`): verificação Sigstore e retorno à versão anterior.
 
 ## Dados locais
