@@ -53,13 +53,6 @@ internal sealed partial class GlassSelfTest
         var clear = await ShowAsync(glass with { Dock = dock with { Opacity = 0, Blur = 15 } }, "pastas_0_desfoque").ConfigureAwait(false);
         Check(clear.Through > blurred.Through && clear.Edge < 0.5, $"pastas: opacidade 0% com desfoque ({clear})");
 
-        foreach (var (state, flags) in new[] { (1, 0), (1, 2), (2, 0), (2, 2), (3, 0), (3, 2), (4, 0), (4, 2) })
-        {
-            FolderWindows.Probe(state, flags, 0x731F1F1F);
-            await Task.Delay(500).ConfigureAwait(false);
-            await ViewAsync($"sonda_{state}_{flags}").ConfigureAwait(false);
-        }
-
         // Uma pasta aberta depois, sem nenhum aviso do T9Boost, já aparece com o fundo escolhido.
         await ApplyWithFoldersAsync(_settings with { Dock = dock.Preset(TaskbarMode.Transparent, GlassLevel.Light) }, "pastas transparentes").ConfigureAwait(false);
         await CloseFoldersAsync().ConfigureAwait(false);
@@ -135,10 +128,20 @@ internal sealed partial class GlassSelfTest
             SetWindowPos(new WindowInteropHelper(window).Handle, folder, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
             return window;
         });
-        await Task.Delay(1500).ConfigureAwait(false);
-        var view = Look();
+        // O desfoque pode demorar a perceber a janela que acabou de aparecer atrás: a leitura que vale é a última, e as outras ficam no relatório.
+        List<string> readings = [];
+        FolderView view = null!;
+        foreach (var wait in new[] { 1500, 2500, 4000 })
+        {
+            await Task.Delay(wait).ConfigureAwait(false);
+            readings.Add((view = Look()).ToString());
+        }
+
+        SetWindowPos(folder, 0, FolderLeft + 2, FolderTop, FolderWidth, FolderHeight, 0x0004 | 0x0010);
+        await Task.Delay(1000).ConfigureAwait(false);
+        readings.Add("depois de mover: " + Look());
         await _interface.InvokeAsync(back.Close);
-        _measures[name] = view.ToString();
+        _measures[name] = readings;
         return view;
 
         static FolderView Look()

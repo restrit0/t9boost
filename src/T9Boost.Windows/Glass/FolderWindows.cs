@@ -25,13 +25,6 @@ public static unsafe partial class FolderWindows
         return painted;
     }
 
-    public static void Probe(int state, int flags, uint color)
-    {
-        var policy = new Accent { State = state, Flags = flags, Color = color };
-        var data = new CompositionData { Attribute = 19, Data = &policy, Size = (nuint)sizeof(Accent) };
-        foreach (var window in Marked()) _ = SetWindowCompositionAttribute(window, &data);
-    }
-
     public static bool IsAnyOpen => FindWindowEx(0, 0, "CabinetWClass", null) != 0;
 
     /// <summary>Janelas de pastas em que o módulo está atuando agora.</summary>
