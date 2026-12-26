@@ -160,7 +160,7 @@ public static partial class Program
             return true;
         }
 
-        ViewModels.UpdatesViewModel.Launch(previous);
+        ViewModels.UpdatesViewModel.Launch(previous).Dispose();
         return true;
     }
 

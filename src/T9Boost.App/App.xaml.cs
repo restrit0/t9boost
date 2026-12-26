@@ -169,9 +169,12 @@ public partial class App : Application
         Shutdown();
     }
 
+    /// <summary>O instalador da nova versão está aberto: quando ele pedir, o T9Boost fecha sem perguntar.</summary>
+    internal bool IsUpdating { get; set; }
+
     private async Task QuitAsync()
     {
-        if (_main is { IsAnyBusy: true })
+        if (!IsUpdating && _main is { IsAnyBusy: true })
         {
             ShowWindow();
             if (!await _main.ConfirmAsync(new("Encerrar o T9Boost?", "Há uma operação em andamento. Se você encerrar agora, o arquivo atual ficará no local original ou será recuperado na próxima abertura.", [], "Encerrar", Danger: true))) return;

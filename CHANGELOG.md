@@ -2,6 +2,11 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.21
+
+- **Atualizou, abriu**: o T9Boost volta a abrir sozinho no fim da atualização, mesmo que ela não possa ser concluída. Com um jogo aberto, ele volta na bandeja.
+- Se você recusar o aviso do Windows, o T9Boost **continua aberto** e avisa que nada mudou.
+
 ## 0.1.0-beta.20
 
 **CS2 Boost: otimização do Counter-Strike 2 com prova**

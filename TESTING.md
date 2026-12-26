@@ -31,7 +31,7 @@ Rodam em Windows Server 2025 x64, uma máquina virtual descartável. Um teste re
 | Cursor | Os seis estilos aplicados e lidos de volta no Windows, tamanho gravado e aceito pelo Windows, importação, arquivo inválido, troca feita por fora e restauração exata pelo T9Recovery | autoteste do aplicativo e `T9Boost.Core.Tests` |
 | Interface | Todas as páginas nos dois temas e em dois tamanhos, falhas de vinculação, ciclo de quarentena e restauração | autoteste do aplicativo |
 | Consumo | Menos de 100 MB e menos de 1% de CPU na bandeja | autoteste do aplicativo |
-| Instalador | Instalação interrompida, instalação, atualização com o aplicativo aberto, atualização com um jogo aberto e sendo medido, e desinstalação | `tests/instalador` |
+| Instalador | Instalação interrompida, instalação, atualização com o aplicativo aberto, atualização com um jogo aberto e sendo medido, reabertura do T9Boost depois de atualizar e depois de uma atualização que falhou, e desinstalação | `tests/instalador` |
 | Publicação | O verificador do aplicativo aceita os arquivos antes e depois de publicados | `release.yml` |
 
 Resultados de cada versão em [docs/RELATORIO-DE-TESTES.md](docs/RELATORIO-DE-TESTES.md).
@@ -69,7 +69,7 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Análise com centenas de milhares de arquivos
 - [ ] Limpeza com Chrome, Discord, Spotify, Claude e Adobe realmente instalados
 - [ ] Aviso do SmartScreen na instalação
-- [ ] Atualização da versão instalada para a próxima publicada, também com um jogo aberto
+- [ ] Atualização da versão instalada para a próxima publicada, também com um jogo aberto, com o T9Boost voltando a abrir sozinho depois do aviso do Windows (as máquinas do pipeline têm esse aviso desligado)
 
 Sugestão de roteiro: abra o T9Boost, faça o diagnóstico, exporte o relatório, ative a simulação em **Configurações**, analise os arquivos antigos e, só depois, mova poucos arquivos sem importância e restaure-os.
 

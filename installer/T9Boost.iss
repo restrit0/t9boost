@@ -60,10 +60,7 @@ Name: "{autodesktop}\T9Boost"; Filename: "{app}\T9Boost.exe"; Comment: "Otimize 
 ; Em uma atualização pelo aplicativo, vale o que o usuário escolheu nas Configurações, e não a opção marcada na instalação.
 Filename: "{app}\T9Boost.exe"; Parameters: "--ativar-inicializacao"; Flags: runasoriginaluser runhidden; Tasks: inicializacao; Check: not IniciadoPeloT9Boost
 Filename: "{app}\T9Boost.exe"; Description: "Abrir o T9Boost"; Flags: nowait postinstall skipifsilent runasoriginaluser
-; Atualização iniciada pelo próprio aplicativo: abre de novo ao terminar.
-Filename: "{app}\T9Boost.exe"; Flags: nowait skipifnotsilent runasoriginaluser; Check: IniciadoPeloT9Boost and not ComJogoAberto
-; Com um jogo aberto, volta na bandeja para não tirar o foco dele.
-Filename: "{app}\T9Boost.exe"; Parameters: "--segundo-plano"; Flags: nowait skipifnotsilent runasoriginaluser; Check: IniciadoPeloT9Boost and ComJogoAberto
+; Em uma atualização iniciada pelo próprio aplicativo, quem o abre de novo é DeinitializeSetup, mesmo que a instalação falhe.
 
 [UninstallRun]
 ; Devolve a aparência original do Windows e apaga o Windhawk baixado pelo T9Boost. O do usuário não é tocado.
@@ -131,6 +128,70 @@ begin
     Result := ''
   else
     Result := 'O T9Boost ainda está aberto, provavelmente com uma operação em andamento. Conclua ou cancele a operação, feche o T9Boost e tente novamente. Nada foi alterado.';
+end;
+
+function EsperarT9Boost: Boolean;
+var
+  Tentativa: Integer;
+begin
+  Tentativa := 0;
+  while not CheckForMutexes('T9Boost') and (Tentativa < 40) do
+  begin
+    Sleep(500);
+    Tentativa := Tentativa + 1;
+  end;
+  { Abrir e fechar em seguida não conta como aberto. }
+  if CheckForMutexes('T9Boost') then
+    Sleep(3000);
+  Result := CheckForMutexes('T9Boost');
+end;
+
+{ Quem autorizou o aviso do Windows pode ter usado a senha de outra conta. O Explorador abriria o T9Boost nela. }
+function MesmaConta: Boolean;
+begin
+  Result := CompareText(ExpandConstant('{param:T9CONTA|}'), GetUserNameString) = 0;
+  if ExpandConstant('{param:T9CONTA|}') = '' then
+    Result := True;
+end;
+
+{ Atualização iniciada pelo T9Boost: ele sempre volta a abrir, com a versão nova ou, se algo falhou, com a que ficou.
+  Quem abre é o Explorador do Windows, que o executa na conta e com os direitos comuns do usuário. Se ele não abrir, vale o caminho do
+  próprio instalador. Repetir não duplica: o T9Boost só aceita uma instância. }
+procedure DeinitializeSetup;
+var
+  Pasta, Programa, Opcoes, Atalho: String;
+  Codigo: Integer;
+begin
+  if not IniciadoPeloT9Boost or CheckForMutexes('T9Boost') then
+    Exit;
+  if not RegQueryStringValue(HKLM64, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6C2E3F0B-7D0A-4B7E-9C55-2F4C1B7E9A19}_is1', 'InstallLocation', Pasta) then
+    Exit;
+  Pasta := RemoveBackslashUnlessRoot(Pasta);
+  Programa := Pasta + '\T9Boost.exe';
+  if not FileExists(Programa) then
+    Exit;
+  { Com um jogo aberto, volta na bandeja para não tirar o foco dele. }
+  if ComJogoAberto then
+    Opcoes := '--segundo-plano';
+  Atalho := Pasta + '\Reabrir T9Boost.lnk';
+  try
+    { O Explorador não recebe parâmetros para o programa; um atalho os leva. }
+    CreateShellLink(Atalho, 'T9Boost', Programa, Opcoes, Pasta, '', 0, SW_SHOWNORMAL);
+    if MesmaConta and Exec(ExpandConstant('{win}\explorer.exe'), '"' + Atalho + '"', '', SW_SHOWNORMAL, ewNoWait, Codigo) and EsperarT9Boost then
+      Log('T9Boost aberto de novo pelo Explorador.')
+    else
+    begin
+      Log('O T9Boost não foi aberto pelo Explorador. Tentando pelo instalador.');
+      ExecAsOriginalUser(Programa, Opcoes, Pasta, SW_SHOWNORMAL, ewNoWait, Codigo);
+      if EsperarT9Boost then
+        Log('T9Boost aberto de novo pelo instalador.')
+      else
+        Log('O T9Boost não abriu.');
+    end;
+  except
+    Log('Reabertura do T9Boost: ' + GetExceptionMessage);
+  end;
+  DeleteFile(Atalho);
 end;
 
 function InitializeUninstall: Boolean;

@@ -230,17 +230,25 @@ public sealed partial class UpdatesViewModel(AppServices services, IUserInterfac
             await KeepCurrentVersionAsync(cancellation);
             Services.Updates.TrimCache(AppServices.Version, release.Version);
             Services.UpdateMarker.Write(new(AppServices.Version.ToString(), release.Version.ToString()));
+            // O T9Boost continua aberto até o instalador, já autorizado, pedir que ele feche. Assim, recusar o aviso do Windows não o encerra.
+            var app = (App)Application.Current;
             try
             {
-                Launch(installer, playing: Services.Guard.RunningGame is not null);
+                app.IsUpdating = true;
+                ProgressText = "Aguardando a sua autorização no aviso do Windows";
+                using var process = Launch(installer, playing: Services.Guard.RunningGame is not null);
+                await process.WaitForExitAsync(cancellation);
+                throw new UpdateException("A atualização não foi instalada: a autorização do Windows não foi concedida ou o instalador não pôde continuar.");
             }
             catch
             {
                 Services.UpdateMarker.Clear();
                 throw;
             }
-
-            ((App)Application.Current).Quit();
+            finally
+            {
+                app.IsUpdating = false;
+            }
         });
     }
 
@@ -261,11 +269,12 @@ public sealed partial class UpdatesViewModel(AppServices services, IUserInterfac
     }
 
     /// <param name="playing">Com um jogo aberto, nem o instalador nem o T9Boost mostram janela.</param>
-    internal static void Launch(VerifiedInstaller installer, bool playing = false)
+    /// <returns>O instalador em execução. Ele só termina depois da instalação, inclusive a parte com administrador.</returns>
+    internal static Process Launch(VerifiedInstaller installer, bool playing = false)
     {
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(installer.Path, $"{(playing ? "/VERYSILENT /T9JOGO=1" : "/SILENT")} /SUPPRESSMSGBOXES /NORESTART /T9UPDATE=1") { UseShellExecute = true });
+            return Process.Start(new ProcessStartInfo(installer.Path, $"{(playing ? "/VERYSILENT /T9JOGO=1" : "/SILENT")} /SUPPRESSMSGBOXES /NORESTART /T9UPDATE=1 /T9CONTA=\"{Environment.UserName}\"") { UseShellExecute = true }) ?? throw new UpdateException("O instalador não pôde ser iniciado.");
         }
         catch (System.ComponentModel.Win32Exception e)
         {

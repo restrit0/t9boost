@@ -12,6 +12,8 @@
 
 Se o T9Boost estiver aberto, o instalador pede que ele feche e espera até 30 segundos. Se houver uma operação em andamento, a instalação para sem alterar nada. Pasta, atalhos, configurações, histórico e quarentena são mantidos.
 
+Quando a atualização parte do próprio T9Boost, ele continua aberto até você responder ao aviso do Windows e **sempre volta a abrir** no fim, mesmo que a instalação falhe. Quem o abre é o Explorador, para ele não herdar os direitos de administrador do instalador. Com um jogo aberto, ele volta na bandeja.
+
 ## Desinstalação
 
 Configurações e histórico só são removidos se você confirmar. **A quarentena nunca é removida**: restaure ou exclua os itens antes, ou reinstale o T9Boost depois para recuperá-los.

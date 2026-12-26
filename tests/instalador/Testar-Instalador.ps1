@@ -86,6 +86,15 @@ Conferir (Aguardar { EmExecucao }) 'reabre o T9Boost ao terminar'
 Start-Sleep 5
 Conferir (EmExecucao) 'continua aberto'
 Conferir ($null -eq (Inicializacao)) 'atualizar não religa a inicialização que o usuário desligou'
+Conferir (Aguardar { -not (Test-Path (Join-Path $pasta '*.lnk')) }) 'o atalho usado para reabrir não fica para trás'
+
+Write-Host '== Atualização que não pôde ser concluída'
+# Outra parte do T9Boost em uso impede a troca dos arquivos: o aplicativo já fechou e precisa voltar.
+$trava = [Threading.Mutex]::new($false, 'T9BoostGlass')
+$anterior = (Get-Process T9Boost).Id
+Conferir ((Executar $Instalador '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/T9UPDATE=1', "/LOG=$registroDeInstalacao") -ne 0) 'a instalação para sem alterar nada'
+Conferir (Aguardar { (EmExecucao) -and (Get-Process T9Boost).Id -ne $anterior }) 'o T9Boost volta a abrir mesmo assim'
+$trava.Dispose()
 
 Write-Host '== Quem já usava uma versão sem a opção de abrir o painel com o Windows'
 [void](Executar $executavel '--encerrar')
@@ -131,6 +140,7 @@ Conferir ($null -eq (Get-Process -Id $medidor -ErrorAction SilentlyContinue)) 'o
 Conferir (Aguardar { (EmExecucao) -and (Get-Process T9Boost).Id -ne $anterior }) 'reabre o T9Boost'
 Conferir (Aguardar { $null -ne (Get-Process PresentMon -ErrorAction SilentlyContinue) }) 'volta a medir o mesmo jogo'
 Conferir ((Get-Process T9Boost).MainWindowHandle -eq 0) 'não abre janela sobre o jogo'
+Conferir (Select-String -Path $registroDeInstalacao -Pattern 'aberto de novo pelo Explorador' -Quiet) 'reaberto pelo Explorador, com os direitos comuns do usuário'
 Stop-Process -Id $partida.Id
 
 Write-Host '== Driver de temperatura instalado pelo T9Boost'
