@@ -45,6 +45,17 @@ public static unsafe partial class WindowsInterface
         }
     }
 
+    /// <summary>O Windows está desenhando materiais transparentes. A economia de energia também os desliga, com os efeitos ligados nas configurações.</summary>
+    public static bool HasEffects
+    {
+        get
+        {
+            if (Transparency == 0) return false;
+            using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Power");
+            return key?.GetValue("EnergySaverState") is not 1 && !(GetSystemPowerStatus(out var power) != 0 && power.Saver != 0);
+        }
+    }
+
     /// <summary>Volta ao tema registrado. Um valor que não existia deixa de existir.</summary>
     public static bool RestoreTheme(SettingChange change, ChangeStore changes)
     {
@@ -66,6 +77,16 @@ public static unsafe partial class WindowsInterface
                 else key.SetValue(name, value == "1" ? 1 : 0, RegistryValueKind.DWord);
         AnnounceColors();
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PowerStatus
+    {
+        public byte Line, Battery, Percent, Saver;
+        public int Seconds, FullSeconds;
+    }
+
+    [LibraryImport("kernel32.dll")]
+    private static partial int GetSystemPowerStatus(out PowerStatus status);
 
     private static void AnnounceColors()
     {

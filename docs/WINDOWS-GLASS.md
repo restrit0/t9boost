@@ -70,19 +70,20 @@ O painel de desempenho usa o mesmo fundo da barra, lido das mesmas preferências
 | Na barra | No painel |
 | --- | --- |
 | Opacidade de 0% a 100% | A mesma, só no fundo |
-| Desfoque de 15 px para cima | O desfoque do Windows, inteiro |
-| Desfoque de 1 a 14 px | O mesmo desfoque, misturado ao fundo nítido na proporção |
+| Desfoque de 1 a 60 px | O mesmo desfoque, com a mesma intensidade |
 | Desfoque em 0 | Sem desfoque |
 | Transparente e Só ícones | Sem fundo |
 | Dock escuro | O mesmo tom, nos dois temas |
+| Borda clara, só na barra flutuante | A mesma, só quando a barra a tem |
 | Tema claro da barra | Fundo claro com textos escuros |
 | Altura, cantos, margens e ícones | Não mudam o painel |
 | Original do Windows, ou Windows Glass desativado | Aparência original, com a opacidade escolhida em Configurações |
 
 - **Na hora**: cada ajuste na página aparece no painel antes de Aplicar. Descartar, sair da página ou uma falha ao aplicar devolvem o que está em vigor. Tudo chega por eventos, sem consultas em intervalos.
-- **Como o desfoque é feito**: uma janela vazia do próprio T9Boost fica logo abaixo do painel, com o pincel de fundo do compositor do Windows (`CreateHostBackdropBrush`). Não há captura de tela, processo novo nem código em outro programa. A janela só existe enquanto há desfoque. Implementação em `BackdropWindow`.
+- **Como o desfoque é feito**: uma janela vazia do próprio T9Boost fica logo abaixo do painel, com a mesma conta do módulo da barra: o pincel de fundo do compositor do Windows (`CreateBackdropBrush`) e um desfoque gaussiano do Direct2D (`BlurEffect`). Não há captura de tela, processo novo nem código em outro programa. A janela só existe enquanto há desfoque. Implementação em `BackdropWindow`.
+- **Prova de igualdade**: o ciclo do Windows Glass lê na tela a barra de verdade e o fundo do painel sobre a mesma imagem, ponto a ponto, em quatro ajustes.
 - **Sem suporte**: se o Windows recusar o efeito, o painel fica com a cor e a opacidade, e o motivo vai para o registro local.
-- **Efeitos de transparência desligados no Windows**: onde haveria desfoque, a cor fica inteira.
+- **Efeitos de transparência desligados no Windows**, ou economia de energia ligada: onde haveria desfoque, a cor fica inteira.
 - **Durante um jogo**, com a suspensão ligada, só o desfoque sai. Com ela desligada, ele continua e tem um custo na placa de vídeo, que só pode ser medido no seu computador.
 - **Windhawk que você já usava**: se a barra é personalizada por você nele, o painel mantém a aparência original.
 - Com pouca opacidade, a leitura depende do que estiver atrás.

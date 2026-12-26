@@ -103,7 +103,7 @@ internal sealed partial class SelfTest
 
             // Fechar e abrir o T9Boost: a aparência vem do que está gravado.
             await UseAsync(new DockSettings { Opacity = 45, Blur = 15 });
-            using (var reopened = new PanelGlass(services.Glass, services.Settings)) Expect(reopened.Fill == services.PanelGlass.Fill && reopened.Fill is { Opacity: 45, Blur: 1 }, "A aparência do painel não voltou ao reabrir.");
+            using (var reopened = new PanelGlass(services.Glass, services.Settings)) Expect(reopened.Fill == services.PanelGlass.Fill && reopened.Fill is { Opacity: 45, Blur: 15 }, "A aparência do painel não voltou ao reabrir.");
             services.Overlay.Close();
             services.Overlay.Open();
             await Task.Delay(700);
@@ -223,7 +223,7 @@ internal sealed partial class SelfTest
         page.DockOpacity = 80;
         Expect(services.PanelGlass.Fill is { Opacity: 80 }, "Mover a opacidade na página não mudou o painel na hora.");
         page.DockBlur = 20;
-        Expect(services.PanelGlass.Fill is { Opacity: 80, Blur: 1 } && Panel.Blur is not null, "Mover o desfoque na página não mudou o painel na hora.");
+        Expect(services.PanelGlass.Fill is { Opacity: 80, Blur: 20 } && Panel.Blur is not null, "Mover o desfoque na página não mudou o painel na hora.");
         Expect(services.Settings.Current.Glass.Dock is { Opacity: 45, Blur: 0 }, "A prévia gravou um ajuste que não foi aplicado.");
         await Task.Delay(300);
         Capture("painel-vidro-pagina");

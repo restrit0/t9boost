@@ -71,6 +71,6 @@ public sealed class PanelGlass : IDisposable
         if (_editing is null && !state.Active) return null;
         // Uma barra que o usuário já personalizava no Windhawk dele não segue os ajustes do T9Boost, e o painel não teria o que copiar.
         if (state.Host == GlassHostKind.Installed && !state.Created.Contains(GlassCatalog.Taskbar.Id)) return null;
-        return PanelFill.For(wanted, WindowsInterface.IsTaskbarDark, WindowsInterface.Transparency != 0, state.Suspended);
+        return PanelFill.For(wanted, WindowsInterface.IsTaskbarDark, WindowsInterface.HasEffects, state.Suspended);
     }
 }

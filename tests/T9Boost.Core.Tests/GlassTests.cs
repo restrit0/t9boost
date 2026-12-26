@@ -125,16 +125,16 @@ public sealed class GlassTests
     }
 
     [Theory]
-    [InlineData(TaskbarMode.Glass, 45, 15, true, 0x1F, 45, 1.0, true)]
-    [InlineData(TaskbarMode.Dock, 30, 0, true, 0x1F, 30, 0.0, true)]
-    [InlineData(TaskbarMode.Dock, 70, 40, false, 0xE6, 70, 1.0, true)]
-    [InlineData(TaskbarMode.DarkDock, 88, 0, true, 0x0B, 88, 0.0, false)]
-    [InlineData(TaskbarMode.DarkDock, 88, 0, false, 0x0B, 88, 0.0, false)] // Escuro também no tema claro, como a barra.
-    [InlineData(TaskbarMode.Glass, 0, 0, true, 0x1F, 0, 0.0, false)]
-    public void O_painel_recebe_a_cor_a_opacidade_e_o_desfoque_da_barra(TaskbarMode mode, int opacity, int blur, bool dark, int red, int expected, double strength, bool edge)
+    [InlineData(TaskbarMode.Glass, 45, 15, true, 0x1F, 45, 15, false)] // De ponta a ponta, a barra não tem borda.
+    [InlineData(TaskbarMode.Dock, 30, 0, true, 0x1F, 30, 0, true)]
+    [InlineData(TaskbarMode.Dock, 70, 40, false, 0xE6, 70, 40, true)]
+    [InlineData(TaskbarMode.DarkDock, 88, 0, true, 0x0B, 88, 0, false)]
+    [InlineData(TaskbarMode.DarkDock, 88, 0, false, 0x0B, 88, 0, false)] // Escuro também no tema claro, como a barra.
+    [InlineData(TaskbarMode.Glass, 0, 0, true, 0x1F, 0, 0, false)]
+    public void O_painel_recebe_a_cor_a_opacidade_e_o_desfoque_da_barra(TaskbarMode mode, int opacity, int blur, bool dark, int red, int expected, int amount, bool edge)
     {
         var fill = PanelFill.For(Bar(mode, opacity, blur), dark)!.Value;
-        Assert.Equal((red, expected, strength, edge), (fill.Red, fill.Opacity, fill.Blur, fill.HasEdge));
+        Assert.Equal((red, expected, amount, edge), (fill.Red, fill.Opacity, fill.Blur, fill.HasEdge));
         Assert.Equal(red < 128, fill.IsDark);
     }
 
@@ -144,7 +144,7 @@ public sealed class GlassTests
     public void Modos_sem_fundo_deixam_o_painel_sem_fundo(TaskbarMode mode)
     {
         var fill = PanelFill.For(new() { Enabled = true, Dock = new DockSettings().Preset(mode, GlassLevel.Balanced) }, true)!.Value;
-        Assert.Equal((0, 0.0, false), (fill.Opacity, fill.Blur, fill.HasEdge));
+        Assert.Equal((0, 0, false), (fill.Opacity, fill.Blur, fill.HasEdge));
     }
 
     [Fact]
@@ -165,11 +165,11 @@ public sealed class GlassTests
     public void Suspenso_perde_so_o_desfoque_e_sem_transparencia_do_Windows_fica_inteiro()
     {
         var bar = Bar(TaskbarMode.Glass, 45, 15);
-        Assert.Equal((45, 0.0), Read(PanelFill.For(bar, true, suspended: true)));
-        Assert.Equal((100, 0.0), Read(PanelFill.For(bar, true, transparency: false)));
-        Assert.Equal((45, 0.0), Read(PanelFill.For(Bar(TaskbarMode.Glass, 45, 0), true, transparency: false))); // Só opacidade não depende do Windows.
+        Assert.Equal((45, 0), Read(PanelFill.For(bar, true, suspended: true)));
+        Assert.Equal((100, 0), Read(PanelFill.For(bar, true, transparency: false)));
+        Assert.Equal((45, 0), Read(PanelFill.For(Bar(TaskbarMode.Glass, 45, 0), true, transparency: false))); // Só opacidade não depende do Windows.
 
-        static (int, double) Read(PanelFill? fill) => (fill!.Value.Opacity, fill.Value.Blur);
+        static (int, int) Read(PanelFill? fill) => (fill!.Value.Opacity, fill.Value.Blur);
     }
 
     [Fact]

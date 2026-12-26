@@ -136,7 +136,7 @@ public partial class OverlayWindow : Window
                 return;
             }
 
-            _backdrop.Strength = fill.Blur;
+            _backdrop.Amount = fill.Blur;
             _backdrop.Follow(_handle, Backdrop.CornerRadius.TopLeft * Zoom.ScaleX * VisualTreeHelper.GetDpi(this).DpiScaleX);
             if (created) LocalLog.Info("Painel com o desfoque do Windows.");
         }

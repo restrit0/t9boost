@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using T9Boost.Core.Common;
 
@@ -15,15 +16,17 @@ public sealed unsafe partial class BackdropWindow : IDisposable
     private const uint NoSize = 0x1, NoMove = 0x2, NoActivation = 0x10, Show = 0x40, Hide = 0x80, NoOwnerOrder = 0x200;
 
     // Identificadores e posições dos métodos conferidos nos metadados e cabeçalhos do SDK do Windows 10.0.22621.
-    private static readonly Guid Compositor = new("b403ca50-7f8c-4e83-985f-cc45060036d8"), Compositor3 = new("c9dd8ef0-6eb1-4e3c-a658-675d9c64d4ab"), Compositor7 = new("d3483fad-9a12-53ba-bfc8-88b7ff7977c6"),
+    private static readonly Guid Compositor = new("b403ca50-7f8c-4e83-985f-cc45060036d8"), Compositor2 = new("735081dc-5e24-45da-a38f-e32cc349a9a0"), Compositor7 = new("d3483fad-9a12-53ba-bfc8-88b7ff7977c6"),
         DesktopInterop = new("29e691fa-4567-4dca-b319-d0f207eb6807"), Target = new("a1bea8ba-d726-4663-8129-6b5e7927ffa6"), VisualId = new("117e202d-a859-4c89-873b-c2aa566788e3"),
-        SpriteId = new("08e05581-1ad1-4f97-9757-402d76e4233b"), Brush = new("ab0d7608-30c0-40e9-b568-b60a6bd1fb46"), Clip = new("1ccd2a52-cfc7-4ace-9983-146bb8eb6a3c"), Closable = new("30d5a829-7fa4-4026-83bb-d75bae4ea99e");
+        SpriteId = new("08e05581-1ad1-4f97-9757-402d76e4233b"), Brush = new("ab0d7608-30c0-40e9-b568-b60a6bd1fb46"), Clip = new("1ccd2a52-cfc7-4ace-9983-146bb8eb6a3c"), Closable = new("30d5a829-7fa4-4026-83bb-d75bae4ea99e"),
+        EffectBrush = new("bf7f795e-83cc-44bf-a447-3e3c071789ec"), SourceParameters = new("b3d9f276-aba3-4724-acf3-d0397464db1c"), EffectSource = new("2d8f9ddc-4339-4eb9-9216-f9deb75658a2");
 
     /// <summary>Exigida pelo compositor nesta linha. Fica até o fim do aplicativo.</summary>
     [ThreadStatic] private static nint _queue;
 
     private nint _window, _compositor, _target, _visual;
-    private (int Width, int Height, float Radius) _shape;
+    private (int Width, int Height, float Radius, float Scale) _shape;
+    private float _amount = -1;
 
     private BackdropWindow()
     {
@@ -49,12 +52,14 @@ public sealed unsafe partial class BackdropWindow : IDisposable
         }
     }
 
-    /// <summary>De 0 a 1: abaixo de 1, o desfoque se mistura ao que está atrás, nítido.</summary>
-    public double Strength
+    /// <summary>Intensidade do desfoque, na mesma medida e com a mesma conta do módulo que desenha a barra de tarefas.</summary>
+    public int Amount
     {
         set
         {
-            if (_visual != 0) Check(((delegate* unmanaged[Stdcall]<nint, float, int>)Method(_visual, 23))(_visual, (float)Math.Clamp(value, 0, 1)));
+            if (_visual == 0 || _amount == value) return;
+            Paint(value);
+            _amount = value;
         }
     }
 
@@ -65,7 +70,7 @@ public sealed unsafe partial class BackdropWindow : IDisposable
         if (_window == 0 || GetWindowRect(above, out var r) == 0) return;
         int width = r.Right - r.Left, height = r.Bottom - r.Top;
         if (width <= 0 || height <= 0) return;
-        Shape(width, height, (float)radius);
+        Shape(width, height, (float)radius, GetDpiForWindow(above) / 96f);
         const int extended = -20;
         var top = GetWindowLongPtr(above, extended) & TopMostStyle;
         if (top != (GetWindowLongPtr(_window, extended) & TopMostStyle)) SetWindowPos(_window, top != 0 ? -1 : -2, 0, 0, 0, 0, NoSize | NoMove | NoActivation | NoOwnerOrder);
@@ -106,18 +111,11 @@ public sealed unsafe partial class BackdropWindow : IDisposable
         var allow = 1;
         Check(DwmSetWindowAttribute(_window, useHostBackdrop, &allow, sizeof(int)));
 
-        const string name = "Windows.UI.Composition.Compositor";
-        Check(WindowsCreateString(name, name.Length, out var text));
-        nint instance;
-        try
+        var instance = BlurEffect.WithText("Windows.UI.Composition.Compositor", text =>
         {
-            Check(RoActivateInstance(text, out instance));
-        }
-        finally
-        {
-            _ = WindowsDeleteString(text);
-        }
-
+            Check(RoActivateInstance(text, out var created));
+            return created;
+        });
         try
         {
             _compositor = Query(instance, Compositor);
@@ -138,19 +136,6 @@ public sealed unsafe partial class BackdropWindow : IDisposable
         try
         {
             _visual = Query(sprite, VisualId);
-            Use(_compositor, Compositor3, compositor =>
-            {
-                nint backdrop;
-                Check(((delegate* unmanaged[Stdcall]<nint, nint*, int>)Method(compositor, 6))(compositor, &backdrop));
-                try
-                {
-                    Use(backdrop, Brush, brush => Use(_visual, SpriteId, s => Check(((delegate* unmanaged[Stdcall]<nint, nint, int>)Method(s, 7))(s, brush))));
-                }
-                finally
-                {
-                    Marshal.Release(backdrop);
-                }
-            });
         }
         finally
         {
@@ -161,16 +146,59 @@ public sealed unsafe partial class BackdropWindow : IDisposable
         Use(_target, Target, target => Check(((delegate* unmanaged[Stdcall]<nint, nint, int>)Method(target, 7))(target, _visual)));
     }
 
-    private void Shape(int width, int height, float radius)
+    /// <summary>Pinta com o que está atrás da janela, passado pelo desfoque pedido.</summary>
+    private void Paint(float amount)
     {
-        if (_shape == (width, height, radius)) return;
+        const string behind = "atras";
+        nint parameters = 0, parameter = 0, effect = 0, factory = 0, brush = 0, backdrop = 0;
+        try
+        {
+            parameters = BlurEffect.Factory("Windows.UI.Composition.CompositionEffectSourceParameter", SourceParameters);
+            parameter = BlurEffect.WithText(behind, text =>
+            {
+                nint created;
+                Check(((delegate* unmanaged[Stdcall]<nint, nint, nint*, int>)Method(parameters, 6))(parameters, text, &created));
+                return created;
+            });
+            Use(parameter, EffectSource, source => effect = BlurEffect.Create(source, amount));
+            nint made;
+            Check(((delegate* unmanaged[Stdcall]<nint, nint, nint*, int>)Method(_compositor, 11))(_compositor, effect, &made));
+            factory = made;
+            Check(((delegate* unmanaged[Stdcall]<nint, nint*, int>)Method(factory, 6))(factory, &made));
+            brush = made;
+            Use(_compositor, Compositor2, compositor =>
+            {
+                nint created;
+                Check(((delegate* unmanaged[Stdcall]<nint, nint*, int>)Method(compositor, 8))(compositor, &created));
+                backdrop = created;
+            });
+            Use(brush, EffectBrush, target => Use(backdrop, Brush, source => _ = BlurEffect.WithText(behind, text =>
+            {
+                Check(((delegate* unmanaged[Stdcall]<nint, nint, nint, int>)Method(target, 7))(target, text, source));
+                return 0;
+            })));
+            Use(brush, Brush, b => Use(_visual, SpriteId, s => Check(((delegate* unmanaged[Stdcall]<nint, nint, int>)Method(s, 7))(s, b))));
+        }
+        finally
+        {
+            foreach (var item in new[] { parameters, parameter, effect, factory, brush, backdrop })
+                if (item != 0) Marshal.Release(item);
+        }
+    }
+
+    /// <summary>Medidas lógicas ampliadas pela escala da tela, como o Windows desenha a barra: o desfoque cresce junto nas duas.</summary>
+    private void Shape(int pixelWidth, int pixelHeight, float pixelRadius, float scale)
+    {
+        if (_shape == (pixelWidth, pixelHeight, pixelRadius, scale)) return;
+        float width = pixelWidth / scale, height = pixelHeight / scale, radius = pixelRadius / scale, inside = 0.5f / scale;
         Check(((delegate* unmanaged[Stdcall]<nint, long, int>)Method(_visual, 36))(_visual, Pair(width, height)));
+        Check(((delegate* unmanaged[Stdcall]<nint, Vector3, int>)Method(_visual, 34))(_visual, new(scale, scale, 1)));
         Use(_compositor, Compositor7, compositor =>
         {
             nint rounded;
             var corner = Pair(radius, radius);
             // Meio pixel para dentro: a borda da janela de cima cobre o fim do desfoque.
-            Check(((delegate* unmanaged[Stdcall]<nint, float, float, float, float, long, long, long, long, nint*, int>)Method(compositor, 10))(compositor, 0.5f, 0.5f, width - 0.5f, height - 0.5f, corner, corner, corner, corner, &rounded));
+            Check(((delegate* unmanaged[Stdcall]<nint, float, float, float, float, long, long, long, long, nint*, int>)Method(compositor, 10))(compositor, inside, inside, width - inside, height - inside, corner, corner, corner, corner, &rounded));
             try
             {
                 Use(rounded, Clip, clip => Check(((delegate* unmanaged[Stdcall]<nint, nint, int>)Method(_visual, 15))(_visual, clip)));
@@ -180,7 +208,7 @@ public sealed unsafe partial class BackdropWindow : IDisposable
                 Marshal.Release(rounded);
             }
         });
-        _shape = (width, height, radius);
+        _shape = (pixelWidth, pixelHeight, pixelRadius, scale);
     }
 
     /// <summary>Dois números de ponto flutuante em oito bytes, como o Windows recebe um Vector2.</summary>
@@ -223,12 +251,6 @@ public sealed unsafe partial class BackdropWindow : IDisposable
     [LibraryImport("CoreMessaging.dll")]
     private static partial int CreateDispatcherQueueController(QueueOptions options, out nint controller);
 
-    [LibraryImport("combase.dll", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int WindowsCreateString(string text, int length, out nint result);
-
-    [LibraryImport("combase.dll")]
-    private static partial int WindowsDeleteString(nint text);
-
     [LibraryImport("combase.dll")]
     private static partial int RoActivateInstance(nint type, out nint instance);
 
@@ -252,6 +274,9 @@ public sealed unsafe partial class BackdropWindow : IDisposable
 
     [LibraryImport("user32.dll")]
     private static partial int IsWindowVisible(nint window);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForWindow(nint window);
 
     [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
     private static partial nint GetWindowLongPtr(nint window, int index);

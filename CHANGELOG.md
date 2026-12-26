@@ -2,6 +2,14 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.24
+
+**Painel flutuante igual à barra**
+
+- O desfoque do painel agora usa a **mesma intensidade** que você escolhe para a barra, de 1 a 60 px, e não mais a intensidade única do Windows.
+- A **borda** do painel também segue a da barra: aparece na barra flutuante e some na barra de ponta a ponta.
+- Com a economia de energia do Windows ligada, os dois ficam com a cor inteira.
+
 ## 0.1.0-beta.23
 
 **Temperatura do processador: autorizou uma vez, não pede mais**

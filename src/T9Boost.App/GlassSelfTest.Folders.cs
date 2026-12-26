@@ -248,7 +248,9 @@ internal sealed partial class GlassSelfTest
             await _interface.InvokeAsync(() =>
             {
                 blur = BackdropWindow.TryCreate();
-                blur?.Follow(above, 14);
+                if (blur is null) return;
+                blur.Amount = 15;
+                blur.Follow(above, 14);
             });
             Check(blur is not null, "painel: o Windows aceitou o desfoque");
             if (blur is null) return;
@@ -288,17 +290,116 @@ internal sealed partial class GlassSelfTest
         }
     }
 
+    /// <summary>
+    /// A barra de verdade, desenhada pelo módulo, e o fundo do painel sobre a mesma janela preta e branca, com a divisa no mesmo lugar. As duas
+    /// são lidas ponto a ponto na tela: precisam ter a mesma cor, a mesma opacidade e o mesmo desfoque.
+    /// </summary>
+    private async Task PanelMatchAsync()
+    {
+        const int split = 150, reach = 90;
+        var bar = FindWindow("Shell_TrayWnd", null);
+        Window? back = null, panel = null;
+        BackdropWindow? blur = null;
+        nint above = 0, behind = 0;
+        try
+        {
+            foreach (var (opacity, amount) in new[] { (45, 18), (45, 5), (20, 40), (70, 0) })
+            {
+                var settings = _settings with { Dock = new DockSettings().Preset(TaskbarMode.Glass, GlassLevel.Light) with { Opacity = opacity, Blur = amount, Hidden = TaskbarItems.Widgets } };
+                var name = $"painel_e_barra_{opacity}_{amount}";
+                ExpectActive(await _manager.ApplyAsync(settings, null, default).ConfigureAwait(false), name);
+                var fill = PanelFill.For(settings, WindowsInterface.IsTaskbarDark, WindowsInterface.HasEffects)!.Value;
+                WindowInterop.GetWindowRect(bar, out var area);
+                var top = area.Top - 180;
+                await _interface!.InvokeAsync(() =>
+                {
+                    if (back is null)
+                    {
+                        back = Halves(split, area.Top - 260, area.Right, area.Bottom - area.Top + 260);
+                        behind = new WindowInteropHelper(back).Handle;
+                        panel = new() { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, ShowInTaskbar = false, ShowActivated = false, Left = 0, Top = top, Width = 352, Height = 98, Topmost = true };
+                        panel.Show();
+                        above = new WindowInteropHelper(panel).Handle;
+                    }
+
+                    panel!.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(fill.Opacity * 2.55), fill.Red, fill.Green, fill.Blue));
+                    blur?.Dispose();
+                    blur = fill.Blur > 0 ? BackdropWindow.TryCreate() : null;
+                    if (blur is not null) blur.Amount = fill.Blur;
+                });
+                double[]? ofBar = null, ofPanel = null;
+                for (var i = 0; i < 12 && ofPanel is null; i++)
+                {
+                    await _interface.InvokeAsync(() =>
+                    {
+                        SetWindowPos(above, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+                        blur?.Follow(above, 14);
+                        SetWindowPos(behind, bar, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); // Atrás da barra e, por isso, também do painel.
+                        SetWindowPos(above, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+                        blur?.Follow(above, 14);
+                    });
+                    await Task.Delay(1500).ConfigureAwait(false);
+                    var middle = (area.Top + area.Bottom) / 2;
+                    if (!Shows(bar, middle) || !Shows(above, top + 49)) continue;
+                    (ofBar, ofPanel) = (Profile(middle), Profile(top + 49));
+                }
+
+                if (opacity == 45 && amount == 18) await PhotoAsync("barra-e-painel").ConfigureAwait(false);
+                if (ofBar is null || ofPanel is null)
+                {
+                    Check(false, $"{name}: a barra e o painel ficaram à vista");
+                    continue;
+                }
+
+                var difference = ofBar.Zip(ofPanel, (a, b) => Math.Abs(a - b)).ToList();
+                _measures[name] = $"maior diferença {difference.Max():0.0} de 255, média {difference.Average():0.0}; barra {Describe(ofBar)}; painel {Describe(ofPanel)}";
+                Check(difference.Max() < 8, $"{name}: o painel fica igual à barra ({_measures[name]})");
+            }
+        }
+        finally
+        {
+            await _interface!.InvokeAsync(() =>
+            {
+                blur?.Dispose();
+                panel?.Close();
+                back?.Close();
+            });
+        }
+
+        static bool Shows(nint window, int y) => new[] { split - reach, split, split + reach }.All(x => GetAncestor(WindowFromPoint(new() { X = x, Y = y }), 2) == window);
+
+        // Média de três linhas a cada 6 pontos, de um lado ao outro da divisa.
+        static double[] Profile(int y)
+        {
+            var screen = GetDC(0);
+            try
+            {
+                return [.. Enumerable.Range(0, (2 * reach / 6) + 1).Select(i => new[] { y - 4, y, y + 4 }.Average(line =>
+                {
+                    var color = GetPixel(screen, split - reach + (6 * i), line);
+                    return ((color & 255) + ((color >> 8) & 255) + ((color >> 16) & 255)) / 3.0;
+                }))];
+            }
+            finally
+            {
+                _ = ReleaseDC(0, screen);
+            }
+        }
+
+        static string Describe(double[] values) => string.Join(" ", values.Where((_, i) => i % 3 == 0).Select(v => $"{v:0}"));
+    }
+
     /// <summary>Janela metade preta, metade branca. Na linha de interface.</summary>
-    private static Window Halves()
+    private static Window Halves(double split = Split, double top = 0, double width = 1440, double height = 740)
     {
         var halves = new Grid();
-        halves.ColumnDefinitions.Add(new() { Width = new(Split) });
+        halves.ColumnDefinitions.Add(new() { Width = new(split) });
         halves.ColumnDefinitions.Add(new());
         var white = new Border { Background = Brushes.White };
         Grid.SetColumn(white, 1);
         halves.Children.Add(new Border { Background = Brushes.Black });
         halves.Children.Add(white);
-        var window = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Left = 0, Top = 0, Width = 1440, Height = 740, Topmost = true, Content = halves };
+        var window = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Left = 0, Top = top, Width = width, Height = height, Topmost = true, Content = halves };
         window.Show();
         return window;
     }
