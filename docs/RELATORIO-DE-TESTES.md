@@ -1,5 +1,39 @@
 # Relatório de testes
 
+## 0.1.0-beta.15
+
+GitHub Actions, em 26/12/2026: Windows Server 2025 x64 e Windows 11 ARM. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
+
+- Testes automatizados aprovados: 421 do núcleo e 103 do Windows, nenhum reprovado ou ignorado. Autoteste da interface e ciclo do Windows Glass aprovados.
+- **macOS Experience**: espaço da barra superior reservado e devolvido, janela maximizada abaixo dela, item do menu do Bloco de Notas acionado e lido de volta, central, tema trocado e desfeito pelo T9Recovery, pesquisa, cantos, ocultação automática, jogo, reinício do Explorador, 12 ciclos sem vazamento e temas exportados e importados. Encerrado à força um processo que reservava o topo da tela, o Windows devolveu o espaço em 0,2 s. A experiência completa ligou em 33,5 s e foi desfeita por inteiro.
+- **Barra de tarefas** nos dois Windows: todos os modos, com posição medida, itens ocultos e clique real no relógio. Suspensão para jogos e volta à altura original.
+- **Widgets** com mouse e teclado reais: arrastar, bloquear, redimensionar, anotar, `Win+D` repetido, parados quando cobertos, fechados durante um jogo e reinício do Explorador.
+- **Cursor**: os seis estilos gravados e lidos de volta, importação, arquivo inválido e restauração exata pelo T9Recovery.
+
+| Consumo do T9Boost | beta.13 | beta.15 |
+| --- | --- | --- |
+| Abertura | 1,2 s | 0,8 s |
+| Janela aberta | 124 MB, 0,1% de CPU | 133 MB, 0,34% |
+| Bandeja | 90 MB, 0,03% | 93 MB, 0,07% |
+| Bandeja com os widgets do padrão | não existia | 96 MB, 0,08% |
+| Bandeja com a barra superior e as leituras | não existia | 107 MB, 0,03% |
+| Experiência completa ligada | não existia | 109 MB, 0,16% |
+
+| Interface do Windows com o Glass | Memória, Server 2025 | CPU ao mover uma janela | Memória, Windows 11 ARM | CPU ao mover uma janela |
+| --- | --- | --- | --- | --- |
+| Original | 255 MB | 7,2% | 375 MB | 7,6% |
+| Leve | 334 MB | 20,3% | 477 MB | 30,8% |
+| Equilibrado | 342 MB | 15,9% | 494 MB | 14% |
+| Intenso | 353 MB | 40,5% | 508 MB | 44,8% |
+| Suspenso para um jogo | 392 MB | 5,8% | 509 MB | 14,8% |
+| Desativado | 387 MB | 7,2% | 457 MB | 6,4% |
+
+Cada valor é de uma única execução, e a CPU varia bastante entre elas: o Leve saiu mais caro que o Equilibrado. Sem placa de vídeo, essas máquinas desenham o efeito no processador, e os números não servem para prever um computador com placa de vídeo.
+
+**Defeitos encontrados e corrigidos antes de publicar**: os widgets podiam sumir com `Win+D`, o que reprovou a publicação da beta.14, que não saiu; mudar o vidro falhava se outro processo segurasse a configuração; a pesquisa continuava na barra nas versões novas do Windows; o widget do tempo cobria os vizinhos; o campo de atalho aparecia vazio; a memória na bandeja passou da meta de 100 MB.
+
+**Não verificado**: o tamanho do ponteiro na tela. O Windows aceitou 80 pixels, mas continuou informando 32, e a verificação que exigia a mudança foi trocada por uma que só confere o pedido aceito. Também não verificados: uso da placa de vídeo, mais de um monitor, escalas diferentes, Wi-Fi, Bluetooth, volume, brilho, bateria, arquivos na pesquisa (o índice estava desligado na máquina), previsão do tempo com uma cidade real, música com um programa real, CS2, anticheats e volta depois de reiniciar o computador.
+
 ## 0.1.0-beta.13
 
 GitHub Actions, em 25/12/2026, nas mesmas máquinas da versão anterior. Release conferido pelo link público: SHA-256 e atestado de origem válidos.

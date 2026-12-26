@@ -99,7 +99,7 @@ No Windhawk instalado como programa, cada mudança pede administrador. Por isso 
 
 ### Arquivo preso por um painel congelado
 
-O Windows congela painéis fechados, como o do relógio. Se isso acontece durante a leitura de uma configuração, o arquivo fica preso até o painel abrir de novo. Depois de 1,5 segundo de recusa, o T9Boost pergunta ao Windows quem está com o arquivo (Restart Manager) e encerra o processo **somente** se ele for um dos painéis da lista do Glass, estiver congelado, for da mesma sessão e estiver na pasta do Windows. O Explorador e qualquer outro programa ficam de fora. Um painel congelado não tem janela à vista, e o Windows o abre outra vez quando precisa. Módulos sem mudança não são gravados de novo.
+Nos testes, uma configuração ficou presa por mais de 6 segundos logo depois de o painel do relógio ser aberto. A explicação mais provável, ainda não confirmada: o Windows congela painéis fechados, e um deles parou no meio da leitura. Depois de 1,5 segundo de recusa, o T9Boost pergunta ao Windows quem está com o arquivo (Restart Manager) e encerra o processo **somente** se ele for um dos painéis da lista do Glass, estiver congelado, for da mesma sessão e estiver na pasta do Windows. O Explorador e qualquer outro programa ficam de fora. Um painel congelado não tem janela à vista, e o Windows o abre outra vez quando precisa. Módulos sem mudança não são gravados de novo.
 
 ## Consumo medido
 

@@ -33,6 +33,8 @@ O dock desta etapa é a própria barra de tarefas do Windows, no modo [Dock](WIN
 
 Não há processo novo, driver nem gancho de teclado ou mouse. A posição do ponteiro só é lida enquanto há um canto escolhido ou a barra se esconde. As leituras de CPU, GPU e RAM são as que o T9Boost já faz.
 
+Medido em uma máquina do GitHub Actions, sem placa de vídeo: 107 MB e 0,03% de CPU com a barra superior e as leituras, e 109 MB e 0,16% com a experiência completa. Só na bandeja, o T9Boost usa 93 MB. O vidro da barra de tarefas também aumenta o uso do próprio Windows: veja [Windows Glass](WINDOWS-GLASS.md#consumo-medido). O uso da placa de vídeo não foi medido.
+
 Ao abrir um jogo, a barra, a central, a pesquisa, os atalhos e os cantos saem, e o espaço da tela é devolvido. Tudo volta depois. Nada é colocado dentro do jogo.
 
 ## Segurança e recuperação
