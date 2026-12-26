@@ -32,19 +32,27 @@ public sealed class Thermometer : FrameworkElement
     }
 }
 
-/// <summary>Campo que grava a combinação de teclas pressionada.</summary>
-public sealed class HotkeyBox : TextBox
+/// <summary>Campo que grava a combinação de teclas pressionada. A aparência está em Controls.xaml.</summary>
+public sealed class HotkeyBox : Control
 {
     public static readonly DependencyProperty HotkeyProperty = DependencyProperty.Register(nameof(Hotkey), typeof(string), typeof(HotkeyBox),
-        new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (o, e) => ((HotkeyBox)o).Text = e.NewValue is string { Length: > 0 } text ? text : "Nenhum"));
+        new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (o, e) => o.SetValue(ShownProperty, e.NewValue is string { Length: > 0 } text ? text : None)));
 
-    public HotkeyBox()
-    {
-        (IsReadOnly, IsReadOnlyCaretVisible, Text) = (true, false, "Nenhum");
-        SetResourceReference(StyleProperty, typeof(TextBox)); // O estilo implícito não alcança classes derivadas.
-    }
+    public static readonly DependencyProperty ShownProperty = DependencyProperty.Register(nameof(Shown), typeof(string), typeof(HotkeyBox), new(None));
+    private const string None = "Nenhum";
 
     public string Hotkey { get => (string)GetValue(HotkeyProperty); set => SetValue(HotkeyProperty, value); }
+
+    /// <summary>O que aparece no campo.</summary>
+    public string Shown => (string)GetValue(ShownProperty);
+
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new System.Windows.Automation.Peers.FrameworkElementAutomationPeer(this);
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        e.Handled = Focus();
+    }
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {

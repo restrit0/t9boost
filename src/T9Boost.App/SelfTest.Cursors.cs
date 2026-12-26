@@ -64,8 +64,8 @@ internal sealed partial class SelfTest
         _measures["cursor_pedido_aceito"] = WindowsCursorSystem.Resize(80);
         mouse_event(0x0001, 3, 3, 0, 0);
         await Task.Delay(1000);
-        // A máquina de testes deixa o ponteiro suprimido (estado 2) e continua informando 32 pixels depois de aceitar o pedido. O tamanho visto
-        // na tela não é verificado aqui: fica na lista do computador do usuário, em TESTING.md.
+        // Com o ponteiro já visível, o Windows aceita 80 pixels e continua informando 32. Não se sabe se a tela mostra o tamanho novo: isso fica
+        // na lista do computador do usuário, em TESTING.md.
         _measures["cursor_tamanho_na_tela"] = "não verificado: " + WindowsCursorSystem.Describe();
         Expect(_measures["cursor_pedido_aceito"] is true, "O Windows recusou o tamanho do ponteiro.");
         Capture("cursor-4-personalizado");

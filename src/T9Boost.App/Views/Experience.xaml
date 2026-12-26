@@ -158,7 +158,7 @@
                     <DockPanel><Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Abrir" Command="{Binding TryCenterCommand}" /><TextBlock Style="{StaticResource CardTitle}" VerticalAlignment="Center" Text="Central de controle" /></DockPanel>
                     <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,6" Text="Wi-Fi, Bluetooth, som, brilho, tema, mídia, perfis de desempenho e temperaturas." />
                     <c:OptionRow Header="Usar a central de controle"><CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HasControlCenter}" AutomationProperties.Name="Usar a central de controle" /></c:OptionRow>
-                    <c:OptionRow Header="Atalho" Note="{Binding CenterNote}"><c:HotkeyBox Width="160" Hotkey="{Binding CenterHotkey}" Height="34" TextAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Atalho da central de controle" /></c:OptionRow>
+                    <c:OptionRow Header="Atalho" Note="{Binding CenterNote}"><c:HotkeyBox Width="160" Hotkey="{Binding CenterHotkey}" Height="34" AutomationProperties.Name="Atalho da central de controle" /></c:OptionRow>
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource Card}" Margin="0,14,0,0">
@@ -166,7 +166,7 @@
                     <DockPanel><Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Abrir" Command="{Binding TrySpotlightCommand}" /><TextBlock Style="{StaticResource CardTitle}" VerticalAlignment="Center" Text="Pesquisa" /></DockPanel>
                     <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,6" Text="Aplicativos, arquivos, configurações, contas, medidas e ações. O que você digita não sai do computador." />
                     <c:OptionRow Header="Usar a pesquisa"><CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HasSpotlight}" AutomationProperties.Name="Usar a pesquisa" /></c:OptionRow>
-                    <c:OptionRow Header="Atalho" Note="{Binding SpotlightNote}"><c:HotkeyBox Width="160" Hotkey="{Binding SpotlightHotkey}" Height="34" TextAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Atalho da pesquisa" /></c:OptionRow>
+                    <c:OptionRow Header="Atalho" Note="{Binding SpotlightNote}"><c:HotkeyBox Width="160" Hotkey="{Binding SpotlightHotkey}" Height="34" AutomationProperties.Name="Atalho da pesquisa" /></c:OptionRow>
                     <c:OptionRow Header="Arquivos e pastas" Note="Usa o índice que o próprio Windows já mantém."><CheckBox Style="{StaticResource Switch}" IsChecked="{Binding SearchFiles}" AutomationProperties.Name="Arquivos e pastas" /></c:OptionRow>
                     <c:OptionRow Header="Dentro dos arquivos" Note="Só o conteúdo que o Windows já indexou."><CheckBox Style="{StaticResource Switch}" IsChecked="{Binding SearchContents}" AutomationProperties.Name="Dentro dos arquivos" /></c:OptionRow>
                     <c:OptionRow Header="Lembrar as pesquisas" Note="Ficam só neste computador. Desligar apaga o histórico."><CheckBox Style="{StaticResource Switch}" IsChecked="{Binding KeepHistory}" AutomationProperties.Name="Lembrar as pesquisas" /></c:OptionRow>
@@ -178,9 +178,9 @@
                     <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,6" Text="Leve o ponteiro até o canto. Não funciona com programas em tela cheia nem durante jogos." />
                     <UniformGrid Columns="2">
                         <c:OptionRow Header="Superior esquerdo"><ComboBox Width="190" ItemsSource="{Binding CornerNames}" SelectedItem="{Binding TopLeft}" AutomationProperties.Name="Superior esquerdo" /></c:OptionRow>
-                        <c:OptionRow Header="Superior direito"><ComboBox Width="190" ItemsSource="{Binding CornerNames}" SelectedItem="{Binding TopRight}" AutomationProperties.Name="Superior direito" /></c:OptionRow>
+                        <c:OptionRow Header="Superior direito" Margin="24,0,0,0"><ComboBox Width="190" ItemsSource="{Binding CornerNames}" SelectedItem="{Binding TopRight}" AutomationProperties.Name="Superior direito" /></c:OptionRow>
                         <c:OptionRow Header="Inferior esquerdo"><ComboBox Width="190" ItemsSource="{Binding CornerNames}" SelectedItem="{Binding BottomLeft}" AutomationProperties.Name="Inferior esquerdo" /></c:OptionRow>
-                        <c:OptionRow Header="Inferior direito"><ComboBox Width="190" ItemsSource="{Binding CornerNames}" SelectedItem="{Binding BottomRight}" AutomationProperties.Name="Inferior direito" /></c:OptionRow>
+                        <c:OptionRow Header="Inferior direito" Margin="24,0,0,0"><ComboBox Width="190" ItemsSource="{Binding CornerNames}" SelectedItem="{Binding BottomRight}" AutomationProperties.Name="Inferior direito" /></c:OptionRow>
                     </UniformGrid>
                 </StackPanel>
             </Border>

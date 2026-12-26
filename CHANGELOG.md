@@ -17,6 +17,10 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 Vem desligado. Dock próprio, visualização rápida, papéis de parede e o restante chegam nas próximas etapas.
 
+**Correção**
+
+- O campo de atalho do painel flutuante, em Configurações, aparecia vazio. Agora mostra a combinação escolhida.
+
 ## 0.1.0-beta.14
 
 **Glass & Dock: barra de tarefas flutuante**

@@ -25,6 +25,7 @@ internal sealed partial class SelfTest
         page.SetTabCommand.Execute("Mac");
         var tab = page.Mac;
         var free = Primary;
+        Expect(Mac.Start() is null, "O macOS Experience avisou de uma falha que não houve.");
         Expect(!Mac.Options.Enabled && Mac.Bars.Count == 0, "O macOS Experience não começa desligado.");
         await tab.SetProfileCommand.ExecuteAsync("Lite");
         await tab.ToggleCommand.ExecuteAsync(null);
