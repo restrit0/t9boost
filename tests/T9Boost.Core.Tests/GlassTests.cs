@@ -210,6 +210,7 @@ public sealed class GlassTests
         Assert.Contains(bar, s => s.Value == "T9Dock=<SolidColorBrush Color=\"Transparent\"/>");
         Assert.Contains(bar, s => s.Name == "clickThroughTaskbar");
         Assert.Contains(bar, s => s.Value == "Taskbar.SearchBoxButton");
+        Assert.Contains(bar, s => s.Value.EndsWith("SearchUx.SearchUI.SearchButtonControl", StringComparison.Ordinal));
         Assert.DoesNotContain(bar, s => s.Value.Contains("TaskViewButton", StringComparison.Ordinal));
         // Só ícones esconde os botões; sair dele os traz de volta. Uma escolha própria é mantida nos outros modos.
         var icons = dock.Preset(TaskbarMode.IconsOnly, GlassLevel.Balanced);

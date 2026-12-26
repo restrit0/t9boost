@@ -166,6 +166,7 @@ public sealed record ChangeRow(SettingChange Change)
         ChangeKind.SensorTask => "Leitor de temperatura: abre como administrador sem o aviso do Windows",
         ChangeKind.Power => $"CPU Boost: {Change.Name}",
         ChangeKind.Cursor => $"Cursor do mouse: {Change.Name}",
+        ChangeKind.Fans => "Fan Boost: ventoinhas sob controle do T9Boost",
         _ => $"{Change.Name}: não abre mais com o Windows",
     };
 }

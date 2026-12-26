@@ -72,6 +72,7 @@ internal sealed partial class GlassSelfTest(string output)
         WindowsInterface.Transparency = 0;
         var explorer = WindowsInterface.ExplorerProcess;
         var height = TaskbarHeight();
+        await CheckClickAsync("barra original").ConfigureAwait(false);
         await MeasureAsync("windows_original").ConfigureAwait(false);
 
         using (var offline = new HttpClient(new Offline()))
@@ -179,7 +180,7 @@ internal sealed partial class GlassSelfTest(string output)
             ExpectActive(reading, name);
             CheckDock(reading, dock);
             await PhotoAsync(name).ConfigureAwait(false);
-            CheckPlacement(name, dock);
+            await CheckPlacementAsync(name, dock).ConfigureAwait(false);
         }
 
         // Cada modo da página, e a transparência total na forma flutuante.
@@ -201,13 +202,13 @@ internal sealed partial class GlassSelfTest(string output)
             var shown = buttons.Count(b => b.StartsWith("Appid:", StringComparison.OrdinalIgnoreCase));
             programs = Math.Max(programs, shown);
             Check(shown == programs, $"{name}: mostra os {programs} programas da barra inteira ({shown})");
-            if (dock.Enabled) CheckPlacement(name, dock);
+            if (dock.Enabled) await CheckPlacementAsync(name, dock).ConfigureAwait(false);
             await PhotoAsync(name).ConfigureAwait(false);
         }
     }
 
     /// <summary>Barra no centro, ou o conjunto dela com a bandeja, sem uma cobrir a outra e com a bandeja recebendo os cliques.</summary>
-    private void CheckPlacement(string name, DockSettings dock)
+    private async Task CheckPlacementAsync(string name, DockSettings dock)
     {
         var bar = FindWindow("Shell_TrayWnd", null);
         WindowInterop.GetWindowRect(bar, out var screen);
@@ -227,10 +228,69 @@ internal sealed partial class GlassSelfTest(string output)
         var middle = dock.Tray == TrayPlacement.Beside ? (left + trayRight) / 2 : (left + right) / 2;
         var room = dock.Tray == TrayPlacement.Beside || (screen.Right - trayLeft) * 2 + (right - left) + 40 * scale < screen.Right - screen.Left;
         Check(!room || Math.Abs(middle - (screen.Left + screen.Right) / 2.0) < 24 * scale, $"{name}: centralizada ({middle:0} em {screen.Left}-{screen.Right})");
-        var clock = tray.MaxBy(t => t.Area.Width).Area;
-        var hit = System.Windows.Automation.AutomationElement.FromPoint(new(clock.Left + clock.Width / 2, clock.Top + clock.Height / 2));
-        Check(Math.Abs(hit.Current.BoundingRectangle.Left - clock.Left) < 2 * clock.Width && hit.Current.BoundingRectangle.Width < 3 * clock.Width, $"{name}: a bandeja recebe os cliques ({hit.Current.ClassName})");
+        await CheckClickAsync(name).ConfigureAwait(false);
     }
+
+    /// <summary>Um clique de verdade no relógio, onde quer que ele esteja, abre o painel do Windows. A barra original passa pela mesma prova.</summary>
+    private async Task CheckClickAsync(string name)
+    {
+        var tray = Elements().Select(e => (Type: e.Current.ClassName, Area: e.Current.BoundingRectangle)).Where(i => i.Type.StartsWith("SystemTray.", StringComparison.Ordinal)).ToList();
+        if (tray.Count == 0)
+        {
+            Check(false, $"{name}: relógio encontrado");
+            return;
+        }
+
+        var clock = tray.MaxBy(t => t.Area.Width).Area;
+        SetCursorPos((int)(clock.Left + clock.Width / 2), (int)(clock.Top + clock.Height / 2));
+        await Task.Delay(300).ConfigureAwait(false);
+        mouse_event(0x0002, 0, 0, 0, 0);
+        mouse_event(0x0004, 0, 0, 0, 0);
+        var seen = new List<string>();
+        for (var i = 0; i < 25 && !seen.Any(IsPanel); i++)
+        {
+            await Task.Delay(200).ConfigureAwait(false);
+            var process = ForegroundProcess();
+            if (seen.LastOrDefault() != process) seen.Add(process);
+        }
+
+        Check(seen.Any(IsPanel), $"{name}: o clique no relógio abre o painel do Windows ({string.Join(" > ", seen)})");
+        keybd_event(0x1B, 0, 0, 0);
+        keybd_event(0x1B, 0, 2, 0);
+        SetCursorPos(5, 5);
+        await Task.Delay(700).ConfigureAwait(false);
+
+        static bool IsPanel(string process) => process is "ShellExperienceHost" or "ShellHost";
+    }
+
+    private static string ForegroundProcess()
+    {
+        _ = GetWindowThreadProcessId(GetForegroundWindow(), out var id);
+        try
+        {
+            using var process = Process.GetProcessById((int)id);
+            return process.ProcessName;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            return "";
+        }
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint window, out uint process);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    private static partial int SetCursorPos(int x, int y);
+
+    [LibraryImport("user32.dll")]
+    private static partial void mouse_event(uint flags, int x, int y, uint data, nuint extra);
+
+    [LibraryImport("user32.dll")]
+    private static partial void keybd_event(byte key, byte scan, uint flags, nuint extra);
 
     /// <summary>Os botões que o Windows informa às ferramentas de acessibilidade como visíveis na barra.</summary>
     private static HashSet<string> Buttons() => [.. Elements().Select(e => e.Current.AutomationId).Where(id => id.Length > 0)];

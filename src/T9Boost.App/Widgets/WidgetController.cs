@@ -58,6 +58,9 @@ public sealed class WidgetController : IDisposable
     public bool IsHeldByGame => Options is { Enabled: true, HideInGames: true } && _services.Guard.RunningGame is not null;
 
     internal WidgetFeed Feed { get; } = new();
+
+    /// <summary>Só o autoteste usa: segura as leituras para fotografar os widgets com dados de exemplo.</summary>
+    internal bool IsFrozen { get; set; }
     internal WallpaperGlass Glass { get; } = new();
     internal IReadOnlyDictionary<WidgetKind, WidgetWindow> Windows => _windows;
     internal IReadOnlySet<WidgetKind> Visible => _visible;
@@ -242,7 +245,7 @@ public sealed class WidgetController : IDisposable
     /// <summary>Confere o que está à vista e lê só o que esses widgets mostram, cada informação no próprio ritmo.</summary>
     private void Beat()
     {
-        if (_windows.Count == 0) return;
+        if (_windows.Count == 0 || IsFrozen) return;
         var before = _visible;
         _visible = FindVisible();
         Listen(_visible.Any(WidgetPace.UsesSensors));
@@ -302,6 +305,7 @@ public sealed class WidgetController : IDisposable
 
     private void OnPerformance(PerformanceState state) => _dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
     {
+        if (IsFrozen) return;
         (Feed.Performance, Feed.Cooling) = (state, _services.FanBoost.Status);
         foreach (var kind in _visible.Where(WidgetPace.UsesSensors))
             if (_windows.TryGetValue(kind, out var window)) window.Update(Feed);

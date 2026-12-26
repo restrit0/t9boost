@@ -177,12 +177,13 @@ internal sealed partial class SelfTest
         WidgetKind[] shown = [WidgetKind.Weather, WidgetKind.Media, WidgetKind.Network];
         var weather = Widget(WidgetKind.Weather);
         var before = weather.Bounds;
+        Desk.IsFrozen = true;
+        await Task.Delay(700); // Uma leitura que já estava a caminho.
         foreach (var kind in shown) Widget(kind).Update(sample);
-        // Antes da próxima leitura real, que tem prioridade menor e trocaria o exemplo; duas vezes, porque o tamanho novo pede outra posição.
-        for (var i = 0; i < 2; i++) await app.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
-        Thread.Sleep(200); // A imagem é composta em outra linha; esta não pode receber a leitura seguinte.
+        await Task.Delay(900);
         Expect(weather.Bounds.Height > before.Height, "A previsão de exemplo não mudou o tamanho do widget.");
         CaptureScreen("widgets-7-exemplos");
+        Desk.IsFrozen = false;
         foreach (var kind in shown) Widget(kind).Update(Desk.Feed);
         await Task.Delay(400);
         var now = weather.Bounds;

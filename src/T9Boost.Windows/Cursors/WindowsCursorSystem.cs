@@ -50,20 +50,37 @@ public sealed partial class WindowsCursorSystem : ICursorSystem
 
     public bool Reload(int pixels)
     {
-        // O tamanho não tem chamada documentada. Esta é a que o aplicativo Configurações usa; se um Windows futuro a recusar, o registro já
-        // está gravado e o tamanho vale a partir da próxima entrada no Windows.
-        if (CurrentPixels() is { } now && now != Scaled(pixels)) SystemParametersInfo(SetCursorSize, 0, pixels, Save | Announce);
+        if (!Resize(pixels)) Core.Common.LocalLog.Info("O Windows não aceitou o tamanho do ponteiro agora. Ele vale a partir da próxima entrada no Windows.");
         return SystemParametersInfo(SetCursors, 0, 0, Announce) != 0;
     }
 
+    /// <summary>
+    /// O tamanho não tem chamada documentada. Esta é a que o aplicativo Configurações usa; se um Windows futuro a recusar, o registro já está
+    /// gravado e o tamanho vale a partir da próxima entrada.
+    /// </summary>
+    public static bool Resize(int pixels) => SystemParametersInfo(SetCursorSize, 0, pixels, Save | Announce) != 0;
+
     public bool CanLoad(string file) => Load(file, 32) is { IsInvalid: false } cursor && Release(cursor);
     public bool Exists(string file) => File.Exists(file);
+
+    /// <summary>O que o Windows informa sobre o ponteiro, para o autoteste entender um tamanho que não mudou.</summary>
+    public static string Describe()
+    {
+        var info = new PointerInfo { Size = Marshal.SizeOf<PointerInfo>() };
+        var read = GetCursorInfo(ref info) != 0;
+        return $"LoadCursor {CurrentPixels()}, em uso {(read && info.Cursor != 0 ? PixelsOf(info.Cursor) : null)}, estado {(read ? info.Flags : -1)}, mouse presente {GetSystemMetrics(19)}, SM_CXCURSOR {GetSystemMetrics(13)}";
+    }
 
     /// <summary>Lado do ponteiro que o Windows está usando agora, em pixels da tela.</summary>
     public static int? CurrentPixels()
     {
         var arrow = LoadCursor(0, 32512);
-        if (arrow == 0 || !GetIconInfo(arrow, out var info)) return null;
+        return arrow == 0 ? null : PixelsOf(arrow);
+    }
+
+    private static int? PixelsOf(nint cursor)
+    {
+        if (!GetIconInfo(cursor, out var info)) return null;
         try
         {
             return GetObject(info.Color != 0 ? info.Color : info.Mask, Marshal.SizeOf<Bitmap>(), out var bitmap) != 0 ? bitmap.Width : null;
@@ -100,6 +117,20 @@ public sealed partial class WindowsCursorSystem : ICursorSystem
         public ushort Planes, Bits;
         public nint Pixels;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PointerInfo
+    {
+        public int Size, Flags;
+        public nint Cursor;
+        public int X, Y;
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetCursorInfo(ref PointerInfo info);
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetrics(int index);
 
     [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
     private static partial int SystemParametersInfo(uint action, uint parameter, nint value, uint flags);

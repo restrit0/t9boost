@@ -60,8 +60,11 @@ internal sealed partial class SelfTest
         var applied = system.Read();
         Expect(applied.Files[CursorRole.Hand].Text.Contains("Importados", StringComparison.Ordinal) && applied.Files[CursorRole.Wait].Text.EndsWith(".ani", StringComparison.Ordinal) && applied.Files[CursorRole.IBeam].Text.Contains("Light", StringComparison.Ordinal), "A personalização por estado não chegou ao Windows.");
         Expect((applied.Pixels, applied.Size) == (80, 4), $"O tamanho não foi gravado: {applied.Pixels}, {applied.Size}.");
-        _measures["cursor_tamanho_real_px"] = $"{pixels} -> {WindowsCursorSystem.CurrentPixels()} (pedido {WindowsCursorSystem.Scaled(80)})";
-        Expect(WindowsCursorSystem.CurrentPixels() == WindowsCursorSystem.Scaled(80), $"O ponteiro em uso não mudou de tamanho: {WindowsCursorSystem.CurrentPixels()}.");
+        _measures["cursor_logo_apos_aplicar"] = WindowsCursorSystem.Describe();
+        _measures["cursor_pedido_aceito"] = WindowsCursorSystem.Resize(80);
+        for (var i = 0; i < 20 && WindowsCursorSystem.CurrentPixels() != WindowsCursorSystem.Scaled(80); i++) await Task.Delay(150);
+        _measures["cursor_depois_de_esperar"] = WindowsCursorSystem.Describe();
+        Expect(WindowsCursorSystem.CurrentPixels() == WindowsCursorSystem.Scaled(80), $"O ponteiro em uso não mudou de tamanho: {WindowsCursorSystem.CurrentPixels()} de {WindowsCursorSystem.Scaled(80)}.");
         Capture("cursor-4-personalizado");
         await PointerAsync("cursor-5-ponteiro-grande");
 

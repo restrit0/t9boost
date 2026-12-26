@@ -219,6 +219,8 @@ internal static class DockStyles
     private static readonly (TaskbarItems Item, string Target)[] Buttons =
     [
         (TaskbarItems.Search, "Taskbar.SearchBoxButton"),
+        // A pesquisa das versões mais novas do Windows é outro controle.
+        (TaskbarItems.Search, "Taskbar.TaskbarExtensionElement > ContentPresenter > SearchUx.SearchUI.SearchButtonControl"),
         (TaskbarItems.TaskView, "Taskbar.ExperienceToggleButton#LaunchListButton[AutomationProperties.AutomationId=TaskViewButton]"),
         (TaskbarItems.Widgets, "Taskbar.AugmentedEntryPointButton#AugmentedEntryPointButton"),
         (TaskbarItems.ShowDesktop, "SystemTray.Stack#ShowDesktopStack"),
