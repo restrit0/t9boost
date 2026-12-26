@@ -39,7 +39,8 @@ internal sealed partial class SelfTest
         var (taskbar, transparency) = (theme.GetValue("SystemUsesLightTheme"), theme.GetValue("EnableTransparency"));
         var state = new GlassStateStore(Path.Combine(services.Paths.DataDirectory, "Glass"));
         var overlay = services.Settings.Current.Overlay;
-        Window? behind = null;
+        ComparisonWindow? behind = null;
+        (int Left, int Top, int Right, int Bottom) place = default;
         try
         {
             theme.SetValue("SystemUsesLightTheme", 0);
@@ -48,8 +49,8 @@ internal sealed partial class SelfTest
             app.Model.Navigate("Home");
             Configure(o => o with { Corner = ScreenCorner.Free, X = 0.4, Y = 0.4, OpacityPercent = 85, ScalePercent = 100 });
             await Task.Delay(400);
-            var place = Panel.Bounds;
-            behind = Halves(place);
+            place = Panel.Bounds;
+            behind = await OpenComparisonAsync(place);
             await Task.Delay(300);
             var original = Look("original");
             var size = (Panel.ActualWidth, Panel.ActualHeight);
@@ -155,6 +156,7 @@ internal sealed partial class SelfTest
 
         PanelView Look(string name)
         {
+            Expect(behind!.IsDrawn(place.Top - 100), $"{name}: a janela de comparação não está na tela, e a medição não vale.");
             var view = View();
             _measures["painel_" + name] = view.ToString();
             return view;
@@ -358,20 +360,12 @@ internal sealed partial class SelfTest
     }
 
     /// <summary>Janela metade preta, metade branca, com a divisa no meio do painel.</summary>
-    private Window Halves((int Left, int Top, int Right, int Bottom) place)
+    private async Task<ComparisonWindow> OpenComparisonAsync((int Left, int Top, int Right, int Bottom) place)
     {
         var scale = (place.Right - place.Left) / Panel.ActualWidth;
         double left = place.Left / scale - 200, top = place.Top / scale - 150, split = (place.Left + place.Right) / 2.0 / scale - left;
-        var halves = new Grid();
-        halves.ColumnDefinitions.Add(new() { Width = new(split) });
-        halves.ColumnDefinitions.Add(new());
-        var white = new Border { Background = Brushes.White };
-        Grid.SetColumn(white, 1);
-        halves.Children.Add(new Border { Background = Brushes.Black });
-        halves.Children.Add(white);
-        var window = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Left = left, Top = top, Width = split * 2, Height = 420, Topmost = true, Content = halves };
-        window.Show();
-        _behind = new WindowInteropHelper(window).Handle;
+        var window = await ComparisonWindow.OpenAsync(left, top, split, split * 2, 420, problem => _measures["painel_comparacao"] = problem);
+        _behind = window.Handle;
         Raise();
         return window;
     }

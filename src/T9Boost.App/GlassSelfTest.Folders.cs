@@ -129,11 +129,8 @@ internal sealed partial class GlassSelfTest
     {
         var folder = VisibleFolder();
         const nint topmost = -1, normal = -2;
-        var (back, behind) = await _interface!.InvokeAsync(() =>
-        {
-            var window = Halves();
-            return (window, new WindowInteropHelper(window).Handle);
-        });
+        var back = await (await _interface!.InvokeAsync(() => OpenComparisonAsync(name))).ConfigureAwait(false);
+        var behind = back.Handle;
         // Outros programas da máquina, como o console do próprio GitHub, podem passar para a frente: a leitura só vale com a pasta à vista.
         FolderView? view = null;
         for (var i = 0; i < 24 && view is null; i++)
@@ -160,7 +157,7 @@ internal sealed partial class GlassSelfTest
         return view ?? throw new InvalidOperationException(name + ": outra janela cobriu a pasta em todas as tentativas.");
 
         // Acima e abaixo da pasta aparece a própria imagem de comparação.
-        bool InSight() => IsInSight(folder) && HasReference(behind, name, FolderTop - 30, Split - 180, Split + 178) && HasReference(behind, name, FolderTop + FolderHeight + 10, Split - 180, Split + 178);
+        bool InSight() => IsInSight(folder) && HasReference(back, name, FolderTop - 30, Split - 180, Split + 178) && HasReference(back, name, FolderTop + FolderHeight + 10, Split - 180, Split + 178);
 
         static string Obstacle(nint window)
         {
@@ -192,17 +189,25 @@ internal sealed partial class GlassSelfTest
     }
 
     /// <summary>
-    /// A imagem de comparação precisa estar logo atrás do que é medido. Outra janela da máquina, como o console do GitHub, pode entrar no meio
+    /// A imagem de comparação precisa estar desenhada na tela e logo atrás do que é medido. Outra janela da máquina, como o console do GitHub, pode entrar no meio
     /// sem cobrir nada na frente: ela vai para o fundo, fica anotada e a leitura é refeita.
     /// </summary>
-    private bool HasReference(nint reference, string name, int y, params int[] columns)
+    private bool HasReference(ComparisonWindow reference, string name, int y, params int[] columns)
     {
         const int bottom = 1;
         var clear = true;
         foreach (var x in columns)
         {
             var found = GetAncestor(WindowFromPoint(new() { X = x, Y = y }), 2);
-            if (found == reference) continue;
+            if (found == reference.Handle)
+            {
+                // Estar lá não basta: as cores precisam estar mesmo na tela.
+                if (reference.Shows(x, y)) continue;
+                clear = false;
+                _measures[name + "_no_meio"] = $"a janela de comparação não está desenhada em {x},{y}";
+                continue;
+            }
+
             clear = false;
             var intruder = DescribeWindow(found);
             _measures[name + "_no_meio"] = intruder;
@@ -254,16 +259,15 @@ internal sealed partial class GlassSelfTest
         await FollowAsync(new()).ConfigureAwait(false); // Garante a linha de interface.
         Window? panel = null;
         BackdropWindow? blur = null;
-        nint above = 0, behind = 0;
-        var back = await _interface!.InvokeAsync(() =>
+        nint above = 0;
+        var back = await (await _interface!.InvokeAsync(() => OpenComparisonAsync("painel_45"))).ConfigureAwait(false);
+        var behind = back.Handle;
+        await _interface.InvokeAsync(() =>
         {
-            var window = Halves();
-            behind = new WindowInteropHelper(window).Handle;
             panel = new() { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, ShowInTaskbar = false, ShowActivated = false, Left = Split - 220, Top = EmptyTop - 40, Width = 440, Height = 110, Topmost = true,
                 Background = new SolidColorBrush(Color.FromArgb(115, 0x1F, 0x1F, 0x1F)) };
             panel.Show();
             above = new WindowInteropHelper(panel).Handle;
-            return window;
         });
         try
         {
@@ -303,14 +307,16 @@ internal sealed partial class GlassSelfTest
                     SetWindowPos(behind, blur?.Handle ?? above, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
                 });
                 await Task.Delay(1000).ConfigureAwait(false);
-                if (!IsInSight(above)) continue;
+                if (!InSight()) continue;
                 var view = Look();
-                if (!IsInSight(above)) continue;
+                if (!InSight()) continue;
                 _measures[name] = view.ToString();
                 return view;
             }
 
             throw new InvalidOperationException(name + ": outra janela cobriu a medição em todas as tentativas.");
+
+            bool InSight() => IsInSight(above) && HasReference(back, name, EmptyTop - 50, Split - 180, Split + 178);
         }
     }
 
@@ -323,7 +329,8 @@ internal sealed partial class GlassSelfTest
         const int reach = 90;
         var split = 0; // No espaço livre à esquerda do primeiro botão, que muda com a largura da tela.
         var bar = FindWindow("Shell_TrayWnd", null);
-        Window? back = null, panel = null;
+        ComparisonWindow? back = null;
+        Window? panel = null;
         BackdropWindow? blur = null;
         nint above = 0, behind = 0;
         try
@@ -343,18 +350,18 @@ internal sealed partial class GlassSelfTest
                     Check(split > reach, $"painel e barra: há espaço livre na barra para comparar ({split})");
                 }
 
+                back ??= await (await _interface!.InvokeAsync(() => OpenComparisonAsync(name, split, area.Top - 260, area.Right, area.Bottom - area.Top + 260))).ConfigureAwait(false);
+                behind = back.Handle;
                 await _interface!.InvokeAsync(() =>
                 {
-                    if (back is null)
+                    if (panel is null)
                     {
-                        back = Halves(split, area.Top - 260, area.Right, area.Bottom - area.Top + 260);
-                        behind = new WindowInteropHelper(back).Handle;
                         panel = new() { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, ShowInTaskbar = false, ShowActivated = false, Left = 0, Top = top, Width = 352, Height = 98, Topmost = true };
                         panel.Show();
                         above = new WindowInteropHelper(panel).Handle;
                     }
 
-                    panel!.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(fill.Opacity * 2.55), fill.Red, fill.Green, fill.Blue));
+                    panel.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(fill.Opacity * 2.55), fill.Red, fill.Green, fill.Blue));
                     blur?.Dispose();
                     blur = fill.Blur > 0 ? BackdropWindow.TryCreate() : null;
                     if (blur is not null) blur.Amount = fill.Blur;
@@ -377,8 +384,8 @@ internal sealed partial class GlassSelfTest
                     if (!InSight()) (ofBar, ofPanel) = (null, null);
 
                     // Entre o painel e a barra e logo acima do painel aparece a própria imagem de comparação.
-                    bool InSight() => Shows(bar, middle) && Shows(above, top + 49) && HasReference(behind, name, area.Top - 8, split - reach, split, split + reach)
-                        && HasReference(behind, name, top + 98 + 8, split - reach, split + reach) && HasReference(behind, name, top - 8, split - reach, split + reach);
+                    bool InSight() => Shows(bar, middle) && Shows(above, top + 49) && HasReference(back, name, area.Top - 8, split - reach, split + reach)
+                        && HasReference(back, name, top + 98 + 8, split - reach, split + reach) && HasReference(back, name, top - 8, split - reach, split + reach);
                 }
 
                 if (opacity == 45 && amount == 18) await PhotoAsync("barra-e-painel").ConfigureAwait(false);
@@ -426,20 +433,8 @@ internal sealed partial class GlassSelfTest
         static string Describe(double[] values) => string.Join(" ", values.Where((_, i) => i % 3 == 0).Select(v => $"{v:0}"));
     }
 
-    /// <summary>Janela metade preta, metade branca. Na linha de interface.</summary>
-    private static Window Halves(double split = Split, double top = 0, double width = 1440, double height = 740)
-    {
-        var halves = new Grid();
-        halves.ColumnDefinitions.Add(new() { Width = new(split) });
-        halves.ColumnDefinitions.Add(new());
-        var white = new Border { Background = Brushes.White };
-        Grid.SetColumn(white, 1);
-        halves.Children.Add(new Border { Background = Brushes.Black });
-        halves.Children.Add(white);
-        var window = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Left = 0, Top = top, Width = width, Height = height, Topmost = true, Content = halves };
-        window.Show();
-        return window;
-    }
+    private Task<ComparisonWindow> OpenComparisonAsync(string name, double split = Split, double top = 0, double width = 1440, double height = 740) =>
+        ComparisonWindow.OpenAsync(0, top, split, width, height, problem => _measures[name + "_comparacao"] = problem);
 
     /// <summary>O Explorador pode manter janelas de pastas escondidas, prontas para abrir mais rápido: só a que está à vista serve.</summary>
     private static nint VisibleFolder()
