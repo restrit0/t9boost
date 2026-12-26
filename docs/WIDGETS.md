@@ -43,7 +43,7 @@ CONSUMO
 
 ## Conferir no seu computador
 
-1. Em **Glass e widgets > Widgets**, clique em **Ativar**. Arraste um widget, mude o tamanho pelo canto e reinicie o computador: tudo deve voltar no mesmo lugar.
+1. Em **Aparência > Widgets**, clique em **Ativar**. Arraste um widget, mude o tamanho pelo canto e reinicie o computador: tudo deve voltar no mesmo lugar.
 2. Abra um programa por cima e pressione `Win+D`.
 3. Em **Previsão do tempo > Personalizar**, busque a sua cidade.
 4. Toque uma música no Spotify ou no navegador e use os botões do widget.

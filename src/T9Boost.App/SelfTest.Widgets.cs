@@ -25,6 +25,10 @@ internal sealed partial class SelfTest
     {
         var wallpaper = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Web\Wallpaper\Windows\img0.jpg");
         if (Environment.GetEnvironmentVariable("CI") == "true" && File.Exists(wallpaper)) SystemParametersInfo(20, 0, wallpaper, 3);
+        // A janela de trabalho da máquina de testes cobriria os widgets e receberia os cliques no lugar deles.
+        if (Environment.GetEnvironmentVariable("CI") == "true")
+            foreach (var type in new[] { "CASCADIA_HOSTING_WINDOW_CLASS", "ConsoleWindowClass" })
+                if (FindWindow(type, null) is not 0 and var console) ShowWindow(console, 6);
         Expect(Desk.Start() is null, "Os widgets avisaram de uma falha que não houve.");
         app.Model.Navigate("Glass");
         var page = (PersonalizationViewModel)app.Model.Page;
@@ -170,9 +174,17 @@ internal sealed partial class SelfTest
             Weather = new(DateTime.UtcNow, 24, 25, 61, 9, 2, true, [new(today, 2, 28, 18, 10), new(today.AddDays(1), 61, 24, 17, 80), new(today.AddDays(2), 0, 30, 18, 0), new(today.AddDays(3), 95, 26, 19, 90)]),
             Media = new("Música do autoteste", "Artista", true, true, true, true, null), Network = (42_300_000, 5_100_000), HasNetwork = true,
         };
-        foreach (var kind in new[] { WidgetKind.Weather, WidgetKind.Media, WidgetKind.Network }) Widget(kind).Update(sample);
-        await Task.Delay(200);
+        WidgetKind[] shown = [WidgetKind.Weather, WidgetKind.Media, WidgetKind.Network];
+        var weather = Widget(WidgetKind.Weather);
+        var before = weather.Bounds;
+        foreach (var kind in shown) Widget(kind).Update(sample);
+        await app.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Expect(weather.Bounds.Height > before.Height, "A previsão de exemplo não mudou o tamanho do widget.");
         CaptureScreen("widgets-7-exemplos");
+        foreach (var kind in shown) Widget(kind).Update(Desk.Feed);
+        await Task.Delay(400);
+        var now = weather.Bounds;
+        Expect((now.Left, now.Top, now.Width, now.Height) == (before.Left, before.Top, before.Width, before.Height), $"Depois de mudar de tamanho, o widget ficou em {now.Left},{now.Top}, e não em {before.Left},{before.Top}.");
     }
 
     /// <summary>Atrás dos programas, à vista com "Mostrar área de trabalho", parados quando cobertos e fechados durante um jogo.</summary>
@@ -282,7 +294,7 @@ internal sealed partial class SelfTest
     }
 
     /// <summary>A tela inteira, como o usuário a vê.</summary>
-    private void CaptureScreen(string name)
+    private void CaptureScreen(string name, bool pointer = false)
     {
         var screen = Screens.BoundsOf(Screens.All().First(s => s.IsPrimary).Id);
         int width = screen.Right - screen.Left, height = screen.Bottom - screen.Top;
@@ -294,6 +306,8 @@ internal sealed partial class SelfTest
         try
         {
             BitBlt(memory, 0, 0, width, height, source, screen.Left, screen.Top, 0x40CC0020);
+            var cursor = new CursorInfo { Size = Marshal.SizeOf<CursorInfo>() };
+            if (pointer && GetCursorInfo(ref cursor)) DrawIconEx(memory, cursor.X - screen.Left, cursor.Y - screen.Top, cursor.Cursor, 0, 0, 0, 0, 3);
             SelectObject(memory, previous);
             var encoder = new JpegBitmapEncoder { QualityLevel = 85 };
             encoder.Frames.Add(BitmapFrame.Create(Imaging.CreateBitmapSourceFromHBitmap(bitmap, 0, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions())));
@@ -313,6 +327,27 @@ internal sealed partial class SelfTest
 
     [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int SystemParametersInfo(uint action, uint parameter, string value, uint flags);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CursorInfo
+    {
+        public int Size, Flags;
+        public nint Cursor;
+        public int X, Y;
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetCursorInfo(ref CursorInfo info);
+
+    [LibraryImport("user32.dll")]
+    private static partial int DrawIconEx(nint context, int x, int y, nint icon, int width, int height, uint step, nint brush, uint flags);
+
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindow(string type, string? title);
+
+    [LibraryImport("user32.dll")]
+    private static partial int ShowWindow(nint window, int command);
 
     [LibraryImport("user32.dll")]
     private static partial nint GetDC(nint window);

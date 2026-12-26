@@ -165,6 +165,7 @@ public sealed record ChangeRow(SettingChange Change)
         ChangeKind.Driver => $"{Change.Name}: driver da temperatura do processador instalado",
         ChangeKind.SensorTask => "Leitor de temperatura: abre como administrador sem o aviso do Windows",
         ChangeKind.Power => $"CPU Boost: {Change.Name}",
+        ChangeKind.Cursor => $"Cursor do mouse: {Change.Name}",
         _ => $"{Change.Name}: não abre mais com o Windows",
     };
 }
@@ -221,6 +222,18 @@ public sealed partial class RecoveryViewModel(AppServices services, IUserInterfa
                 var name = await Services.CpuBoost.Profiles.RestoreAsync(cancellation);
                 Services.Journal.RecordAdjustment("CPU Boost: ajuste desfeito", $"Em uso: {name}.");
                 Ui.Notify($"Plano de energia restaurado: {name}.", NoticeKind.Success);
+            });
+            Reload();
+            return;
+        }
+
+        if (change.Kind == ChangeKind.Cursor)
+        {
+            await RunAsync("Restaurando o cursor original...", async _ =>
+            {
+                await Task.Run(Services.Cursors.Restore);
+                Services.Settings.Update(s => s with { Cursor = new() });
+                Ui.Notify("Cursor original restaurado.", NoticeKind.Success);
             });
             Reload();
             return;

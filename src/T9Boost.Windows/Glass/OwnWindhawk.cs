@@ -131,6 +131,25 @@ internal sealed class OwnWindhawk(string directory, GlassFiles files)
         LocalLog.Error("O motor do Windows Glass encerrou, mas o Explorador ainda não o descarregou.");
     }
 
+    /// <summary>
+    /// Os arquivos que a Microsoft fornece para localizar funções do Windows passam de 100 MB e só servem na primeira vez: o que foi
+    /// encontrado neles já está guardado em ModsWritable. Numa versão nova do Windows, o motor baixa os dela.
+    /// </summary>
+    public void DiscardSymbols()
+    {
+        var symbols = Path.Combine(DataOf(Root), "Symbols");
+        if (!Directory.Exists(symbols)) return;
+        try
+        {
+            Directory.Delete(symbols, recursive: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Ainda em uso: fica para a próxima vez que o efeito for aplicado.
+            LocalLog.Info($"Símbolos do Windows Glass em uso: {e.Message}");
+        }
+    }
+
     /// <returns>Falso quando sobrou algum arquivo em uso, que será removido depois.</returns>
     public bool Remove()
     {

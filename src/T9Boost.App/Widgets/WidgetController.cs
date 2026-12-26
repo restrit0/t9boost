@@ -79,7 +79,7 @@ public sealed class WidgetController : IDisposable
         if (!_guard.Begin())
         {
             _services.Settings.Update(s => s with { Desktop = s.Desktop with { Enabled = false } });
-            return "Os widgets foram desligados porque o T9Boost fechou duas vezes ao abri-los. Ligue de novo em Glass e widgets quando quiser.";
+            return "Os widgets foram desligados porque o T9Boost fechou duas vezes ao abri-los. Ligue de novo em Aparência quando quiser.";
         }
 
         _settled.Start();

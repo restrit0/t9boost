@@ -55,7 +55,12 @@ internal sealed class WidgetWindow : Window
         Content = _root;
         BuildBody();
         SourceInitialized += OnSourceInitialized;
-        SizeChanged += (_, _) => Place();
+        SizeChanged += (_, _) =>
+        {
+            Place();
+            // O Windows pode aplicar o tamanho novo depois deste aviso; sem repetir, o widget ficaria no lugar do tamanho antigo.
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, Place);
+        };
         MouseEnter += (_, _) => _grip.Visibility = _look.Locked ? Visibility.Collapsed : Visibility.Visible;
         MouseLeave += (_, _) => HideGrip();
         MouseLeftButtonDown += OnGrab;

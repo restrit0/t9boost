@@ -13,7 +13,7 @@ using T9Boost.Windows;
 
 namespace T9Boost.App.ViewModels;
 
-/// <summary>Página de personalização: a barra e o vidro em uma aba, os widgets na outra, e um botão para ligar ou desligar tudo.</summary>
+/// <summary>Página de personalização: a barra e o vidro, os widgets e o cursor em abas, e um botão para ligar ou desligar tudo.</summary>
 public sealed partial class PersonalizationViewModel : PageViewModel
 {
     private bool _shown;
@@ -22,29 +22,37 @@ public sealed partial class PersonalizationViewModel : PageViewModel
     {
         Glass = new(services, ui);
         Widgets = new(services, ui);
+        Cursor = new(services, ui);
         Glass.PropertyChanged += OnPart;
         Widgets.PropertyChanged += OnPart;
+        Cursor.PropertyChanged += OnPart;
     }
 
     public GlassViewModel Glass { get; }
     public WidgetsViewModel Widgets { get; }
+    public CursorViewModel Cursor { get; }
 
     [ObservableProperty] private string _tab = "Glass";
 
-    public bool IsAnyOn => Glass.IsOn || Widgets.IsOn;
-    public bool CanSwitch => Glass.IsIdle && IsIdle;
+    public bool IsAnyOn => Glass.IsOn || Widgets.IsOn || Cursor.IsOn;
+    public bool CanSwitch => Glass.IsIdle && Cursor.IsIdle && IsIdle;
 
-    public string Summary => (Glass.IsOn, Widgets.IsOn) switch
+    public string Summary
     {
-        (true, true) => "Barra, vidro e widgets ligados", (true, false) => "Barra e vidro ligados", (false, true) => "Widgets ligados", _ => "Aparência original do Windows",
-    };
+        get
+        {
+            string[] on = [.. Glass.IsOn ? ["barra e vidro"] : Array.Empty<string>(), .. Widgets.IsOn ? ["widgets"] : Array.Empty<string>(), .. Cursor.IsOn ? ["cursor"] : Array.Empty<string>()];
+            return on.Length == 0 ? "Aparência original do Windows" : $"Ligados: {string.Join(", ", on)}";
+        }
+    }
 
     public override void OnShown()
     {
         _shown = true;
         Current.OnShown();
-        if (Tab != "Glass") Glass.OnShown(); // O botão geral depende da situação real do vidro.
-        else Widgets.Refresh();
+        if (Tab != "Glass") Glass.OnShown(); // O botão geral depende da situação real de cada parte.
+        if (Tab != "Widgets") Widgets.Refresh();
+        if (Tab != "Cursor") Cursor.RefreshCondition();
     }
 
     public override void OnHidden()
@@ -63,6 +71,7 @@ public sealed partial class PersonalizationViewModel : PageViewModel
         if (IsAnyOn)
         {
             if (Widgets.IsOn) Services.Widgets.SetEnabled(false);
+            if (Cursor.IsOn) await Cursor.Restore();
             if (Glass.IsOn) await Glass.TurnOffAsync();
             else Ui.Notify("Aparência original restaurada.", NoticeKind.Success);
         }
@@ -83,13 +92,14 @@ public sealed partial class PersonalizationViewModel : PageViewModel
         Widgets.Select(kind);
     }
 
-    private PageViewModel Current => Tab == "Glass" ? Glass : Widgets;
+    private PageViewModel Current => Tab switch { "Glass" => Glass, "Cursor" => Cursor, _ => Widgets };
 
     partial void OnTabChanged(string value)
     {
         if (!_shown) return;
         if (value == "Widgets") Widgets.OnShown();
         else Widgets.OnHidden();
+        if (value == "Cursor") Cursor.OnShown();
     }
 
     private void OnPart(object? sender, PropertyChangedEventArgs e)

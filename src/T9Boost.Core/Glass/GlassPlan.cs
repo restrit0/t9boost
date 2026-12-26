@@ -7,8 +7,8 @@ public sealed record GlassSetting(string Name, string Value, bool IsNumber = fal
 public sealed record GlassModulePlan(GlassModule Module, IReadOnlyList<GlassSetting> Settings);
 
 /// <summary>
-/// Traduz as preferências em configurações que os módulos realmente têm. Os estilos são próprios e mínimos: mudam o fundo e, na barra
-/// flutuante, a forma. Não escondem nem recolorem o conteúdo, para que textos e ícones continuem como no Windows.
+/// Traduz as preferências em configurações que os módulos realmente têm. Os estilos são próprios e mínimos: mudam o fundo e, na barra,
+/// a forma e os botões que o usuário quis esconder. O conteúdo continua como no Windows.
 /// </summary>
 public static class GlassPlan
 {
@@ -22,13 +22,14 @@ public static class GlassPlan
         return dock with { Blur = DockSettings.BlurRange.Clamp((int)blur), Opacity = DockSettings.OpacityRange.Clamp((int)Math.Round(tint * 100)) };
     }
 
-    /// <param name="dock">Barra flutuante; nulo mantém a barra inteira.</param>
+    /// <param name="dock">Forma e fundo da barra; nulo usa a barra inteira na intensidade do nível.</param>
     /// <param name="resized">Falso quando o módulo de altura não funciona nesta versão do Windows: a barra flutua na altura normal.</param>
     public static IReadOnlyList<GlassModulePlan> Build(GlassLevel level, IEnumerable<GlassPart> parts, bool dark, DockSettings? dock = null, bool resized = true)
     {
         var chosen = parts.ToHashSet();
-        dock = chosen.Contains(GlassPart.Taskbar) && dock is { Enabled: true } ? dock.Normalize() : null;
-        resized &= dock is not null;
+        // Sem ajuste próprio, como nos pedidos de versões antigas, a barra inteira segue a intensidade.
+        dock = chosen.Contains(GlassPart.Taskbar) ? (dock ?? new DockSettings().Preset(TaskbarMode.Glass, level)).Normalize() : null;
+        resized &= dock is { Enabled: true };
         return [.. GlassCatalog.Modules.Where(m => m.Parts.Any(chosen.Contains) && (m != GlassCatalog.TaskbarSize || resized)).Select(m => new GlassModulePlan(m, Settings(m, level, chosen, dark, dock, resized)))];
     }
 
@@ -82,14 +83,14 @@ public static class GlassPlan
 
         Set("theme", "");
         if (module == GlassCatalog.Explorer) Set("backgroundTranslucentEffect", ExplorerMaterial(level, dark));
-        else Set("styleConstants[0]", $"{Brush}={BrushFor(level)}");
+        else if (module != GlassCatalog.Taskbar) Set("styleConstants[0]", $"{Brush}={BrushFor(level)}");
         // Sem disputa: se outro programa de personalização usar o mesmo recurso do Windows, ele não é bloqueado nem aparece um aviso.
         if (module == GlassCatalog.Explorer || module == GlassCatalog.Taskbar) Set("xamlDiagnosticsHandling", "allow");
-        var styles = module == GlassCatalog.Taskbar && dock is not null ? DockStyles.Build(dock, resized) : module.Parts.Where(parts.Contains).SelectMany(Styles).Select(s => (s.Target, (IReadOnlyList<string>)[s.Style]));
-        if (module == GlassCatalog.Taskbar && dock is not null)
+        var styles = module == GlassCatalog.Taskbar ? DockStyles.Build(dock!, resized) : module.Parts.Where(parts.Contains).SelectMany(Styles).Select(s => (s.Target, (IReadOnlyList<string>)[s.Style]));
+        if (module == GlassCatalog.Taskbar)
         {
-            foreach (var (constant, i) in DockStyles.Constants(dock, resized).Select((c, i) => (c, i + 1))) Set($"styleConstants[{i}]", constant);
-            SetNumber("clickThroughTaskbar", 1); // O que está em volta da barra continua clicável.
+            foreach (var (constant, i) in DockStyles.Constants(dock!).Select((c, i) => (c, i))) Set($"styleConstants[{i}]", constant);
+            if (dock!.Enabled) SetNumber("clickThroughTaskbar", 1); // O que está em volta da barra continua clicável.
         }
 
         foreach (var ((target, lines), index) in styles.Select((s, i) => (s, i)))
@@ -121,13 +122,6 @@ public static class GlassPlan
             ("Grid#DetailsViewControlRootGrid", "Background=Transparent"),
             ("StackPanel#DetailsViewThumbnail > Grid", "Background=Transparent"),
             ("TabViewItem > Grid#LayoutRoot > Canvas > Microsoft.UI.Xaml.Shapes.Path#SelectedBackgroundPath", "Fill=#40808080"),
-        ],
-        GlassPart.Taskbar =>
-        [
-            ("Taskbar.TaskbarFrame > Grid#RootGrid > Taskbar.TaskbarBackground > Grid > Rectangle#BackgroundFill", $"Fill:=${Brush}"),
-            ("Taskbar.TaskbarBackground#HoverFlyoutBackgroundControl > Grid > Rectangle#BackgroundFill", $"Fill:=${Brush}"),
-            ("Rectangle#BackgroundStroke", "Visibility=Collapsed"),
-            ("Border#OverflowFlyoutBackgroundBorder", $"Background:=${Brush}"),
         ],
         GlassPart.StartMenu =>
         [
@@ -165,7 +159,7 @@ public static class GlassPlan
     public static IReadOnlyList<string> ToTokens(GlassLevel level, IEnumerable<GlassPart> parts, bool dark, DockSettings? dock = null, bool resized = true)
     {
         var chosen = parts.Distinct().Order().ToList();
-        var shape = chosen.Contains(GlassPart.Taskbar) && dock is { Enabled: true } ? resized ? [dock.ToToken()] : (string[])[dock.ToToken(), OriginalHeight] : [];
+        var shape = chosen.Contains(GlassPart.Taskbar) && dock is not null ? resized ? [dock.ToToken()] : (string[])[dock.ToToken(), OriginalHeight] : [];
         return [level.ToString(), dark ? "dark" : "light", .. chosen.Select(p => p.ToString()), .. shape];
     }
 

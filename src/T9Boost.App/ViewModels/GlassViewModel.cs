@@ -55,6 +55,7 @@ public sealed partial class GlassPartRow(GlassPart part) : ObservableObject
 
 public sealed partial class GlassViewModel : PageViewModel
 {
+    private const string Original = "Original";
     private bool _shown;
 
     public GlassViewModel(AppServices services, IUserInterface ui) : base(services, ui)
@@ -72,8 +73,30 @@ public sealed partial class GlassViewModel : PageViewModel
     [ObservableProperty] private string _dockSizeNote = "";
     [ObservableProperty] private bool _hasTaskbar;
 
-    public bool HasDockChanges => Dock.Normalize() != Services.Settings.Current.Glass.Dock.Normalize();
-    public string DockShape { get => Dock.Enabled ? "Floating" : "Full"; set => Edit(Dock with { Enabled = value == "Floating" }); }
+    /// <summary>A barra fica como o Windows a desenha: ela sai dos componentes do Glass.</summary>
+    private bool _original;
+
+    public bool HasDockChanges => _original == Services.Settings.Current.Glass.Parts.Contains(GlassPart.Taskbar) || (!_original && Dock.Normalize() != Services.Settings.Current.Glass.Dock.Normalize());
+    public string BarMode => _original ? Original : Dock.Mode.ToString();
+    public bool IsBarStyled => !_original;
+    public bool CanFloat => !_original && !DockSettings.IsAlwaysFloating(Dock.Mode);
+    public bool IsFloating { get => Dock.Enabled; set => Edit(Dock with { Enabled = value }); }
+    public string BarNote => _original ? "Sem nenhuma mudança: a barra fica como o Windows a desenha." : Dock.Mode switch
+    {
+        TaskbarMode.Dock => "Flutuante e centralizada, com vidro. Cresce conforme os aplicativos.",
+        TaskbarMode.DarkDock => "Flutuante, escura e lisa, também com o Windows no tema claro.",
+        TaskbarMode.IconsOnly => "Só os ícones, no centro, sem fundo e sem os botões do Windows.",
+        TaskbarMode.Transparent => "Sem fundo. O papel de parede aparece inteiro atrás dos ícones.",
+        _ => "De ponta a ponta, com o fundo desfocado.",
+    };
+
+    public string LegibilityNote => !_original && Dock.Opacity < 30 ? "Com pouco fundo, a leitura do relógio e dos ícones depende do seu papel de parede." : "";
+    public bool HideSearch { get => Hides(TaskbarItems.Search); set => Hide(TaskbarItems.Search, value); }
+    public bool HideTaskView { get => Hides(TaskbarItems.TaskView); set => Hide(TaskbarItems.TaskView, value); }
+    public bool HideWidgetsButton { get => Hides(TaskbarItems.Widgets); set => Hide(TaskbarItems.Widgets, value); }
+    public bool HideShowDesktop { get => Hides(TaskbarItems.ShowDesktop); set => Hide(TaskbarItems.ShowDesktop, value); }
+    public double DockSide { get => Dock.Side; set => Edit(Dock with { Side = (int)value }); }
+    public double DockPadding { get => Dock.Padding; set => Edit(Dock with { Padding = (int)value }); }
     public double DockHeight { get => Dock.Height; set => Edit(Dock with { Height = (int)value }); }
     public double DockIcon { get => Dock.IconSize; set => Edit(Dock with { IconSize = (int)value }); }
     public double DockSpacing { get => Dock.Spacing; set => Edit(Dock with { Spacing = (int)value }); }
@@ -85,6 +108,8 @@ public sealed partial class GlassViewModel : PageViewModel
 
     [ObservableProperty] private GlassLevel _level;
     [ObservableProperty] private IReadOnlyList<GlassPart> _parts = [];
+    /// <summary>O que a prévia desenha, já com a escolha da barra ainda não aplicada.</summary>
+    [ObservableProperty] private IReadOnlyList<GlassPart> _previewParts = [];
     [ObservableProperty] private bool _isDark = true;
     [ObservableProperty] private string _levelNote = "";
 
@@ -150,31 +175,70 @@ public sealed partial class GlassViewModel : PageViewModel
     [RelayCommand]
     private Task Restore() => TurnOffAsync();
 
-    /// <summary>A intensidade também define a opacidade e o desfoque da barra, que depois podem ser ajustados à parte.</summary>
+    /// <summary>Nos modos de vidro, a intensidade também define a opacidade e o desfoque da barra, que depois podem ser ajustados à parte.</summary>
     [RelayCommand]
     private Task SetLevel(string level)
     {
         var chosen = Enum.Parse<GlassLevel>(level);
         var current = Services.Settings.Current.Glass;
-        return ChangeAsync(current with { Level = chosen, Dock = GlassPlan.WithStrength(current.Dock, chosen) });
+        return ChangeAsync(current with { Level = chosen, Dock = current.Dock.Normalize().Mode is TaskbarMode.Dock or TaskbarMode.Glass ? GlassPlan.WithStrength(current.Dock, chosen) : current.Dock });
     }
 
-    [RelayCommand] private void SetDockShape(string shape) => DockShape = shape;
+    [RelayCommand]
+    private void SetBarMode(string mode)
+    {
+        _original = mode == Original;
+        // Escolher de novo o mesmo modo não desfaz o que já foi ajustado nele.
+        Edit(_original || Dock.Mode.ToString() == mode ? Dock : Dock.Preset(Enum.Parse<TaskbarMode>(mode), Level));
+    }
+
     [RelayCommand] private void SetTray(string place) => Edit(Dock with { Tray = Enum.Parse<TrayPlacement>(place) });
-    [RelayCommand] private void ResetDock() => Edit(GlassPlan.WithStrength(new() { Enabled = Dock.Enabled }, Level));
-    [RelayCommand] private void DiscardDock() => Edit(Services.Settings.Current.Glass.Dock);
+    [RelayCommand] private void ResetDock() => Edit(new DockSettings().Preset(Dock.Mode, Level));
+    [RelayCommand] private void DiscardDock() => ShowDock(Services.Settings.Current.Glass);
 
     [RelayCommand]
     private async Task ApplyDock()
     {
-        Services.Glass.Manager.Retry(GlassPart.Taskbar);
-        await ChangeAsync(Services.Settings.Current.Glass with { Dock = Dock.Normalize() });
+        var current = Services.Settings.Current.Glass;
+        var parts = current.Parts.Where(p => p != GlassPart.Taskbar);
+        var wanted = current with { Dock = Dock.Normalize(), Parts = [.. (_original ? parts : parts.Append(GlassPart.Taskbar)).Order()] };
+        if (wanted.Parts.Count == 0)
+        {
+            Ui.Notify("A barra é o único componente ligado. Para voltar ao original, desative o Windows Glass.");
+            return;
+        }
+
+        if (!_original) Services.Glass.Manager.Retry(GlassPart.Taskbar);
+        if (IsOn)
+        {
+            await ChangeAsync(wanted);
+            return;
+        }
+
+        Services.Glass.Save(wanted);
+        if (_original) await ReloadAsync();
+        else await TurnOnAsync();
+        OnPropertyChanged(nameof(HasDockChanges));
+    }
+
+    private bool Hides(TaskbarItems item) => Dock.Hidden.HasFlag(item);
+    private void Hide(TaskbarItems item, bool hide) => Edit(Dock with { Hidden = hide ? Dock.Hidden | item : Dock.Hidden & ~item });
+
+    private void ShowDock(GlassSettings settings)
+    {
+        _original = !settings.Parts.Contains(GlassPart.Taskbar);
+        Edit(settings.Dock.Normalize());
     }
 
     private void Edit(DockSettings next)
     {
         Dock = next with { IconSize = Math.Min(next.IconSize, next.Height - 12), Radius = Math.Min(next.Radius, next.Height / 2) };
-        foreach (var name in new[] { nameof(DockShape), nameof(DockHeight), nameof(DockIcon), nameof(DockSpacing), nameof(DockOpacity), nameof(DockBlur), nameof(DockRadius), nameof(DockBottom), nameof(DockGap) }) OnPropertyChanged(name);
+        foreach (var name in new[]
+        {
+            nameof(HasDockChanges), nameof(BarMode), nameof(IsBarStyled), nameof(CanFloat), nameof(IsFloating), nameof(BarNote), nameof(LegibilityNote), nameof(HideSearch), nameof(HideTaskView), nameof(HideWidgetsButton), nameof(HideShowDesktop),
+            nameof(DockHeight), nameof(DockIcon), nameof(DockSpacing), nameof(DockOpacity), nameof(DockBlur), nameof(DockRadius), nameof(DockBottom), nameof(DockGap), nameof(DockSide), nameof(DockPadding),
+        }) OnPropertyChanged(name);
+        PreviewParts = _original ? [.. Parts.Where(p => p != GlassPart.Taskbar)] : [.. Parts.Append(GlassPart.Taskbar).Distinct()];
     }
 
     [RelayCommand]
@@ -344,15 +408,15 @@ public sealed partial class GlassViewModel : PageViewModel
             row.IsOn = settings.Parts.Contains(row.Part) && row.Status != GlassPartStatus.UserOwned;
         }
 
-        HasTaskbar = settings.Parts.Contains(GlassPart.Taskbar) && reading.Parts.GetValueOrDefault(GlassPart.Taskbar) != GlassPartStatus.UserOwned;
-        DockSizeNote = !settings.Dock.Enabled ? "" : reading.DockSize switch
+        HasTaskbar = reading.Parts.GetValueOrDefault(GlassPart.Taskbar) != GlassPartStatus.UserOwned;
+        DockSizeNote = !settings.Dock.Normalize().Enabled ? "" : reading.DockSize switch
         {
             GlassPartStatus.Incompatible => "Nesta versão do Windows, a altura e o tamanho dos ícones continuam os originais. O restante funciona.",
             GlassPartStatus.UserOwned => "A altura e o tamanho dos ícones seguem o ajuste que você já fez no Windhawk.",
             GlassPartStatus.Failed when reading.Condition == GlassCondition.Active => "O Windows ainda não confirmou a altura e o tamanho dos ícones. Confira a internet e clique em Aplicar.",
             _ => "",
         };
-        Edit(settings.Dock);
+        ShowDock(settings);
         OnPropertyChanged(nameof(Level)); // Os botões de nível voltam à escolha real quando uma mudança falha.
         OnPropertyChanged(nameof(SuspendInGames));
     }

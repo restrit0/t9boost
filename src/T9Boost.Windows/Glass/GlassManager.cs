@@ -62,7 +62,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
         var reports = state is { Active: true, Suspended: false } ? Reports(store.EngineData) : [];
         var running = reports.Count == 0 ? [] : WindowsInterface.RunningProcesses();
         var parts = Enum.GetValues<GlassPart>().ToDictionary(p => p, p => StatusOf(GlassCatalog.For(p), settings.Parts.Contains(p)));
-        var size = StatusOf(GlassCatalog.TaskbarSize, settings.Dock.Enabled && settings.Parts.Contains(GlassPart.Taskbar) && parts[GlassPart.Taskbar] != GlassPartStatus.UserOwned);
+        var size = StatusOf(GlassCatalog.TaskbarSize, settings.Dock.Normalize().Enabled && settings.Parts.Contains(GlassPart.Taskbar) && parts[GlassPart.Taskbar] != GlassPartStatus.UserOwned);
 
         var condition = !state.Active ? GlassCondition.Off : state.Suspended ? GlassCondition.Suspended : parts.ContainsValue(GlassPartStatus.Applied) ? GlassCondition.Active
             : reports.Count > 0 && parts.ContainsValue(GlassPartStatus.WhenOpened) ? GlassCondition.Active : GlassCondition.Interrupted;
@@ -227,7 +227,12 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
             }
 
             _state.Update(s => s with { Active = true, Suspended = false, Changing = false, Applied = [.. tokens], CheckedUtc = DateTime.UtcNow });
-            if (kind == GlassHostKind.Own) WindowsInterface.SetStartWithSession(executable);
+            if (kind == GlassHostKind.Own)
+            {
+                WindowsInterface.SetStartWithSession(executable);
+                _own.DiscardSymbols();
+            }
+
             return Read(settings);
 
             bool IsUsers(GlassModule module) => install is not null && !created.Contains(module.Id) && store.Exists(module.Id);

@@ -18,7 +18,7 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Ficam **atrás dos programas**, usam as leituras que o T9Boost já faz, param quando estão cobertos e somem durante os jogos.
 - **Modo de baixo consumo** e botão para **desativar tudo** de uma vez.
 
-Tudo começa desligado. Abra **Glass e widgets** no menu para ativar. Na primeira vez, a barra pode levar alguns minutos para ficar pronta.
+Tudo começa desligado. Abra **Aparência** no menu para ativar. Na primeira vez, a barra pode levar alguns minutos para ficar pronta.
 
 ## 0.1.0-beta.13
 

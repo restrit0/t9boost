@@ -179,10 +179,67 @@ internal sealed partial class GlassSelfTest(string output)
             ExpectActive(reading, name);
             CheckDock(reading, dock);
             await PhotoAsync(name).ConfigureAwait(false);
+            CheckPlacement(name, dock);
         }
 
-        ExpectActive(await _manager.ApplyAsync(_settings with { Dock = new() { Enabled = false } }, null, default).ConfigureAwait(false), "barra inteira");
-        await PhotoAsync("barra-inteira").ConfigureAwait(false);
+        // Cada modo da página, e a transparência total na forma flutuante.
+        var glass = new DockSettings();
+        var programs = 0;
+        foreach (var (name, dock) in new[]
+        {
+            ("barra-modo-vidro", glass.Preset(TaskbarMode.Glass, GlassLevel.Light)), ("barra-modo-transparente", glass.Preset(TaskbarMode.Transparent, GlassLevel.Light)), ("barra-modo-dock", glass), ("barra-modo-escuro", glass.Preset(TaskbarMode.DarkDock, GlassLevel.Light)),
+            ("barra-modo-icones", glass.Preset(TaskbarMode.IconsOnly, GlassLevel.Light)), ("barra-modo-transparente-centro", glass.Preset(TaskbarMode.Transparent, GlassLevel.Light) with { Enabled = true, Hidden = TaskbarItems.Search }),
+        })
+        {
+            ExpectActive(await _manager.ApplyAsync(_settings with { Dock = dock }, null, default).ConfigureAwait(false), name);
+            await Task.Delay(1500).ConfigureAwait(false);
+            var buttons = Buttons();
+            _measures[name] = string.Join(", ", buttons);
+            Check(buttons.Contains("StartButton"), $"{name}: o menu Iniciar continua na barra");
+            Check(dock.Hidden.HasFlag(TaskbarItems.Search) != buttons.Contains("SearchButton"), $"{name}: pesquisa {(dock.Hidden.HasFlag(TaskbarItems.Search) ? "oculta" : "visível")}");
+            Check(dock.Hidden.HasFlag(TaskbarItems.TaskView) != buttons.Contains("TaskViewButton"), $"{name}: visão de tarefas {(dock.Hidden.HasFlag(TaskbarItems.TaskView) ? "oculta" : "visível")}");
+            var shown = buttons.Count(b => b.StartsWith("Appid:", StringComparison.OrdinalIgnoreCase));
+            programs = Math.Max(programs, shown);
+            Check(shown == programs, $"{name}: mostra os {programs} programas da barra inteira ({shown})");
+            if (dock.Enabled) CheckPlacement(name, dock);
+            await PhotoAsync(name).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Barra no centro, ou o conjunto dela com a bandeja, sem uma cobrir a outra e com a bandeja recebendo os cliques.</summary>
+    private void CheckPlacement(string name, DockSettings dock)
+    {
+        var bar = FindWindow("Shell_TrayWnd", null);
+        WindowInterop.GetWindowRect(bar, out var screen);
+        var scale = GetDpiForWindow(bar) / 96.0;
+        var items = Elements().Select(e => (Id: e.Current.AutomationId, Type: e.Current.ClassName, Area: e.Current.BoundingRectangle)).ToList();
+        var buttons = items.Where(i => i.Type.StartsWith("Taskbar.", StringComparison.Ordinal) || i.Id is "StartButton" or "SearchButton" or "TaskViewButton").ToList();
+        var tray = items.Where(i => i.Type.StartsWith("SystemTray.", StringComparison.Ordinal)).ToList();
+        _measures[name + "_posicao"] = $"tela {screen.Left}-{screen.Right}; " + string.Join("; ", items.Select(i => $"{i.Id}|{i.Type}|{i.Area.Left:0}-{i.Area.Right:0}"));
+        if (buttons.Count == 0 || tray.Count == 0)
+        {
+            Check(false, $"{name}: barra e bandeja encontradas ({buttons.Count}, {tray.Count})");
+            return;
+        }
+
+        double left = buttons.Min(b => b.Area.Left), right = buttons.Max(b => b.Area.Right), trayLeft = tray.Min(t => t.Area.Left), trayRight = tray.Max(t => t.Area.Right);
+        Check(right < trayLeft && trayRight <= screen.Right, $"{name}: a bandeja não cobre a barra ({left:0}-{right:0} e {trayLeft:0}-{trayRight:0})");
+        var middle = dock.Tray == TrayPlacement.Beside ? (left + trayRight) / 2 : (left + right) / 2;
+        var room = dock.Tray == TrayPlacement.Beside || (screen.Right - trayLeft) * 2 + (right - left) + 40 * scale < screen.Right - screen.Left;
+        Check(!room || Math.Abs(middle - (screen.Left + screen.Right) / 2.0) < 24 * scale, $"{name}: centralizada ({middle:0} em {screen.Left}-{screen.Right})");
+        var clock = tray.MaxBy(t => t.Area.Width).Area;
+        var hit = System.Windows.Automation.AutomationElement.FromPoint(new(clock.Left + clock.Width / 2, clock.Top + clock.Height / 2));
+        Check(Math.Abs(hit.Current.BoundingRectangle.Left - clock.Left) < 2 * clock.Width && hit.Current.BoundingRectangle.Width < 3 * clock.Width, $"{name}: a bandeja recebe os cliques ({hit.Current.ClassName})");
+    }
+
+    /// <summary>Os botões que o Windows informa às ferramentas de acessibilidade como visíveis na barra.</summary>
+    private static HashSet<string> Buttons() => [.. Elements().Select(e => e.Current.AutomationId).Where(id => id.Length > 0)];
+
+    private static List<System.Windows.Automation.AutomationElement> Elements()
+    {
+        var bar = FindWindow("Shell_TrayWnd", null);
+        var found = System.Windows.Automation.AutomationElement.FromHandle(bar).FindAll(System.Windows.Automation.TreeScope.Descendants, new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty, System.Windows.Automation.ControlType.Button));
+        return [.. found.Cast<System.Windows.Automation.AutomationElement>().Where(e => !e.Current.IsOffscreen && !e.Current.BoundingRectangle.IsEmpty)];
     }
 
     private void CheckDock(GlassReading reading, DockSettings dock)

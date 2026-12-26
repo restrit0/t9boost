@@ -38,6 +38,7 @@ public interface IUserInterface
     string? PickExecutable(string title);
     string? PickSaveFile(string title, string fileName, string filter);
     string? PickOpenFile(string title, string filter);
+    IReadOnlyList<string> PickOpenFiles(string title, string filter);
 }
 
 /// <summary>Base das páginas: carregamento sob demanda e operações longas com progresso e cancelamento.</summary>

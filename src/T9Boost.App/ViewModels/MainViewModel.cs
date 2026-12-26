@@ -81,7 +81,7 @@ public sealed partial class MainViewModel : ObservableObject, IUserInterface
                 new("Performance", "Desempenho", "\uEC4A", () => new PerformanceViewModel(services, this)), new("CpuBoost", "CPU Boost", "\uE945", () => new CpuBoostViewModel(services, this)),
                 new("Hardware", "Hardware", "\uE950", () => new HardwareViewModel(services, this)),
             ]),
-            new("PERSONALIZAÇÃO", [new("Glass", "Glass e widgets", "\uE771", () => new PersonalizationViewModel(services, this))]),
+            new("PERSONALIZAÇÃO", [new("Glass", "Aparência", "\uE771", () => new PersonalizationViewModel(services, this))]),
             new("SEGURANÇA",
             [
                 new("Quarantine", "Quarentena", "\uE7B8", () => new QuarantineViewModel(services, this)), new("Recovery", "T9Recovery", "\uE7A7", () => new RecoveryViewModel(services, this)),
@@ -204,6 +204,12 @@ public sealed partial class MainViewModel : ObservableObject, IUserInterface
     {
         var dialog = new OpenFileDialog { Title = title, Filter = filter, CheckFileExists = true };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public IReadOnlyList<string> PickOpenFiles(string title, string filter)
+    {
+        var dialog = new OpenFileDialog { Title = title, Filter = filter, CheckFileExists = true, Multiselect = true };
+        return dialog.ShowDialog() == true ? dialog.FileNames : [];
     }
 
     public string? PickFolder(string title, string? initial = null)

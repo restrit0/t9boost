@@ -58,12 +58,16 @@ public sealed class GlassPreview : FrameworkElement
         Pane(drawing, start, 9, Has(GlassPart.StartMenu), blur, tint, tone);
         DrawStart(drawing, start);
 
-        if (Has(GlassPart.Taskbar) && Dock is { Enabled: true } dock) DrawDock(drawing, dock.Normalize(), tone);
+        var dock = Has(GlassPart.Taskbar) ? (Dock ?? new()).Normalize() : null;
+        var ink = IsDark || dock?.Mode == TaskbarMode.DarkDock ? Colors.White : Colors.Black;
+        if (dock?.Mode == TaskbarMode.DarkDock) tone = Color.FromRgb(0x0B, 0x0C, 0x10);
+        if (dock is { Enabled: true }) DrawDock(drawing, dock, tone, ink);
         else
         {
             var bar = new Rect(0, SceneHeight - 44, SceneWidth, 44);
-            Pane(drawing, bar, 0, Has(GlassPart.Taskbar), blur, tint, tone);
-            DrawTaskbar(drawing, bar);
+            if (dock is null) Pane(drawing, bar, 0, false, 0, 1, tone);
+            else if (dock.HasBackground) Pane(drawing, bar, 0, true, dock.Blur, dock.Opacity / 100.0, tone);
+            DrawTaskbar(drawing, bar, dock?.Hidden ?? TaskbarItems.None, ink);
         }
 
         drawing.Pop();
@@ -78,7 +82,7 @@ public sealed class GlassPreview : FrameworkElement
         if (glass)
         {
             drawing.PushClip(shape);
-            drawing.DrawImage(Blurred(blur), Scene);
+            drawing.DrawImage(blur > 0 ? Blurred(blur) : _wallpaper, Scene);
             drawing.Pop();
         }
 
@@ -132,35 +136,46 @@ public sealed class GlassPreview : FrameworkElement
         Bar(drawing, area.X + 120, area.Y + 214, 72, 5, 0.35);
     }
 
-    private void DrawTaskbar(DrawingContext drawing, Rect area)
+    /// <summary>Iniciar, os botões do Windows que continuam visíveis e alguns aplicativos.</summary>
+    private static List<Color> Buttons(TaskbarItems hidden)
     {
-        Color[] colors = [Color.FromRgb(0x2B, 0x8C, 0xFF), Colors.Gray, Color.FromRgb(0xF5, 0xC2, 0x4B), Colors.MediumSeaGreen, Colors.MediumPurple];
-        for (var i = 0; i < colors.Length; i++) drawing.DrawRoundedRectangle(new SolidColorBrush(colors[i]), null, new((SceneWidth / 2) - 95 + (i * 40), area.Y + 11, 22, 22), 5, 5);
-        Text(drawing, DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture), area.Right - 62, area.Y + 13, 12, 1);
+        List<Color> buttons = [Color.FromRgb(0x2B, 0x8C, 0xFF)];
+        if (!hidden.HasFlag(TaskbarItems.Search)) buttons.Add(Colors.Gray);
+        if (!hidden.HasFlag(TaskbarItems.TaskView)) buttons.Add(Colors.DarkGray);
+        buttons.AddRange([Color.FromRgb(0xF5, 0xC2, 0x4B), Colors.MediumSeaGreen, Colors.MediumPurple, Colors.Orange, Colors.Crimson]);
+        return buttons;
+    }
+
+    private void DrawTaskbar(DrawingContext drawing, Rect area, TaskbarItems hidden, Color ink)
+    {
+        var buttons = Buttons(hidden);
+        for (var i = 0; i < buttons.Count; i++) drawing.DrawRoundedRectangle(new SolidColorBrush(buttons[i]), null, new((SceneWidth - (buttons.Count * 40)) / 2.0 + 9 + (i * 40), area.Y + 11, 22, 22), 5, 5);
+        Text(drawing, DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture), area.Right - 62, area.Y + 13, 12, 1, ink);
     }
 
     /// <summary>A barra nas medidas escolhidas, na mesma redução do restante da cena.</summary>
-    private void DrawDock(DrawingContext drawing, DockSettings dock, Color tone)
+    private void DrawDock(DrawingContext drawing, DockSettings dock, Color tone, Color ink)
     {
         const double reduction = 0.86;
-        Color[] colors = [Color.FromRgb(0x2B, 0x8C, 0xFF), Colors.Gray, Color.FromRgb(0xF5, 0xC2, 0x4B), Colors.MediumSeaGreen, Colors.MediumPurple, Colors.Orange, Colors.Crimson];
-        double height = dock.Height * reduction, icon = dock.IconSize * reduction, step = (dock.IconSize + dock.Spacing) * reduction, gap = dock.TrayGap * reduction, radius = dock.Radius * reduction, tray = 132;
-        double width = (step * colors.Length) + (16 * reduction), top = SceneHeight - (dock.Bottom * reduction) - height, edge = Math.Max(dock.Bottom, 4) * reduction;
+        var buttons = Buttons(dock.Hidden);
+        double height = dock.Height * reduction, icon = dock.IconSize * reduction, step = (dock.IconSize + dock.Spacing) * reduction, gap = dock.TrayGap * reduction, radius = dock.Radius * reduction, tray = 132, padding = dock.Padding * reduction;
+        double width = (step * buttons.Count) + (2 * padding), top = SceneHeight - (dock.Bottom * reduction) - height, edge = dock.Side * reduction;
         var beside = dock.Tray == TrayPlacement.Beside;
         var bar = new Rect((SceneWidth - (beside ? width + gap + tray : width)) / 2, top, width, height);
         var corner = new Rect(beside ? bar.Right + gap : SceneWidth - edge - tray, top, tray, height);
-        foreach (var area in new[] { bar, corner }) Pane(drawing, area, radius, true, Math.Max(1, dock.Blur), dock.Opacity / 100.0, tone);
-        for (var i = 0; i < colors.Length; i++)
-            drawing.DrawRoundedRectangle(new SolidColorBrush(colors[i]), null, new(bar.X + (8 * reduction) + (i * step) + ((step - icon) / 2), top + ((height - icon) / 2), icon, icon), icon / 4.5, icon / 4.5);
-        for (var i = 0; i < 3; i++) drawing.DrawEllipse(Ink(0.85), null, new(corner.X + 18 + (i * 17), top + (height / 2)), 4, 4);
-        Text(drawing, DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture), corner.Right - 54, top + (height / 2) - 9, 12.5, 1);
+        if (dock.HasBackground)
+            foreach (var area in new[] { bar, corner }) Pane(drawing, area, radius, true, dock.Blur, dock.Opacity / 100.0, tone);
+        for (var i = 0; i < buttons.Count; i++)
+            drawing.DrawRoundedRectangle(new SolidColorBrush(buttons[i]), null, new(bar.X + padding + (i * step) + ((step - icon) / 2), top + ((height - icon) / 2), icon, icon), icon / 4.5, icon / 4.5);
+        for (var i = 0; i < 3; i++) drawing.DrawEllipse(new SolidColorBrush(ink) { Opacity = 0.85 }, null, new(corner.X + 18 + (i * 17), top + (height / 2)), 4, 4);
+        Text(drawing, DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture), corner.Right - 54, top + (height / 2) - 9, 12.5, 1, ink);
     }
 
     private SolidColorBrush Ink(double opacity) => new(IsDark ? Colors.White : Colors.Black) { Opacity = opacity };
     private void Bar(DrawingContext drawing, double x, double y, double width, double height, double opacity, double radius = 1) => drawing.DrawRoundedRectangle(Ink(opacity), null, new(x, y, width, height), radius, radius);
 
-    private void Text(DrawingContext drawing, string text, double x, double y, double size, double opacity) =>
-        drawing.DrawText(new(text, Format.Culture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), size, Ink(opacity), VisualTreeHelper.GetDpi(this).PixelsPerDip), new(x, y));
+    private void Text(DrawingContext drawing, string text, double x, double y, double size, double opacity, Color? ink = null) =>
+        drawing.DrawText(new(text, Format.Culture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), size, ink is { } color ? new SolidColorBrush(color) { Opacity = opacity } : Ink(opacity), VisualTreeHelper.GetDpi(this).PixelsPerDip), new(x, y));
 
     /// <summary>O papel de parede já reduzido e recortado para a cena. Sem ele, um fundo nas cores do T9Boost.</summary>
     private static ImageSource Load()

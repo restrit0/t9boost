@@ -21,6 +21,9 @@ public enum ChangeKind
 
     /// <summary>Ventoinhas da placa-mãe sob controle do Fan Boost.</summary>
     Fans,
+
+    /// <summary>Ponteiro do mouse trocado pela página Cursor.</summary>
+    Cursor,
 }
 
 /// <summary>Ajuste de configuração, com o valor anterior para que possa ser desfeito.</summary>

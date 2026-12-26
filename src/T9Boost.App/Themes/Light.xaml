@@ -32,4 +32,12 @@
         <GradientStop Color="#1A7DF2" Offset="0" />
         <GradientStop Color="#0A62D0" Offset="1" />
     </LinearGradientBrush>
+    <!-- Amostra de cursores: metade clara e metade escura nos dois temas, para mostrar o contraste do ponteiro. -->
+    <LinearGradientBrush x:Key="CursorStage" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#E9ECF1" Offset="0" />
+        <GradientStop Color="#E9ECF1" Offset="0.5" />
+        <GradientStop Color="#3A4456" Offset="0.5" />
+        <GradientStop Color="#3A4456" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="CursorTile" Color="#7D8798" />
 </ResourceDictionary>

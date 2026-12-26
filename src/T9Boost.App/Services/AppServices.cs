@@ -49,6 +49,7 @@ public sealed class AppServices : IDisposable
         CpuBoost = new CpuBoostService(Performance, Guard, Hardware, CpuSensor, Database, Changes);
         FanBoost = new FanBoostService(new Windows.Fans.FanSession(Elevated, CpuSensor), Performance, Guard, Settings, Changes, CpuBoost);
         Glass = new GlassService(paths, Settings, Changes, Journal, Guard, Elevated);
+        Cursors = CreateCursors(paths, Changes);
         Guard.Added = () => Settings.Current.AddedGames;
         Guard.Ignored = () => Settings.Current.IgnoredGames;
         _http = UpdateService.CreateHttpClient(Version);
@@ -90,6 +91,10 @@ public sealed class AppServices : IDisposable
     public CpuBoostService CpuBoost { get; }
     public FanBoostService FanBoost { get; }
     public GlassService Glass { get; }
+    public Core.Cursors.CursorManager Cursors { get; }
+
+    /// <summary>Também usado pelo desinstalador, sem o restante do aplicativo.</summary>
+    internal static Core.Cursors.CursorManager CreateCursors(AppPaths paths, ChangeStore changes) => new(new Windows.Cursors.WindowsCursorSystem(), changes, Path.Combine(paths.DataDirectory, "Cursores"));
 
     /// <summary>Abre a janela principal na instalação do leitor de temperatura. Definido junto com a interface.</summary>
     public Action? CpuTemperatureRequested { get; set; }

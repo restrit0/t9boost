@@ -135,16 +135,23 @@ public sealed class GlassTests
     [Fact]
     public void A_barra_flutuante_vai_e_volta_no_pedido_e_recusa_valores_fora_dos_limites()
     {
-        var dock = new DockSettings { Height = 60, IconSize = 32, Spacing = 20, Opacity = 30, Blur = 25, Radius = 24, Bottom = 12, TrayGap = 16, Tray = TrayPlacement.Beside };
+        var dock = new DockSettings { Height = 60, IconSize = 32, Spacing = 20, Opacity = 30, Blur = 25, Radius = 24, Bottom = 12, TrayGap = 16, Side = 10, Padding = 6, Hidden = TaskbarItems.Search | TaskbarItems.Widgets, Tray = TrayPlacement.Beside };
         var tokens = GlassPlan.ToTokens(GlassLevel.Light, [GlassPart.Taskbar], dark: true, dock);
-        Assert.Equal(["Light", "dark", "Taskbar", "dock-Beside-60-32-20-30-25-24-12-16"], tokens);
+        Assert.Equal(["Light", "dark", "Taskbar", "dock-Dock-Beside-1-5-60-32-20-30-25-24-12-16-10-6"], tokens);
         Assert.Equal(dock, DockSettings.FromToken(tokens[^1]));
         Assert.Equal([GlassCatalog.Taskbar, GlassCatalog.TaskbarSize], GlassPlan.FromTokens(tokens)!.Select(p => p.Module));
         Assert.Equal([GlassCatalog.Taskbar], GlassPlan.FromTokens([.. tokens, "original-height"])!.Select(p => p.Module));
         Assert.Equal([GlassCatalog.Taskbar], GlassPlan.FromTokens(tokens, resized: false)!.Select(p => p.Module));
-        Assert.Equal(["Light", "dark", "Taskbar"], GlassPlan.ToTokens(GlassLevel.Light, [GlassPart.Taskbar], true, dock with { Enabled = false }));
+        var full = dock with { Mode = TaskbarMode.Transparent, Enabled = false };
+        Assert.Equal(full, DockSettings.FromToken(GlassPlan.ToTokens(GlassLevel.Light, [GlassPart.Taskbar], true, full)[^1]));
+        Assert.Equal([GlassCatalog.Taskbar], GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, full).Select(p => p.Module));
         Assert.Equal(["Light", "dark", "Explorer"], GlassPlan.ToTokens(GlassLevel.Light, [GlassPart.Explorer], true, dock));
-        foreach (var invalid in new[] { "dock-Beside-60-32-20-30-25-24-12", "dock-Beside-600-32-20-30-25-24-12-16", "dock-0-60-32-20-30-25-24-12-16", "dock-Beside-60-32-20-30-25-24-12-+16", "dock-Beside-60-32-20-30-25-24-12-16-1", "dock-Beside-40-40-20-30-25-20-12-16" })
+        foreach (var invalid in new[]
+        {
+            "dock-Beside-60-32-20-30-25-24-12-16", "dock-Dock-Beside-1-5-600-32-20-30-25-24-12-16-10-6", "dock-0-Beside-1-5-60-32-20-30-25-24-12-16-10-6", "dock-Dock-Beside-1-5-60-32-20-30-25-24-12-16-10-+6",
+            "dock-Dock-Beside-1-5-60-32-20-30-25-24-12-16-10-6-1", "dock-Dock-Beside-2-5-60-32-20-30-25-24-12-16-10-6", "dock-Dock-Beside-0-5-60-32-20-30-25-24-12-16-10-6", "dock-Dock-Beside-1-16-60-32-20-30-25-24-12-16-10-6",
+            "dock-Dock-Beside-1-5-40-40-20-30-25-20-12-16-10-6", "dock-Dock-Beside-1-05-60-32-20-30-25-24-12-16-10-6",
+        })
             Assert.Null(GlassPlan.FromTokens(["Light", "dark", "Taskbar", invalid]));
         Assert.Null(GlassPlan.FromTokens(["Light", "dark", "Explorer", tokens[^1]]));
         Assert.Null(GlassPlan.FromTokens(["Light", "dark", "Taskbar", "original-height"]));
@@ -164,12 +171,54 @@ public sealed class GlassTests
         Assert.Contains(shape, s => s is { Name: "clickThroughTaskbar", Value: "1" });
         var targets = shape.Where(s => s.Name.EndsWith(".target", StringComparison.Ordinal)).ToList();
         Assert.Equal(Enumerable.Range(0, targets.Count).Select(i => $"controlStyles[{i}].target"), targets.Select(t => t.Name));
-        // Nada do que o usuário usa na barra é escondido: só os fundos originais, substituídos pelo novo.
-        Assert.Equal(["Rectangle#BackgroundFill", "Rectangle#BackgroundStroke"], targets.Where(t => shape.Any(s => s.Name == t.Name.Replace(".target", ".styles[0]", StringComparison.Ordinal) && s.Value == "Visibility=Collapsed")).Select(t => t.Value.Split(" > ")[^1]));
+        // De início só saem os fundos originais, substituídos pelo novo, e o botão de widgets do Windows, que abriria um vão na barra.
+        Assert.Equal(["Rectangle#BackgroundFill", "Rectangle#BackgroundStroke", "Taskbar.AugmentedEntryPointButton#AugmentedEntryPointButton"], targets.Where(t => shape.Any(s => s.Name == t.Name.Replace(".target", ".styles[0]", StringComparison.Ordinal) && s.Value == "Visibility=Collapsed")).Select(t => t.Value.Split(" > ")[^1]).Order(StringComparer.Ordinal));
         // Sem o módulo de altura, cabe nos 48 pixels normais do Windows.
         var original = GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock, resized: false).Single().Settings;
         Assert.Contains(original, s => s.Value == "CornerRadius=20");
-        Assert.DoesNotContain(GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock with { Enabled = false }).Single().Settings, s => s.Name == "clickThroughTaskbar");
+        Assert.DoesNotContain(GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock with { Mode = TaskbarMode.Glass, Enabled = false }).Single().Settings, s => s.Name == "clickThroughTaskbar");
+    }
+
+    private static List<GlassSetting> Bar(DockSettings dock) => [.. GlassPlan.Build(GlassLevel.Balanced, [GlassPart.Taskbar], true, dock).First().Settings];
+
+    [Theory]
+    [InlineData(TaskbarMode.Dock, true, true)]
+    [InlineData(TaskbarMode.DarkDock, true, true)]
+    [InlineData(TaskbarMode.IconsOnly, true, false)]
+    [InlineData(TaskbarMode.Transparent, false, false)]
+    [InlineData(TaskbarMode.Glass, false, true)]
+    public void Cada_modo_da_barra_define_forma_e_fundo(TaskbarMode mode, bool floating, bool background)
+    {
+        var dock = new DockSettings().Preset(mode, GlassLevel.Balanced);
+        Assert.Equal(dock, dock.Normalize());
+        Assert.Equal((mode, floating, background), (dock.Mode, dock.Enabled, dock.HasBackground));
+        var bar = Bar(dock);
+        Assert.Equal(background, !bar.Single(s => s.Value.StartsWith("T9Dock=", StringComparison.Ordinal)).Value.Contains("Transparent", StringComparison.Ordinal));
+        Assert.Equal(floating, bar.Any(s => s.Name == "clickThroughTaskbar"));
+        // Miniaturas e excedentes continuam legíveis mesmo sem fundo na barra, e nada muda a opacidade dos ícones.
+        Assert.DoesNotContain("Transparent", bar.Single(s => s.Value.StartsWith("T9Flyout=", StringComparison.Ordinal)).Value, StringComparison.Ordinal);
+        Assert.DoesNotContain(bar, s => s.Value.StartsWith("Opacity=", StringComparison.Ordinal));
+        Assert.Equal(mode == TaskbarMode.DarkDock, bar.Any(s => s.Value == "RequestedTheme=2"));
+    }
+
+    [Fact]
+    public void Transparencia_total_combina_com_a_barra_centralizada()
+    {
+        var dock = new DockSettings().Preset(TaskbarMode.Transparent, GlassLevel.Balanced) with { Enabled = true, Hidden = TaskbarItems.Search };
+        Assert.Equal(dock, dock.Normalize());
+        var bar = Bar(dock);
+        Assert.Contains(bar, s => s.Value == "T9Dock=<SolidColorBrush Color=\"Transparent\"/>");
+        Assert.Contains(bar, s => s.Name == "clickThroughTaskbar");
+        Assert.Contains(bar, s => s.Value == "Taskbar.SearchBoxButton");
+        Assert.DoesNotContain(bar, s => s.Value.Contains("TaskViewButton", StringComparison.Ordinal));
+        // Só ícones esconde os botões; sair dele os traz de volta. Uma escolha própria é mantida nos outros modos.
+        var icons = dock.Preset(TaskbarMode.IconsOnly, GlassLevel.Balanced);
+        Assert.Equal(TaskbarItems.All, icons.Hidden);
+        Assert.Equal(TaskbarItems.Widgets, icons.Preset(TaskbarMode.Dock, GlassLevel.Balanced).Hidden);
+        Assert.Equal(TaskbarItems.None, icons.Preset(TaskbarMode.Glass, GlassLevel.Balanced).Hidden);
+        Assert.Equal(TaskbarItems.Search, dock.Preset(TaskbarMode.DarkDock, GlassLevel.Balanced).Hidden);
+        // Preferência gravada antes dos modos: barra inteira.
+        Assert.Equal(TaskbarMode.Glass, new DockSettings { Enabled = false }.Normalize().Mode);
     }
 
     [Fact]
@@ -177,7 +226,7 @@ public sealed class GlassTests
     {
         foreach (var tray in Enum.GetValues<TrayPlacement>())
             foreach (var resized in new[] { true, false })
-                foreach (var value in GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, new DockSettings { Tray = tray }, resized).First().Settings.Select(s => s.Value))
+                foreach (var value in GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, new DockSettings { Tray = tray, Hidden = TaskbarItems.All }, resized).First().Settings.Select(s => s.Value))
                 {
                     Assert.Equal(value.Count(c => c == '('), value.Count(c => c == ')'));
                     Assert.Equal(value.Count(c => c == '{'), value.Count(c => c == '}'));

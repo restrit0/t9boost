@@ -107,7 +107,7 @@ A memória não voltou ao valor inicial ao suspender ou desativar, embora nenhum
 
 ## Conferir no seu computador
 
-1. Em **Glass e widgets > Glass & Dock**, clique em **Ativar** e confirme o download.
+1. Em **Aparência > Glass & Dock**, clique em **Ativar** e confirme o download.
 2. Abra uma pasta, o Menu Iniciar, `Win+A` e `Win+N`. Confira se os textos estão legíveis nos temas claro e escuro.
 3. Passe pelos três níveis e desligue e ligue um componente. Na barra, mude a altura, os ícones e a bandeja e clique em **Aplicar**. Abra e feche programas para vê-la se ajustar, e teste o botão direito, as miniaturas e o ícone de notificações. Com mais de um monitor, confira os dois.
 4. Reinicie o computador. O efeito deve voltar sozinho.

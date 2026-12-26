@@ -60,6 +60,20 @@ public static partial class Program
             }
         }
 
+        if (args is ["--restaurar-cursor"])
+        {
+            // Do desinstalador: o ponteiro não pode apontar para arquivos de um programa que saiu.
+            try
+            {
+                AppServices.CreateCursors(AppPaths.Default, new(new Core.Persistence.Database(AppPaths.Default.DatabaseFile))).Restore();
+                return 0;
+            }
+            catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+            {
+                return 1;
+            }
+        }
+
         if (args is ["--restaurar-energia"])
         {
             // Também do desinstalador: o plano criado pelo CPU Boost não fica para trás.

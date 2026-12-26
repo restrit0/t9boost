@@ -41,6 +41,7 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
             await FanBoostAsync();
             await OverlayAsync();
             await WidgetsAsync();
+            await CursorsAsync();
             await CpuReadingsAsync();
             await FanReadingsAsync();
             services.Settings.Update(s => s with { LightTheme = true });
