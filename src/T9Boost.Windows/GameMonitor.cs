@@ -17,6 +17,9 @@ public sealed class GameMonitor(Func<IFrameSource?> source, GameSessionStore sto
     private int? _process;
     private Action<PresentedFrame>? _benchmark;
 
+    /// <summary>Processo que só entregou quadros na medição simples. Lembrado para o benchmark não esperar de novo a cada captura.</summary>
+    private volatile int _simpleOnly;
+
     /// <summary>Aberturas rápidas não viram partida no histórico.</summary>
     public TimeSpan MinimumSession { get; init; } = TimeSpan.FromSeconds(30);
 
@@ -59,7 +62,8 @@ public sealed class GameMonitor(Func<IFrameSource?> source, GameSessionStore sto
 
     /// <summary>
     /// Troca a medição leve pela detalhada enquanto houver um benchmark, e volta ao terminar. Continua sendo uma sessão de medição por vez:
-    /// o painel e o registro da partida seguem recebendo os mesmos quadros.
+    /// o painel e o registro da partida seguem recebendo os mesmos quadros. A detalhada depende de o driver de vídeo confirmar cada quadro;
+    /// sem essa confirmação, a simples continua o benchmark, e o que só a detalhada mede fica indisponível.
     /// </summary>
     public void Benchmark(Action<PresentedFrame>? frame)
     {
@@ -142,7 +146,9 @@ public sealed class GameMonitor(Func<IFrameSource?> source, GameSessionStore sto
             var candidates = Candidates().Prepend(process).Distinct().ToList();
             var target = candidates[attempt / 2 % candidates.Count];
             var benchmark = _benchmark;
-            var detail = benchmark is not null ? FrameDetail.Benchmark : attempt % 2 == 1 ? FrameDetail.EveryApi : FrameDetail.Light;
+            var detail = benchmark is not null
+                ? attempt % 2 == 1 || _simpleOnly == target ? FrameDetail.Light : FrameDetail.Benchmark
+                : attempt % 2 == 1 ? FrameDetail.EveryApi : FrameDetail.Light;
             // Depois de tentar tudo, insiste com menos frequência: o jogo pode estar minimizado.
             var patience = attempt < 2 * candidates.Count ? Patience : Patience * 3;
             var main = new MainSwapChain();
@@ -152,7 +158,9 @@ public sealed class GameMonitor(Func<IFrameSource?> source, GameSessionStore sto
             {
                 Interlocked.Increment(ref received);
                 if (main.Accept(frame.SwapChain)) session.Frames.Add(frame.Milliseconds);
-                benchmark?.Invoke(frame);
+                if (benchmark is null) return;
+                if (detail == FrameDetail.Light) _simpleOnly = target;
+                benchmark(frame);
             }, stop.Token);
 
             long seen = 0;

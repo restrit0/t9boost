@@ -27,6 +27,7 @@ Rodam em Windows Server 2025 x64, uma máquina virtual descartável. Um teste re
 | Central de análise | Análise real, pausa, seleção, confirmação única, exclusão, transferência e desfazer com arquivos descartáveis | autoteste do aplicativo |
 | Windows Glass | Ciclo com o Windhawk verdadeiro, em Windows Server 2025 x64 e Windows 11 ARM: instalação, níveis, componentes, jogo, religação, queda do Explorador, incompatibilidade, sem internet, usuário comum, Windhawk já existente, remoção, processos alcançados e consumo; cor, opacidade e desfoque das janelas de pastas medidos na tela, também em uma janela aberta depois e após desativar | `tests/glass` e testes de unidade |
 | Widgets | Mouse e teclado reais: arrastar, bloquear, redimensionar e anotar; atrás dos programas, `Win+D`, parados quando cobertos, fechados durante um jogo, reinício do Explorador, 20 ciclos sem vazamento e consumo; leitura da previsão com respostas guardadas | autoteste do aplicativo e `T9Boost.Core.Tests` |
+| CS2 Boost | Detecção, edição do arquivo sem perder nada, fórmulas, decisão, gargalo e perfis; medição do PresentMon, também quando a detalhada não funciona, opções do Windows e prioridade gravadas e devolvidas; benchmark e testes A/B completos com um programa Direct3D no lugar do jogo: um ganho mantido, uma piora desfeita sozinha, queda no meio e volta idêntica do arquivo | `T9Boost.Core.Tests`, `T9Boost.Windows.Tests` e autoteste do aplicativo |
 | Cursor | Os seis estilos aplicados e lidos de volta no Windows, tamanho gravado e aceito pelo Windows, importação, arquivo inválido, troca feita por fora e restauração exata pelo T9Recovery | autoteste do aplicativo e `T9Boost.Core.Tests` |
 | Interface | Todas as páginas nos dois temas e em dois tamanhos, falhas de vinculação, ciclo de quarentena e restauração | autoteste do aplicativo |
 | Consumo | Menos de 100 MB e menos de 1% de CPU na bandeja | autoteste do aplicativo |
@@ -50,6 +51,7 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Placa de vídeo: uso, temperatura, frequência, memória e consumo
 - [ ] Temperatura da CPU com o PawnIO e limites térmicos do seu processador e da sua placa
 - [ ] CPU Boost: perfil aplicado na sua conta comum, sem administrador; consumo, tensão, frequência efetiva e ventoinhas; efeito dos perfis na temperatura e no desempenho; interrupção por temperatura; teste de estabilidade longo; perfil mantido depois de reiniciar ([roteiro](docs/CPU-BOOST.md#conferir-no-seu-computador))
+- [ ] CS2 Boost com o Counter-Strike 2: detecção, benchmark comparado ao contador do jogo, configurações aceitas pelo jogo, ganho real de cada mudança, medição detalhada da placa de vídeo, proteção térmica e energia durante a partida ([roteiro](docs/CS2-BOOST.md#conferir-no-seu-computador))
 - [ ] Fan Boost em uma placa-mãe real: leitura, controle, Turbo, curvas, devolução ao fechar, suspender e reiniciar, e vigia ([roteiro](docs/FAN-BOOST.md#conferir-no-seu-computador))
 - [ ] Painel sobre o CS2 em janela sem bordas, FPS comparado ao contador do jogo e impacto no FPS com e sem painel
 - [ ] Painel aparecendo sozinho depois de ligar o PC de verdade

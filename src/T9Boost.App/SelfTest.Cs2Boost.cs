@@ -40,6 +40,7 @@ internal sealed partial class SelfTest
         await UntilAsync(() => page.Status == "Jogo fechado", 20);
         Expect(page.Game.Contains("1.42.0.2", StringComparison.Ordinal) && page.Game.Contains("Jogador", StringComparison.Ordinal), $"Jogo identificado errado: {page.Game}");
         Expect(page.Optimizations.Any(o => o.Optimization.Id == "efeitos") && page.Optimizations.All(o => o.Status == "Não testada"), "Os ajustes do perfil não apareceram como não testados.");
+        Expect(page.Findings.Count == 0, "A análise feita sem o jogo continuou na tela depois que ele apareceu.");
         Expect(page.FramesNotice is null, $"A medição de FPS não está liberada na máquina de teste: {page.FramesNotice}");
 
         Process? game = null;
@@ -74,9 +75,9 @@ internal sealed partial class SelfTest
             Expect(benchmark is { Captures.Count: 3 }, "O benchmark não terminou com três capturas válidas.");
             if (benchmark?.Typical is { } typical)
             {
-                _measures["cs2_sintetico"] = string.Create(CultureInfo.InvariantCulture, $"{typical.Frames.AverageFps:0.0} FPS, 1% low {typical.Frames.Low1:0.0}, GPU {typical.Frames.GpuBusyMs?.ToString("0.000", CultureInfo.InvariantCulture) ?? "indisponível"} ms, {typical.Frames.Runtime}, {typical.Frames.PresentMode}, até a tela {typical.Frames.UntilDisplayedMs?.ToString("0.0", CultureInfo.InvariantCulture) ?? "indisponível"} ms");
+                _measures["cs2_sintetico"] = string.Create(CultureInfo.InvariantCulture, $"{typical.Frames.AverageFps:0.0} FPS, 1% low {typical.Frames.Low1:0.0}, GPU {typical.Frames.GpuBusyMs?.ToString("0.000", CultureInfo.InvariantCulture) ?? "indisponível"} ms, {typical.Frames.Runtime ?? "sem API"}, {typical.Frames.PresentMode ?? "medição simples"}, até a tela {typical.Frames.UntilDisplayedMs?.ToString("0.0", CultureInfo.InvariantCulture) ?? "indisponível"} ms");
                 Expect(typical.Frames.AverageFps is > 42 and < 55, $"FPS medido fora do ritmo conhecido, de 50: {typical.Frames.AverageFps:0.0}");
-                Expect(typical.Frames.Runtime == "DXGI" && typical.Frames.PresentMode is not null, "A captura detalhada não trouxe a API e o caminho até a tela.");
+                Expect(typical.Frames.Runtime is null == typical.Frames.PresentMode is null, "Os detalhes da captura vieram pela metade."); // Sem placa de vídeo, só existe a medição simples.
             }
 
             await UntilAsync(() => page.AverageFps != "Indisponível", 10);

@@ -1,6 +1,6 @@
 # Otimizações
 
-A versão atual **não altera configurações do Windows**, com uma exceção pedida por você: a [permissão para medir FPS](PAINEL-FLUTUANTE.md#permissão-para-medir-fps). Ela diagnostica, recomenda e abre a página oficial correspondente. A otimização com um clique está prevista para a versão 1.0.
+O **Diagnóstico** só recomenda e abre a página oficial correspondente. Quem altera configurações são os módulos com registro e volta: [CPU Boost](CPU-BOOST.md), [Fan Boost](FAN-BOOST.md) e [CS2 Boost](CS2-BOOST.md). A otimização geral com um clique está prevista para a versão 1.0.
 
 ## O que o diagnóstico verifica hoje
 
@@ -17,5 +17,5 @@ Cada uma precisa registrar nome, descrição, motivo, impacto esperado, risco, c
 - Ajustes genéricos de registro, TCP ou DNS sem medição que os justifique.
 - Esvaziar a memória em espera, forçar paginação ou desativar o arquivo de paginação.
 - Desativar serviços essenciais, atualizações ou qualquer proteção.
-- Prioridade de tempo real, parâmetros de inicialização obsoletos do CS2 e alterações em arquivos do jogo.
+- Prioridade de tempo real, parâmetros de inicialização obsoletos do CS2 e alterações em arquivos do jogo além das suas configurações de vídeo e do limite de FPS.
 - Overclock, undervolt ou escrita em BIOS.

@@ -74,6 +74,8 @@ public static class Cs2Judge
         var changed = before.Concat(after).SelectMany(c => reference.ChangesTo(c.Conditions)).Distinct().ToList();
         if (changed.Count > 0) return new(Verdict.Inconclusive, $"O teste não pode ser comparado: mudou {string.Join(", ", changed)} no meio dele.", []);
         if (before.Concat(after).Any(c => c.Conditions.Resolution != reference.Resolution)) return new(Verdict.Inconclusive, "A resolução mudou durante o teste.", []);
+        // A medição detalhada e a simples têm custos diferentes: misturá-las viraria um ganho ou uma perda que não existe.
+        if (before.Concat(after).Select(c => c.Frames.PresentMode is null).Distinct().Count() > 1) return new(Verdict.Inconclusive, "Parte das capturas saiu sem os detalhes da placa de vídeo, e elas não podem ser comparadas entre si.", []);
 
         var average = Percent("FPS médio", "FPS", c => c.Frames.AverageFps, true)!;
         var low = Percent("1% low", "FPS", c => c.Frames.Low1, true);

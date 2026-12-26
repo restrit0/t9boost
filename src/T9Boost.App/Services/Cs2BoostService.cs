@@ -109,7 +109,7 @@ public sealed class Cs2BoostService : IDisposable
         {
             // O computador pode ter sido reiniciado para continuar o teste, mas não há como saber se as condições são as mesmas.
             Store.Save(test.Close(ExperimentStatus.Interrupted, DateTime.UtcNow));
-            notice = $"CS2 Boost: o teste de {test.Name} foi interrompido, e a mudança em teste foi desfeita.";
+            notice = test.IsFinal ? "CS2 Boost: a comparação final foi interrompida. As otimizações aprovadas voltaram." : $"CS2 Boost: o teste de {test.Name} foi interrompido, e a mudança em teste foi desfeita.";
         }
 
         var leftover = Store.Session is not null && !IsRunning();
@@ -450,7 +450,26 @@ public sealed class Cs2BoostService : IDisposable
         var wanted = test.Status == ExperimentStatus.Running ? test.Side == 'B' : test is { IsFinal: true, Kept: false } && test.Verdict is not (Verdict.Regression or Verdict.Incompatible);
         var settled = test.Status != ExperimentStatus.Running;
         if (settled && test.Kept || playing && test.NeedsGameClosed && (change is not null) != wanted) return;
-        if (wanted && change is null) change = Manager.Apply(Testing + test.Name, test.Edits);
+        if (wanted && change is null)
+        {
+            var problem = "As configurações já estavam com esses valores.";
+            try
+            {
+                change = Manager.Apply(Testing + test.Name, test.Edits);
+            }
+            catch (InvalidOperationException e)
+            {
+                problem = e.Message;
+            }
+
+            if (change is null)
+            {
+                // Sem isto o teste esperaria para sempre por uma mudança que não vai acontecer.
+                Store.Save(test with { Status = ExperimentStatus.Finished, FinishedUtc = test.FinishedUtc ?? DateTime.UtcNow, Verdict = settled ? test.Verdict : Verdict.Incompatible, Summary = settled ? test.Summary : problem, Kept = test.IsFinal });
+                Announce(settled ? $"CS2 Boost: as otimizações aprovadas não puderam ser reaplicadas. {problem}" : $"CS2 Boost: {test.Name} não pôde ser testada. {problem}");
+                return;
+            }
+        }
         else if (!wanted && change is not null)
         {
             Manager.Revert(change);

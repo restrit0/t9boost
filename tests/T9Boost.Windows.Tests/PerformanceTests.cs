@@ -128,6 +128,28 @@ public sealed class CaptureTests
         Assert.Equal(4, source.Attempts.Count); // Encontrou: permanece ali.
     }
 
+    /// <summary>Sem a confirmação do driver de vídeo, a medição detalhada não entrega nada: o benchmark segue pela simples, e lembra disso.</summary>
+    [Fact]
+    public async Task Benchmark_sem_a_medicao_detalhada_continua_pela_simples()
+    {
+        using var box = new Sandbox();
+        var source = new PickySource(process: 111, FrameDetail.Light);
+        using var monitor = new GameMonitor(() => source, new GameSessionStore(box.Database)) { Patience = TimeSpan.FromMilliseconds(150) };
+        monitor.Update(new GameActivity("Jogo", 111, false));
+        await Until(() => monitor.Frames.Current is not null, 10);
+        foreach (var _ in new[] { 1, 2 })
+        {
+            var received = 0;
+            monitor.Benchmark(_ => Interlocked.Increment(ref received));
+            await Until(() => Volatile.Read(ref received) > 20, 10);
+            Assert.True(received > 20);
+            monitor.Benchmark(null);
+        }
+
+        await Until(() => source.Attempts.Count == 6, 10);
+        Assert.Equal([(111, FrameDetail.Light), (111, FrameDetail.Benchmark), (111, FrameDetail.Light), (111, FrameDetail.Light), (111, FrameDetail.Light), (111, FrameDetail.Light)], source.Attempts);
+    }
+
     [Fact]
     public async Task Jogo_e_reconhecido_pela_escolha_do_usuario_e_pela_lista_do_windows()
     {

@@ -78,7 +78,7 @@ public sealed record Cs2Experiment
     }
 
     public Cs2Experiment Close(ExperimentStatus status, DateTime now) =>
-        this with { Status = status, FinishedUtc = now, Verdict = Verdict.Inconclusive, Summary = status == ExperimentStatus.Interrupted ? "O teste foi interrompido e a mudança foi desfeita." : "O teste foi cancelado e a mudança foi desfeita." };
+        this with { Status = status, FinishedUtc = now, Verdict = Verdict.Inconclusive, Summary = IsFinal ? "A comparação não terminou. As otimizações aprovadas continuam em vigor." : status == ExperimentStatus.Interrupted ? "O teste foi interrompido e a mudança foi desfeita." : "O teste foi cancelado e a mudança foi desfeita." };
 
     /// <summary>Estimativa sem contar o tempo de abrir o jogo e carregar o cenário.</summary>
     public TimeSpan Remaining => TimeSpan.FromSeconds((Blocks.Count - Block) * Options.WarmupSeconds + (Blocks.Count * CapturesPerBlock - Captures.Count(c => c.Capture.Problem is null)) * Options.CaptureSeconds);

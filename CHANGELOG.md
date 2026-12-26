@@ -2,6 +2,20 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.19
+
+**CS2 Boost: otimização do Counter-Strike 2 com prova**
+
+- Nova página **CS2 Boost**, em Otimizações. Ela mede o jogo, testa uma mudança por vez, com e sem ela, e **só mantém o que melhorou de verdade no seu computador**. O que não ajudou é desfeito sozinho.
+- **Analisar computador** mostra o que está certo, o que atrapalha e o botão que resolve: jogo, hardware, Windows e rede.
+- **Benchmark** com FPS médio, 1% low, 0,1% low, tempo de quadro, temperaturas e **o que limita o seu FPS**.
+- **Seis perfis**: Automático, Competitivo, Máximo FPS, Equilibrado, FPS estável e Menos calor. As sombras que mostram inimigos são preservadas, e a resolução nunca é alterada.
+- **Durante o jogo**, se você quiser: energia no perfil Jogos e programas escolhidos por você em baixa prioridade ou fechados. Tudo volta quando o jogo fecha.
+- **Restaurar configurações** desfaz tudo, também pelo **T9Recovery**. O arquivo original do jogo é guardado antes.
+- **Validar neste computador** confere o jogo, os sensores e a medição, sem alterar nada.
+
+O T9Boost não toca no processo do jogo e não promete ganho: quem diz é a medição. Os testes automáticos usaram um programa no lugar do CS2, então **falta conferir com o jogo de verdade**.
+
 ## 0.1.0-beta.18
 
 **Janelas de pastas iguais à barra de tarefas**

@@ -83,6 +83,11 @@ public partial class App : Application
             if (_services.Guard.RunningGame is null) _tray.Notify("Fan Boost", message);
             Model.Notify(message, NoticeKind.Warning);
         });
+        _services.Cs2Boost.Announced += message => Dispatcher.BeginInvoke(() =>
+        {
+            if (_services.Guard.RunningGame is null && Window is not { IsActive: true }) _tray.Notify("CS2 Boost", message.Replace("CS2 Boost: ", "", StringComparison.Ordinal));
+            Model.Notify(message);
+        });
         _services.Sessions.Changed += () => Dispatcher.BeginInvoke(() =>
         {
             if (_services.Guard.RunningGame is null && _services.Sessions.Recent(1) is [var last]) Model.Notify(SessionRow.Summarize(last));

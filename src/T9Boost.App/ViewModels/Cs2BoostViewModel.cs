@@ -70,6 +70,7 @@ public sealed partial class Cs2BoostViewModel(AppServices services, IUserInterfa
     private const string Missing = "Indisponível";
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private Cs2Analysis? _analysis;
+    private string? _analyzedGame;
     private bool _visible, _loading, _again;
 
     private Cs2BoostService Boost => Services.Cs2Boost;
@@ -232,6 +233,13 @@ public sealed partial class Cs2BoostViewModel(AppServices services, IUserInterfa
                 });
 
                 var settings = Boost.Settings;
+                if (_analysis is not null && _analyzedGame != data.Game?.Executable)
+                {
+                    // O jogo apareceu ou mudou de lugar: o que a análise dizia dele não vale mais.
+                    _analysis = null;
+                    Findings = [];
+                }
+
                 (Status, StatusTint) = data.Game is null ? ("Jogo não encontrado", "Warn") : data.Running ? ("Jogo aberto", "Good") : ("Jogo fechado", "Muted");
                 Game = data.Game is null ? "Aponte o cs2.exe em Analisar computador." : string.Join("  ·  ", new[] { $"Versão {data.Game.Version ?? "não informada"}", data.Game.Account, Boost.Video().Resolution }.OfType<string>());
                 Machine = string.Join("  ·  ", new[] { data.Hardware.Cpu?.Name, data.Now.VideoCard, data.Now.Memory > 0 ? Format.Bytes(data.Now.Memory) : null, data.Machine.MonitorHz is { } hz ? $"{hz:0} Hz" : null }.Where(t => t is { Length: > 0 }));
@@ -376,6 +384,7 @@ public sealed partial class Cs2BoostViewModel(AppServices services, IUserInterfa
         await RunAsync("Analisando o computador e a rede", async cancellation =>
         {
             _analysis = await Boost.AnalyzeAsync(cancellation);
+            _analyzedGame = Boost.Installation?.Executable;
             Findings = [.. _analysis.Findings.Select(f => new Cs2FindingRow(f)).GroupBy(r => GroupOf(r.Finding.Id)).OrderBy(g => g.Key.Order).Select(g => new FindingGroup(g.Key.Name, [.. g.OrderBy(r => r.Finding.Status is FindingStatus.AlreadyOptimized or FindingStatus.Unavailable or FindingStatus.NoBenefit)]))];
             ShowPrograms(_analysis.Programs);
         });
@@ -577,8 +586,9 @@ public sealed partial class Cs2BoostViewModel(AppServices services, IUserInterfa
     [RelayCommand]
     private async Task CancelTest()
     {
+        var final = Boost.Test?.IsFinal == true;
         await RunAsync("Cancelando o teste", _ => Boost.CancelTestAsync());
-        Ui.Notify(GameProbe.IsRunning ? "Teste cancelado. Se houver uma mudança em teste, ela é desfeita quando o jogo fechar." : "Teste cancelado. A mudança em teste foi desfeita.");
+        Ui.Notify(final ? "Comparação cancelada. As otimizações aprovadas ficam em vigor com o jogo fechado." : GameProbe.IsRunning ? "Teste cancelado. Se houver uma mudança em teste, ela é desfeita quando o jogo fechar." : "Teste cancelado. A mudança em teste foi desfeita.");
         await LoadAsync();
     }
 
@@ -632,7 +642,11 @@ public sealed partial class Cs2BoostViewModel(AppServices services, IUserInterfa
     // ---- Durante o jogo
 
     [RelayCommand]
-    private Task ReadPrograms() => RunAsync("Observando os programas abertos", async cancellation => ShowPrograms(await Boost.ReadProgramsAsync(cancellation)));
+    private Task ReadPrograms() => RunAsync("Observando os programas abertos", async cancellation =>
+    {
+        ShowPrograms(await Boost.ReadProgramsAsync(cancellation));
+        if (Programs.Count == 0) Ui.Notify("Nenhum programa aberto está atrapalhando agora.", NoticeKind.Success);
+    });
 
     private void ShowPrograms(IReadOnlyList<BackgroundProgram> found)
     {

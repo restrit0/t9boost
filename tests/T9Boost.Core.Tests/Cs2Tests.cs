@@ -503,6 +503,16 @@ public sealed class Cs2Tests : IDisposable
 
     private static SettingEdit Edit(string key, string to) => new(Cs2Target.Video, key, "", to);
 
+    [Fact]
+    public void Medicao_simples_e_detalhada_nunca_sao_comparadas_entre_si()
+    {
+        var detailed = Run(260, 180);
+        detailed = detailed with { Frames = detailed.Frames with { PresentMode = "Hardware: Independent Flip" } };
+        var result = Judge(TestGoal.Performance, [Run(200, 120), Run(201, 120), Run(200, 121)], [detailed, detailed, detailed]);
+        Assert.Equal(Verdict.Inconclusive, result.Verdict);
+        Assert.Empty(result.Lines);
+    }
+
     private static ExperimentResult Judge(TestGoal goal, Cs2Capture[] before, Cs2Capture[] after) => Cs2Judge.Judge(goal, before, after, new());
 
     private static Cs2Experiment Experiment() => new() { Id = Guid.NewGuid().ToString("N"), StartedUtc = DateTime.UtcNow, OptimizationId = "msaa", Name = "MSAA", Signature = "s", Edits = [Edit(VideoOptions.Msaa, "4")] };
