@@ -2,7 +2,7 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
-## 0.1.0-beta.17
+## 0.1.0-beta.18
 
 **Janelas de pastas iguais à barra de tarefas**
 

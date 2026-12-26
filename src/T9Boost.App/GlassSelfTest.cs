@@ -496,7 +496,7 @@ internal sealed partial class GlassSelfTest(string output)
         var before = Snapshot();
         await Task.Delay(6000).ConfigureAwait(false);
         var idle = Snapshot();
-        var window = FindWindow("CabinetWClass", null);
+        var window = VisibleFolder();
         var clock = Stopwatch.StartNew();
         var x = 0;
         while (clock.Elapsed < TimeSpan.FromSeconds(4))

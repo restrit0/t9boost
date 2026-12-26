@@ -127,7 +127,7 @@ internal sealed partial class GlassSelfTest
     /// <summary>Mede a janela de pastas aberta, com o fundo de duas cores logo atrás dela.</summary>
     private async Task<FolderView> ViewAsync(string name)
     {
-        var folder = FindWindow("CabinetWClass", null);
+        var folder = VisibleFolder();
         const nint topmost = -1, normal = -2;
         var (back, behind) = await _interface!.InvokeAsync(() =>
         {
@@ -144,8 +144,16 @@ internal sealed partial class GlassSelfTest
         });
         // Outros programas da máquina, como o console do próprio GitHub, podem passar para a frente: a leitura só vale com a pasta à vista.
         FolderView? view = null;
-        for (var i = 0; i < 10 && view is null; i++)
+        for (var i = 0; i < 24 && view is null; i++)
         {
+            if (i is 4 or 12)
+            {
+                // Registra o que está no caminho; o roteiro fecha as telas de boas-vindas do Windows, traz a pasta para a frente e fotografa.
+                _measures[$"{name}_coberta_{i}"] = Obstacle(folder);
+                await PhotoAsync($"barra-coberta-{name}-{i}").ConfigureAwait(false);
+                folder = VisibleFolder();
+            }
+
             SetWindowPos(folder, topmost, FolderLeft, FolderTop, FolderWidth, FolderHeight, 0x0010);
             SetWindowPos(behind, folder, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
             await Task.Delay(1500).ConfigureAwait(false);
@@ -158,6 +166,34 @@ internal sealed partial class GlassSelfTest
         await _interface.InvokeAsync(back.Close);
         _measures[name] = view?.ToString() ?? "a pasta ficou coberta";
         return view ?? throw new InvalidOperationException(name + ": outra janela cobriu a pasta em todas as tentativas.");
+
+        static string Obstacle(nint window)
+        {
+            var above = GetAncestor(WindowFromPoint(new() { X = Split - 180, Y = EmptyTop + 15 }), 2);
+            var folders = new List<string>();
+            for (nint w = 0; folders.Count < 10 && (w = FindWindowEx(0, w, "CabinetWClass", null)) != 0;) folders.Add(Describe(w));
+            return $"pasta {Describe(window)}; no ponto {Describe(above)}; todas: {string.Join(" | ", folders)}";
+        }
+
+        static string Describe(nint window)
+        {
+            var type = new char[64];
+            var length = GetClassName(window, type, type.Length);
+            _ = GetWindowThreadProcessId(window, out var id);
+            WindowInterop.GetWindowRect(window, out var r);
+            string process;
+            try
+            {
+                using var owner = System.Diagnostics.Process.GetProcessById((int)id);
+                process = owner.ProcessName;
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+            {
+                process = "?";
+            }
+
+            return $"{window:X} {new string(type, 0, length)} de {process}, visível {IsWindowVisible(window)}, sem resposta {IsHungAppWindow(window)}, {r.Left},{r.Top},{r.Right},{r.Bottom}";
+        }
 
         static bool IsInSight(nint window)
         {
@@ -193,10 +229,18 @@ internal sealed partial class GlassSelfTest
         }
     }
 
+    /// <summary>O Explorador pode manter janelas de pastas escondidas, prontas para abrir mais rápido: só a que está à vista serve.</summary>
+    private static nint VisibleFolder()
+    {
+        for (nint window = 0; (window = FindWindowEx(0, window, "CabinetWClass", null)) != 0;)
+            if (IsWindowVisible(window) != 0) return window;
+        return 0;
+    }
+
     private static async Task CloseFoldersAsync()
     {
         const uint close = 0x0010;
-        for (var i = 0; i < 10 && FindWindow("CabinetWClass", null) is var window and not 0; i++)
+        for (var i = 0; i < 10 && VisibleFolder() is var window and not 0; i++)
         {
             PostMessage(window, close, 0, 0);
             await Task.Delay(700).ConfigureAwait(false);
@@ -208,6 +252,18 @@ internal sealed partial class GlassSelfTest
     {
         public int X, Y;
     }
+
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindowEx(nint parent, nint after, string type, string? title);
+
+    [LibraryImport("user32.dll")]
+    private static partial int IsWindowVisible(nint window);
+
+    [LibraryImport("user32.dll")]
+    private static partial int IsHungAppWindow(nint window);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int GetClassName(nint window, [Out] char[] name, int size);
 
     [LibraryImport("user32.dll")]
     private static partial nint WindowFromPoint(ScreenPoint point);

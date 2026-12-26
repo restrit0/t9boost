@@ -138,7 +138,7 @@ Soma do Explorador, do Menu Iniciar, da pesquisa, das notificações, do `dwm.ex
 | Suspenso para o jogo | 375 / 529 MB | 12% / 18% |
 | Desativado | 370 / 458 MB | 7% / 6% |
 
-Na beta.17, com as pastas acompanhando a barra, em duas execuções de 26/12/2026:
+Na beta.18, com as pastas acompanhando a barra, em duas execuções de 26/12/2026:
 
 | Cenário | CPU movendo uma pasta x64 | ARM |
 | --- | --- | --- |

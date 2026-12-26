@@ -21,7 +21,9 @@ public static class Tela {
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  public static IntPtr Pasta() { var h = IntPtr.Zero; while ((h = FindWindowEx(IntPtr.Zero, h, "CabinetWClass", null)) != IntPtr.Zero) if (IsWindowVisible(h)) return h; return IntPtr.Zero; }
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern bool SystemParametersInfo(uint a, uint b, string c, uint d);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
@@ -35,8 +37,8 @@ function Foto($nome) {
     try { $g.CopyFromScreen(0, 0, 0, 0, $imagem.Size); $imagem.Save("$saida\$(if ($arm) { 'arm' } else { 'x64' })-$nome.jpg", [Drawing.Imaging.ImageFormat]::Jpeg) } catch { "Foto $nome falhou: $_" } finally { $g.Dispose(); $imagem.Dispose() }
 }
 function AbrirPasta {
-    $janela = [Tela]::FindWindow('CabinetWClass', [NullString]::Value)
-    if ($janela -eq [IntPtr]::Zero) { Start-Process explorer.exe "$saida\Meus arquivos"; Start-Sleep 5; $janela = [Tela]::FindWindow('CabinetWClass', [NullString]::Value) }
+    $janela = [Tela]::Pasta()
+    if ($janela -eq [IntPtr]::Zero) { Start-Process explorer.exe "$saida\Meus arquivos"; Start-Sleep 5; $janela = [Tela]::Pasta() }
     [void][Tela]::MoveWindow($janela, 120, 80, 1050, 600, $true); [void][Tela]::SetForegroundWindow($janela); Start-Sleep 2
 }
 # Pior caso para a leitura: metade da tela com uma janela toda branca no tema escuro, ou toda preta no claro.
