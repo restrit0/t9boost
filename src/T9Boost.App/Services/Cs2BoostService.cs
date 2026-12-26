@@ -570,7 +570,7 @@ public sealed class Cs2BoostService : IDisposable
                 if (!IsForeground(process) && GameProbe.CpuTime(process) is null) throw new InvalidOperationException("O jogo foi fechado.");
                 if (limit.Elapsed > TimeSpan.FromMinutes(10)) throw new InvalidOperationException("O jogo não voltou ao primeiro plano. A medição foi cancelada.");
                 var focused = IsForeground(process);
-                var flowing = Environment.TickCount64 - Volatile.Read(ref seen) < 1000;
+                var flowing = Environment.TickCount64 - Volatile.Read(ref seen) < 2500; // Os quadros chegam em blocos de cerca de um segundo.
                 if (focused && flowing) ready.Start();
                 else ready.Reset();
                 if (focused && !flowing) blind.Start();

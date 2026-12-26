@@ -203,5 +203,6 @@ public sealed record Cs2Capture
         : !keptFocus ? "O jogo perdeu o primeiro plano durante a captura."
         : frames is null ? "O jogo não apresentou quadros suficientes."
         : pauses > 0 ? "Houve uma pausa de mais de um segundo: carregamento, menu ou jogo minimizado."
-        : frames.Seconds < planned * 0.9 ? "O jogo ficou sem apresentar quadros durante parte da captura." : null;
+        // O Windows entrega os quadros em blocos de cerca de um segundo: a borda da captura pode variar isso.
+        : frames.Seconds < planned - Math.Max(planned * 0.1, 1.5) ? "O jogo ficou sem apresentar quadros durante parte da captura." : null;
 }

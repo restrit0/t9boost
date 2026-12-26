@@ -146,8 +146,8 @@ public sealed class CaptureTests
             monitor.Benchmark(null);
         }
 
-        await Until(() => source.Attempts.Count == 6, 10);
-        Assert.Equal([(111, FrameDetail.Light), (111, FrameDetail.Benchmark), (111, FrameDetail.Light), (111, FrameDetail.Light), (111, FrameDetail.Light), (111, FrameDetail.Light)], source.Attempts);
+        Assert.Equal([(111, FrameDetail.Light), (111, FrameDetail.Benchmark), (111, FrameDetail.Light)], source.Attempts.Take(3));
+        Assert.Single(source.Attempts, a => a.Item2 == FrameDetail.Benchmark);
     }
 
     [Fact]

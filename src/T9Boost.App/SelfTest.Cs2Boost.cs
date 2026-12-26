@@ -85,7 +85,9 @@ internal sealed partial class SelfTest
             await Task.Delay(500);
             Capture("cs2-visao-geral");
             page.SetTabCommand.Execute("Benchmark");
+            boost.Scale = 1; // A validação já é curta.
             await page.ValidateCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromMinutes(2));
+            boost.Scale = 0.1;
             _measures["cs2_validacao"] = string.Join(" | ", page.Checks.Select(c => $"{c.Label}: {c.Value}"));
             Expect(page.Checks.Count(c => c.Label.StartsWith("OK", StringComparison.Ordinal)) >= 6, "A validação local não conferiu o que esta máquina tem.");
             Expect(File.ReadAllBytes(video).AsSpan().SequenceEqual(original), "A validação alterou o arquivo do jogo.");
@@ -152,7 +154,7 @@ internal sealed partial class SelfTest
             await page.TestOneCommand.ExecuteAsync(page.Optimizations.First(o => o.Optimization.Id == id));
             Expect(boost.Stage == Cs2Stage.Measure, $"O teste de {id} não começou medindo sem a mudança: {boost.Stage}");
             await page.MeasureCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromMinutes(2));
-            Expect(boost.Stage == Cs2Stage.CloseGame, $"O teste de {id} não pediu para fechar o jogo: {boost.Stage}");
+            Expect(boost.Stage == Cs2Stage.CloseGame, $"O teste de {id} não pediu para fechar o jogo: {boost.Stage}. {string.Join(" ", boost.Test?.Captures.Select(c => c.Capture.Problem).OfType<string>() ?? [])}");
             await CloseAsync();
             Expect(boost.Stage == Cs2Stage.OpenGame, $"A mudança de {id} não foi aplicada com o jogo fechado: {boost.Stage}");
             await OpenAsync();

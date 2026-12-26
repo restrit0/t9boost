@@ -44,7 +44,7 @@ public static class BottleneckAnalyzer
 
         if (readings.OtherCpu is > 20 and var other) return new(Bottleneck.Background, "Outros programas estão disputando o processador com o jogo.", $"{other:0}% do processador fora do jogo.", "Veja em Segundo plano quais são e autorize o que o T9Boost pode fazer com eles.");
         if (frames.GpuBusyPercent is not { } busy)
-            return new(Bottleneck.Unknown, "Não foi possível dizer o que limita o FPS.", "O Windows não informou o tempo da placa de vídeo por quadro.", "Repita o benchmark com o jogo em primeiro plano.");
+            return new(Bottleneck.Unknown, "Não foi possível dizer o que limita o FPS.", "O driver de vídeo não informou o tempo de trabalho por quadro.", "O FPS medido e os testes continuam valendo: só a causa não pode ser apontada.");
         if (busy >= 92) return new(Bottleneck.VideoCard, "A placa de vídeo define o FPS nestas configurações.", $"Ela trabalha {busy:0}% do tempo de cada quadro.", "Reduzir opções gráficas tende a aumentar o FPS.");
         if (busy <= 80)
             return new(Bottleneck.Processor, "O processador define o FPS nestas configurações.", $"A placa de vídeo só trabalha {busy:0}% do tempo de cada quadro{(readings.BusiestThread is { } thread ? $", e o núcleo mais ocupado fica em {thread:0}%" : "")}.",

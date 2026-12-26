@@ -80,6 +80,9 @@ public sealed class Cs2Tests
         using var other = Start(Path.Combine(Environment.SystemDirectory, "PING.EXE"));
         try
         {
+            // A pasta temporária pode vir abreviada (RUNNER~1); vale o caminho que o Windows informa, como na lista do aplicativo.
+            for (var i = 0; i < 50 && ProcessProbe.PathOf((uint)chosen.Id) is null; i++) await Task.Delay(100);
+            tool = ProcessProbe.PathOf((uint)chosen.Id)!;
             var programs = new BackgroundPrograms(new ProcessProbe());
             List<SessionProgram> recorded = [];
             // O segundo fica na pasta do Windows: mesmo marcado, a regra o recusa.
