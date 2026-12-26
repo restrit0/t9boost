@@ -1,5 +1,31 @@
 # Relatório de testes
 
+## 0.1.0-beta.18
+
+GitHub Actions, em 26/12/2026: Windows Server 2025 x64 e Windows 11 ARM. Release conferido pelo link público: SHA-256 e atestado de origem válidos. O ciclo do Windows Glass passou três vezes seguidas em cada Windows.
+
+- Testes automatizados aprovados: 368 do núcleo e 103 do Windows, nenhum reprovado ou ignorado. O núcleo tinha 421 antes de sair o macOS Experience, com os testes dele.
+- **Janelas de pastas**, medidas pela cor na tela com uma janela preta e branca atrás:
+
+| Escolha na barra | Quanto passa do que está atrás | Borda atrás |
+| --- | --- | --- |
+| Opacidade 45%, sem desfoque | 55% | nítida |
+| Opacidade 45%, com desfoque | 44% a 45% | suavizada |
+| Opacidade 100%, com e sem desfoque | 0% | não aparece |
+| Opacidade 0%, com desfoque | 80% a 83% | suavizada |
+| Transparente, em uma pasta aberta depois | 100% | nítida |
+| Dock escuro, opacidade 60% | 40% | nítida |
+| Glass desativado | 0% | não aparece |
+
+- **Consumo do T9Boost**: na bandeja, 85 a 87 MB e até 0,03% de CPU; na beta.15, 93 MB. Com a janela aberta, 119 MB em duas execuções e 178 MB em uma.
+- **Consumo do vidro no Windows**: em [Consumo medido](WINDOWS-GLASS.md#consumo-medido). As pastas com desfoque ao vivo pesam mais ao mover janelas do que na beta.15.
+
+**Publicações reprovadas antes desta**: a beta.16, por um fundo que o Windows não atualizou atrás da pasta e por um aviso interno das listas do aplicativo; a beta.17, porque o console da máquina de testes cobriu a pasta na medição. O aviso das listas foi corrigido no aplicativo; os outros dois, no teste, que agora repete a medição e registra o que estiver na frente.
+
+**Limitação observada**: o Windows às vezes não atualiza o fundo da pasta quando uma janela surge atrás. Em um ensaio com o desfoque, aconteceu 2 vezes em 14 com o T9Boost e 2 em 14 sem o ajuste dele. No Windows 11, foi visto uma vez com o T9Boost, sem desfoque, e uma vez sem o ajuste. Ao desativar, o vidro pode levar até 27 segundos para sair do Explorador.
+
+**Não verificado**: placa de vídeo, mais de um monitor, escalas diferentes, CS2 e reinício do computador.
+
 ## 0.1.0-beta.15
 
 GitHub Actions, em 26/12/2026: Windows Server 2025 x64 e Windows 11 ARM. Release conferido pelo link público: SHA-256 e atestado de origem válidos.

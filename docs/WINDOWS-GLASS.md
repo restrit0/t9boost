@@ -138,15 +138,15 @@ Soma do Explorador, do Menu Iniciar, da pesquisa, das notificações, do `dwm.ex
 | Suspenso para o jogo | 375 / 529 MB | 12% / 18% |
 | Desativado | 370 / 458 MB | 7% / 6% |
 
-Na beta.18, com as pastas acompanhando a barra, em duas execuções de 26/12/2026:
+Na beta.18, com as pastas acompanhando a barra, em cinco execuções de 26/12/2026:
 
 | Cenário | CPU movendo uma pasta x64 | ARM |
 | --- | --- | --- |
-| Windows original | 5,7% a 6,4% | 6,6% a 9,7% |
-| Pastas com desfoque, nos três níveis | 44% a 48% | 26% a 60% |
-| Pastas com transparência e desfoque em 0 | 4,9% | 12% |
+| Windows original | 2,1% a 7,3% | 6,5% a 10,2% |
+| Pastas com desfoque, nos três níveis | 31% a 48% | 26% a 60% |
+| Pastas com transparência e desfoque em 0 | 2,8% a 4,9% | 12% a 17% |
 
-O nível Leve ficou mais caro do que na tabela acima, porque antes ele não desfocava as pastas ao vivo. A linha sem desfoque é de uma execução só.
+O nível Leve ficou mais caro do que na tabela acima, porque antes ele não desfocava as pastas ao vivo.
 
 Com tudo parado, o x64 ficou entre 0% e 0,3% de CPU em todos os cenários. O ARM oscilou entre 0% e 5%, inclusive 1,2% sem o efeito.
 
