@@ -105,7 +105,10 @@ internal sealed partial class SelfTest
             Expect(boost.Manager.Active() is [{ Name: "Efeitos" }] && Read(video, "setting.shaderquality") == "0", "A mudança aprovada não ficou em vigor.");
 
             // Uma mudança que piora: precisa ser reprovada e desfeita sozinha quando o jogo fecha.
+            // A 41 FPS, 6 segundos dão cerca de 250 quadros, perto demais do mínimo de 200 quando a entrega em blocos corta um segundo.
+            boost.Scale = 0.2;
             await TestAsync("sombras");
+            boost.Scale = 0.1;
             Expect(boost.Store.Experiments(1) is [{ Verdict: Verdict.Regression }], $"A piora não foi reconhecida: {boost.Store.Experiments(1).FirstOrDefault()?.Summary}");
             await CloseAsync();
             Expect(Read(video, "setting.videocfg_shadow_quality") == "3" && Read(video, "setting.shaderquality") == "0" && boost.Manager.Active().Count == 1, "A mudança que piorou não foi desfeita sozinha, ou levou outra junto.");

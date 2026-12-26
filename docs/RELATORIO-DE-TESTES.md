@@ -1,5 +1,27 @@
 # Relatório de testes
 
+## 0.1.0-beta.20
+
+GitHub Actions, em 26/12/2026: Windows Server 2025 x64 e Windows 11 ARM. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
+
+- Testes automatizados aprovados: 415 do núcleo e 110 do Windows, nenhum reprovado ou ignorado. Autoteste da interface e ciclo do Windows Glass aprovados.
+- **CS2 Boost**, com um programa de teste de ritmo conhecido no lugar do jogo:
+  - o benchmark mediu 50,0 FPS em um programa que roda a 50;
+  - a mudança que ajudava foi reconhecida e mantida; a que piorava foi reprovada e desfeita ao fechar o programa;
+  - uma queda no meio de um teste foi percebida e a mudança, desfeita;
+  - pelo T9Recovery, o arquivo de configuração voltou idêntico ao original.
+
+| Consumo do T9Boost, em duas execuções | Memória | CPU |
+| --- | --- | --- |
+| Bandeja | 90 MB | 0,1% |
+| Página CS2 Boost aberta | 133 e 166 MB | 0,05% |
+| Durante o benchmark | não medida | 2% |
+| Painel flutuante | 100 MB | até 0,08% |
+
+**Publicação reprovada antes desta**: a beta.19, porque o CS2 Boost descartou um ganho real por uma irregularidade imperceptível. Corrigido no aplicativo.
+
+**Não verificado**: o Counter-Strike 2 de verdade e qualquer ganho nele, a medição detalhada com placa de vídeo, a proteção térmica e o perfil de energia Jogos em uma partida.
+
 ## 0.1.0-beta.18
 
 GitHub Actions, em 26/12/2026: Windows Server 2025 x64 e Windows 11 ARM. Release conferido pelo link público: SHA-256 e atestado de origem válidos. O ciclo do Windows Glass passou três vezes seguidas em cada Windows.
