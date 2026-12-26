@@ -46,6 +46,7 @@ internal sealed partial class GlassSelfTest
         var sharp = await ShowAsync(glass with { Dock = dock with { Opacity = 45, Blur = 0 } }, "pastas_45_sem_desfoque").ConfigureAwait(false);
         Check(sharp.Through is > 0.45 and < 0.65, $"pastas: a opacidade medida é a pedida ({sharp})");
         Check(sharp.Edge > 0.8, $"pastas: sem desfoque, a borda atrás fica nítida ({sharp})");
+        await MeasureAsync("pastas_sem_desfoque").ConfigureAwait(false);
         var solid = await ShowAsync(glass with { Dock = dock with { Opacity = 100, Blur = 0 } }, "pastas_100_sem_desfoque").ConfigureAwait(false);
         Check(solid.Through < 0.05 && Math.Abs(solid.Black - 0xE6) < 10, $"pastas: opacidade 100% cobre tudo com a cor da barra ({solid})");
         solid = await ShowAsync(glass with { Dock = dock with { Opacity = 100, Blur = 15 } }, "pastas_100_desfoque").ConfigureAwait(false);
@@ -113,8 +114,8 @@ internal sealed partial class GlassSelfTest
     private async Task<FolderView> ViewAsync(string name)
     {
         var folder = FindWindow("CabinetWClass", null);
-        SetWindowPos(folder, 0, FolderLeft, FolderTop, FolderWidth, FolderHeight, 0x0004 | 0x0010);
-        var back = await _interface!.InvokeAsync(() =>
+        const nint topmost = -1, normal = -2;
+        var (back, behind) = await _interface!.InvokeAsync(() =>
         {
             var halves = new Grid();
             halves.ColumnDefinitions.Add(new() { Width = new(Split) });
@@ -123,26 +124,32 @@ internal sealed partial class GlassSelfTest
             Grid.SetColumn(white, 1);
             halves.Children.Add(new Border { Background = Brushes.Black });
             halves.Children.Add(white);
-            var window = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Left = 0, Top = 0, Width = 1440, Height = 740, Content = halves };
+            var window = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Left = 0, Top = 0, Width = 1440, Height = 740, Topmost = true, Content = halves };
             window.Show();
-            SetWindowPos(new WindowInteropHelper(window).Handle, folder, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
-            return window;
+            return (window, new WindowInteropHelper(window).Handle);
         });
-        // O desfoque pode demorar a perceber a janela que acabou de aparecer atrás: a leitura que vale é a última, e as outras ficam no relatório.
-        List<string> readings = [];
-        FolderView view = null!;
-        foreach (var wait in new[] { 1500, 2500, 4000 })
+        // Outros programas da máquina, como o console do próprio GitHub, podem passar para a frente: a leitura só vale com a pasta à vista.
+        FolderView? view = null;
+        for (var i = 0; i < 10 && view is null; i++)
         {
-            await Task.Delay(wait).ConfigureAwait(false);
-            readings.Add((view = Look()).ToString());
+            SetWindowPos(folder, topmost, FolderLeft, FolderTop, FolderWidth, FolderHeight, 0x0010);
+            SetWindowPos(behind, folder, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+            await Task.Delay(1500).ConfigureAwait(false);
+            if (!IsInSight(folder)) continue;
+            view = Look();
+            if (!IsInSight(folder)) view = null;
         }
 
-        SetWindowPos(folder, 0, FolderLeft + 2, FolderTop, FolderWidth, FolderHeight, 0x0004 | 0x0010);
-        await Task.Delay(1000).ConfigureAwait(false);
-        readings.Add("depois de mover: " + Look());
+        SetWindowPos(folder, normal, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
         await _interface.InvokeAsync(back.Close);
-        _measures[name] = readings;
-        return view;
+        _measures[name] = view?.ToString() ?? "a pasta ficou coberta";
+        return view ?? throw new InvalidOperationException(name + ": outra janela cobriu a pasta em todas as tentativas.");
+
+        static bool IsInSight(nint window)
+        {
+            const uint root = 2;
+            return new[] { Split - 180, Split - 7, Split + 6, Split + 178 }.All(x => GetAncestor(WindowFromPoint(new() { X = x, Y = EmptyTop + 15 }), root) == window);
+        }
 
         static FolderView Look()
         {
@@ -181,6 +188,18 @@ internal sealed partial class GlassSelfTest
             await Task.Delay(700).ConfigureAwait(false);
         }
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ScreenPoint
+    {
+        public int X, Y;
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial nint WindowFromPoint(ScreenPoint point);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetAncestor(nint window, uint kind);
 
     [LibraryImport("user32.dll")]
     private static partial nint GetDC(nint window);

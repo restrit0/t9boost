@@ -10,6 +10,7 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Uma pasta aberta depois já aparece com o mesmo fundo. Textos e ícones continuam inteiros: só o fundo muda.
 - A prévia mostra a pasta junto com a barra antes de você aplicar.
 - Nas pastas, o Windows só tem uma intensidade de desfoque: em **0** ele desliga, e em qualquer outro valor, liga.
+- O desfoque ao vivo pesa mais ao mover janelas. Se sentir peso, deixe o **Desfoque** em 0: a transparência continua.
 - Precisa do T9Boost aberto ou na bandeja. Para deixar as pastas de fora, desligue **Explorador de Arquivos** em **Componentes**.
 
 **Removido**
