@@ -27,7 +27,7 @@ internal static partial class Program
         using var pipe = new NamedPipeClientStream(".", request.Pipe, request.Operation is ElevatedOperation.MeasureFrames or ElevatedOperation.FanControl ? PipeDirection.InOut : PipeDirection.Out, PipeOptions.Asynchronous, TokenImpersonationLevel.Anonymous);
         try
         {
-            pipe.Connect(10_000);
+            pipe.Connect(2_000); // O canal existe antes deste processo. Se já fechou, o pedido foi cancelado, e ficar aberto só prenderia o executável.
             using var writer = new StreamWriter(pipe) { AutoFlush = true };
             var gate = new Lock();
             void Send(ElevatedMessage message)

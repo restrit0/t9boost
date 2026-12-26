@@ -58,15 +58,16 @@ internal sealed partial class ComparisonWindow : Window
     /// <summary>De qualquer linha: nesta altura da tela, os dois lados da divisa têm a cor certa.</summary>
     public bool IsDrawn(int y) => Shows(SplitX - 20, y) && Shows(SplitX + 20, y);
 
-    /// <summary>Com folga: a sombra que o Windows faz em volta de uma pasta escurece um pouco o branco ao lado dela.</summary>
+    /// <summary>A sombra que o Windows faz embaixo de uma pasta leva o branco a até 136: vale um cinza claro neutro, que nada mais na tela tem.</summary>
     public bool Shows(int x, int y)
     {
         var screen = GetDC(0);
         var color = GetPixel(screen, x, y);
         _ = ReleaseDC(0, screen);
         if (color == Invalid) return false;
-        var light = ((color & 255) + ((color >> 8) & 255) + ((color >> 16) & 255)) / 3;
-        return x < SplitX ? light < 30 : light > 190;
+        uint red = color & 255, green = (color >> 8) & 255, blue = (color >> 16) & 255;
+        uint darkest = Math.Min(red, Math.Min(green, blue)), lightest = Math.Max(red, Math.Max(green, blue));
+        return x < SplitX ? lightest < 30 : darkest > 120 && lightest - darkest < 10;
     }
 
     [LibraryImport("user32.dll")]
