@@ -2,7 +2,7 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
-## 0.1.0-beta.19
+## 0.1.0-beta.20
 
 **CS2 Boost: otimização do Counter-Strike 2 com prova**
 

@@ -45,7 +45,7 @@ Outros programas podem calcular o 1% low de outra forma. Compare sempre resultad
 - Ordem padrão A, B, A, B, com duas capturas em cada etapa. A opção mais simples é A, B, com três. São sempre pelo menos três capturas de cada lado.
 - A comparação usa medianas. A variação natural é a maior distância entre capturas iguais.
 - Uma mudança só é **validada** com pelo menos 3% no FPS médio ou 5% no 1% low, acima da variação natural. Os dois valores podem ser mudados em **Benchmark**.
-- Queda de 3% no FPS médio ou no 1% low, quadros 15% mais irregulares, 5 °C a mais ou mais tempo no limite térmico **reprovam**, mesmo que outra medida tenha melhorado.
+- Queda de 3% no FPS médio ou no 1% low, quadros 15% mais irregulares, 5 °C a mais ou mais tempo no limite térmico **reprovam**, mesmo que outra medida tenha melhorado. A irregularidade só conta quando muda pelo menos 5% do tempo de quadro: abaixo disso ninguém percebe.
 - Dentro da variação natural, o resultado é **inconclusivo**. Trocar de jogo, driver ou Windows no meio do teste também.
 - Só fica o que melhorou e você aprovou. O resto é desfeito sozinho, assim que o jogo fecha. Um resultado antigo é marcado quando muda o hardware, o driver, o Windows ou a versão do jogo.
 - **Comparar com o original** mede tudo o que está em vigor contra o estado de antes do CS2 Boost.

@@ -503,6 +503,15 @@ public sealed class Cs2Tests : IDisposable
 
     private static SettingEdit Edit(string key, string to) => new(Cs2Target.Video, key, "", to);
 
+    /// <summary>Caso visto na integração contínua: de 0,16 para 0,54 ms parecia 239% pior e escondia um ganho de 67%.</summary>
+    [Fact]
+    public void Irregularidade_que_ninguem_percebe_nao_decide_o_teste()
+    {
+        var after = new[] { Run(83.3, 77, step: 0.54), Run(83.2, 77, step: 0.53), Run(83.3, 76, step: 0.55) };
+        Assert.Equal(Verdict.Beneficial, Judge(TestGoal.Performance, [Run(50, 47.6, step: 0.16), Run(50, 47.5, step: 0.17), Run(50.1, 47.6, step: 0.16)], after).Verdict);
+        Assert.Equal(Verdict.Regression, Judge(TestGoal.Performance, [Run(200, 150, step: 0.5), Run(201, 150, step: 0.51), Run(200, 151, step: 0.5)], [Run(220, 160, step: 1.2), Run(221, 161, step: 1.25), Run(220, 160, step: 1.2)]).Verdict);
+    }
+
     [Fact]
     public void Medicao_simples_e_detalhada_nunca_sao_comparadas_entre_si()
     {

@@ -83,6 +83,8 @@ public static class Cs2Judge
         var tail = Percent("0,1% low", "FPS", c => c.Frames.Low01, true);
         var mean = Percent("Tempo de quadro", "ms", c => c.Frames.MeanMs, false);
         var step = Percent("Variação entre quadros", "ms", c => c.Frames.StepMs, false);
+        // Perto de zero, uma diferença que ninguém percebe vira uma porcentagem enorme: só conta a partir de 5% do tempo de quadro.
+        if (step is not null && Math.Abs(step.After - step.Before) < 0.05 * Math.Min(mean!.Before, mean.After)) step = step with { IsBetter = null };
         var shown = Percent("Entrega até a tela", "ms", c => c.Frames.UntilDisplayedMs, false);
         var cpu = Degrees("Temperatura do processador", c => c.Readings.CpuTemperature);
         var gpu = Degrees("Temperatura da placa de vídeo", c => c.Readings.GpuTemperature);
