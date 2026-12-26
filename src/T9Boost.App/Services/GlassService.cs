@@ -226,6 +226,7 @@ public sealed class GlassService : IDisposable
     private async Task FollowThemeAsync()
     {
         if (Manager.NeedsReapply(Settings)) await ResumeAsync();
+        else Changed?.Invoke(); // A cor das pastas muda com o tema mesmo quando os módulos continuam iguais.
     }
 
     /// <summary>Acompanha o Explorador só enquanto há efeito nele.</summary>

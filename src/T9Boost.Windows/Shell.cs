@@ -31,12 +31,6 @@ public static partial class Shell
         return SystemTools.Contains(target) && Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, target)) { UseShellExecute = true });
     }
 
-    /// <summary>Abre no navegador padrão um endereço que o próprio usuário digitou ou escolheu. Só http e https, sem usuário e senha embutidos.</summary>
-    public static bool OpenSite(Uri site) => site is { IsAbsoluteUri: true, Scheme: "https" or "http", UserInfo: "" } && Start(new ProcessStartInfo(site.AbsoluteUri) { UseShellExecute = true });
-
-    /// <summary>Abre um aplicativo da lista do menu Iniciar.</summary>
-    public static bool OpenApp(Desktop.InstalledApp app) => Start(new ProcessStartInfo(app.Address) { UseShellExecute = true });
-
     /// <summary>O T9Boost está na lista de inicialização, ativo ou desativado no Gerenciador de Tarefas.</summary>
     public static bool IsStartupRegistered
     {

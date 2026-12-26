@@ -42,23 +42,6 @@ public static unsafe partial class WindowsInterface
         }
     }
 
-    /// <summary>
-    /// Troca entre o tema claro e o escuro, como em Configurações > Cores. O tema de antes fica registrado na primeira troca, para o
-    /// T9Recovery poder voltar a ele; voltar por conta própria encerra o registro.
-    /// </summary>
-    /// <returns>Se o Windows guardou a mudança.</returns>
-    public static bool SetDark(bool dark, ChangeStore changes)
-    {
-        var before = ColorModes;
-        var wanted = dark ? "0,0" : "1,1";
-        if (before == wanted) return true;
-        var recorded = changes.Active().FirstOrDefault(c => c.Kind == ChangeKind.Theme);
-        recorded ??= changes.Add(ChangeKind.Theme, dark ? "Tema escuro" : "Tema claro", "Tema do Windows", before, wanted);
-        Write(wanted);
-        if (ColorModes == recorded.Original) changes.MarkReverted(recorded.Id);
-        return IsDark == dark;
-    }
-
     /// <summary>Volta ao tema registrado. Um valor que não existia deixa de existir.</summary>
     public static bool RestoreTheme(SettingChange change, ChangeStore changes)
     {

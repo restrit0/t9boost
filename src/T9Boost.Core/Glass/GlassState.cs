@@ -34,6 +34,9 @@ public sealed record GlassState
     /// <summary>Último pedido aplicado e confirmado, para voltar a ele se uma mudança falhar.</summary>
     public IReadOnlyList<string> Applied { get; init; } = [];
 
+    /// <summary>Versão das configurações geradas para esse pedido.</summary>
+    public int Plan { get; init; }
+
     /// <summary>Até quando as falhas do Explorador já foram examinadas.</summary>
     public DateTime CheckedUtc { get; init; }
 

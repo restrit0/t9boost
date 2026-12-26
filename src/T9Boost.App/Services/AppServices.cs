@@ -104,9 +104,6 @@ public sealed class AppServices : IDisposable
 
     /// <summary>Widgets da área de trabalho. Criados junto com a interface.</summary>
     public Widgets.WidgetController Widgets { get; internal set; } = null!;
-
-    /// <summary>Barra superior, central de controle, pesquisa e cantos. Criados junto com a interface.</summary>
-    public Experience.ExperienceController Experience { get; internal set; } = null!;
     public UpdateService Updates => _updates.Value;
     public UpdateMarker UpdateMarker { get; }
 

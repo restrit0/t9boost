@@ -44,31 +44,4 @@ internal static partial class WindowInterop
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetForegroundWindow(nint window);
-
-    [LibraryImport("user32.dll")]
-    public static partial nint GetForegroundWindow();
-
-    [LibraryImport("user32.dll")]
-    private static partial short GetAsyncKeyState(int key);
-
-    /// <summary>Botão esquerdo ou direito do mouse pressionado agora.</summary>
-    public static bool IsMouseDown => GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0;
-
-    [LibraryImport("user32.dll")]
-    private static partial uint SendInput(uint count, in EmptyMouseInput input, int size);
-
-    /// <summary>INPUT de 64 bits, do tipo mouse, sem movimento nem botão.</summary>
-    [StructLayout(LayoutKind.Sequential, Size = 40)]
-    private struct EmptyMouseInput;
-
-    /// <summary>
-    /// Dá o teclado a uma janela do T9Boost que o usuário acabou de pedir. O Windows só permite isso a quem recebeu a última entrada; um
-    /// evento de mouse vazio cumpre a regra quando o pedido veio de um canto da tela, sem clique.
-    /// </summary>
-    public static void TakeFocus(nint window)
-    {
-        if (SetForegroundWindow(window)) return;
-        _ = SendInput(1, default, 40);
-        SetForegroundWindow(window);
-    }
 }

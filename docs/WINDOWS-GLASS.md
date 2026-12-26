@@ -42,7 +42,30 @@ A altura e o tamanho dos ícones dependem de um segundo módulo, que precisa con
 
 A barra vale para todos os monitores em que o Windows mostra a barra de tarefas. Com um jogo aberto, ela volta à forma original junto com o restante, e o próprio Windows a esconde em tela cheia.
 
+## Janelas de pastas
+
+Com a barra e o Explorador de Arquivos ligados em **Componentes**, as janelas de pastas usam o mesmo modo, a mesma opacidade e o mesmo desfoque da barra, sem ajuste separado.
+
+| Na barra | Nas pastas |
+| --- | --- |
+| Opacidade de 0% a 100% | A mesma, só no fundo |
+| Desfoque em 0 | Sem desfoque |
+| Desfoque acima de 0 | O desfoque do Windows, que tem uma intensidade só |
+| Transparente e Só ícones | Sem fundo |
+| Dock escuro | O mesmo tom no tema escuro. No claro, um tom claro, porque o texto das pastas é preto |
+| Original do Windows | As pastas voltam a seguir o nível, como na tabela abaixo |
+
+O módulo do Windhawk deixa o fundo da janela transparente, mas usa uma cor fixa. O T9Boost pede a cor escolhida ao próprio Windows, de fora, e só nas janelas em que o módulo está atuando. Nada a mais entra no Explorador. Ele age quando você muda o ajuste e quando uma janela passa para a frente, sem consultas em intervalos. Ao desativar ou abrir um jogo, o módulo devolve o fundo original.
+
+- O T9Boost precisa estar aberto ou na bandeja. Sem ele, uma pasta nova fica com o vidro escuro do módulo até ele abrir.
+- Com pouca opacidade, a leitura dos nomes depende do que estiver atrás. A página avisa abaixo de 30%.
+- O Painel de Controle antigo e as janelas de outros programas não mudam.
+- O Menu Iniciar, as notificações e as configurações rápidas continuam seguindo o nível.
+
 ## Níveis
+
+A coluna do Explorador vale quando ele não acompanha a barra.
+
 
 | Nível | Explorador | Demais componentes |
 | --- | --- | --- |
@@ -50,7 +73,7 @@ A barra vale para todos os monitores em que o Windows mostra a barra de tarefas.
 | Equilibrado | Acrílico no tema escuro; Mica Alt no claro | Desfoque 15, cor a 62% |
 | Intenso | Desfoque mais transparente no tema escuro; acrílico no claro | Desfoque 30, cor a 48% |
 
-A cor é calculada para o texto continuar legível até sobre uma janela toda branca ou toda preta: contraste mínimo de 4,5 nos dois primeiros níveis e de 3 no Intenso. A exceção é o Explorador quando usa acrílico ou desfoque, porque o módulo não permite ajustar a cor dele. Com uma janela branca atrás no tema escuro, os textos perdem um pouco de contraste no Equilibrado e bastante no Intenso. No tema claro, com uma janela escura atrás, isso só acontece no Intenso. A página avisa no nível Intenso.
+A cor é calculada para o texto continuar legível até sobre uma janela toda branca ou toda preta: contraste mínimo de 4,5 nos dois primeiros níveis e de 3 no Intenso. A exceção são as pastas que acompanham a barra, em que a opacidade é a que você escolher, e o Explorador quando usa acrílico ou desfoque, porque o módulo não permite ajustar a cor dele. Com uma janela branca atrás no tema escuro, os textos perdem um pouco de contraste no Equilibrado e bastante no Intenso. No tema claro, com uma janela escura atrás, isso só acontece no Intenso. A página avisa no nível Intenso.
 
 Nos menus clássicos, a cor fica a 70%, 60% e 50%. O Mica é a opção mais barata do Windows: ele desfoca o papel de parede uma vez, em vez de desfocar continuamente o que está atrás da janela.
 
@@ -65,7 +88,7 @@ Nos menus clássicos, a cor fica a 70%, 60% e 50%. O Mica é a opção mais bara
 
 O painel de notificações e o de configurações rápidas ficam suspensos pelo Windows até serem abertos. Por isso podem aparecer como "Aparece ao abrir".
 
-Enquanto o efeito está ligado, um processo `windhawk.exe` fica aberto. O T9Boost não precisa ficar aberto, exceto para a suspensão durante jogos. Ao entrar no Windows, uma tarefa curta religa o efeito e termina.
+Enquanto o efeito está ligado, um processo `windhawk.exe` fica aberto. O T9Boost não precisa ficar aberto, exceto para a suspensão durante jogos e para o fundo das pastas. Ao entrar no Windows, uma tarefa curta religa o efeito e termina.
 
 ## Jogos
 
@@ -128,7 +151,7 @@ A memória não voltou ao valor inicial ao suspender ou desativar, embora nenhum
 
 1. Em **Aparência > Glass & Dock**, clique em **Ativar** e confirme o download.
 2. Abra uma pasta, o Menu Iniciar, `Win+A` e `Win+N`. Confira se os textos estão legíveis nos temas claro e escuro.
-3. Passe pelos três níveis e desligue e ligue um componente. Na barra, passe pelos seis modos, mude a altura, os ícones e a bandeja e clique em **Aplicar**. Abra e feche programas para vê-la se ajustar, e teste o botão direito, as miniaturas e o ícone de notificações. Com mais de um monitor, confira os dois.
+3. Passe pelos três níveis e desligue e ligue um componente. Na barra, passe pelos seis modos, mude a altura, os ícones e a bandeja e clique em **Aplicar**. Com uma pasta aberta, confira se ela muda junto. Abra e feche programas para vê-la se ajustar, e teste o botão direito, as miniaturas e o ícone de notificações. Com mais de um monitor, confira os dois.
 4. Reinicie o computador. O efeito deve voltar sozinho.
 5. Com o T9Boost na bandeja, abra o CS2. Em alguns segundos aparece "Efeitos suspensos durante o jogo.", e `windhawk.exe` some do Gerenciador de Tarefas. Feche o jogo e espere 15 segundos.
 6. Clique em **Restaurar aparência original** e confira se tudo voltou.

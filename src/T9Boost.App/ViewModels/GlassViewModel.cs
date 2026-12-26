@@ -16,7 +16,7 @@ public sealed partial class GlassPartRow(GlassPart part) : ObservableObject
 
     public string Note { get; } = part switch
     {
-        GlassPart.Explorer => "A janela inteira, inclusive a área dos arquivos.",
+        GlassPart.Explorer => "Documentos, Downloads e as outras pastas, com a janela inteira. Acompanha a opacidade e o desfoque da barra.",
         GlassPart.StartMenu => "Também a pesquisa do Windows.",
         GlassPart.QuickSettings => "O painel de volume, Wi-Fi e Bluetooth.",
         GlassPart.Notifications => "Notificações e calendário.",
@@ -90,7 +90,11 @@ public sealed partial class GlassViewModel : PageViewModel
         _ => "De ponta a ponta, com o fundo desfocado.",
     };
 
-    public string LegibilityNote => !_original && Dock.Opacity < 30 ? "Com pouco fundo, a leitura do relógio e dos ícones depende do seu papel de parede." : "";
+    public string LegibilityNote => !_original && Dock.Opacity < 30 ? "Com pouco fundo, a leitura do relógio e dos nomes nas pastas depende do que estiver atrás." : "";
+    /// <summary>As pastas usam o fundo da barra sempre que as duas estão entre os componentes.</summary>
+    private bool FoldersFollow => !_original && Parts.Contains(GlassPart.Explorer);
+    public string FolderNote => Parts.Contains(GlassPart.Explorer) ? "O estilo, a opacidade e o desfoque valem também para as janelas de pastas, como Documentos e Downloads. Precisa do T9Boost aberto ou na bandeja."
+        : "Para as janelas de pastas acompanharem, ligue Explorador de Arquivos em Componentes.";
     public bool HideSearch { get => Hides(TaskbarItems.Search); set => Hide(TaskbarItems.Search, value); }
     public bool HideTaskView { get => Hides(TaskbarItems.TaskView); set => Hide(TaskbarItems.TaskView, value); }
     public bool HideWidgetsButton { get => Hides(TaskbarItems.Widgets); set => Hide(TaskbarItems.Widgets, value); }
@@ -230,14 +234,22 @@ public sealed partial class GlassViewModel : PageViewModel
         Edit(settings.Dock.Normalize());
     }
 
+    private void ShowLevelNote() => LevelNote = Level switch
+    {
+        GlassLevel.Light => "Transparência moderada e quase sem desfoque." + (FoldersFollow ? "" : " O Explorador recebe as cores do papel de parede, sem desfoque ao vivo."),
+        GlassLevel.Balanced => "Mais transparência, com desfoque moderado do que está atrás." + (FoldersFollow || IsDark ? "" : " No tema claro, o Explorador usa as cores do papel de parede, para os textos continuarem legíveis."),
+        _ => $"Mais transparente, com desfoque evidente. Com uma janela {(IsDark ? "branca" : "escura")} atrás, os textos perdem contraste.",
+    };
+
     private void Edit(DockSettings next)
     {
         Dock = next with { IconSize = Math.Min(next.IconSize, next.Height - 12), Radius = Math.Min(next.Radius, next.Height / 2) };
         foreach (var name in new[]
         {
-            nameof(HasDockChanges), nameof(BarMode), nameof(IsBarStyled), nameof(CanFloat), nameof(IsFloating), nameof(BarNote), nameof(LegibilityNote), nameof(HideSearch), nameof(HideTaskView), nameof(HideWidgetsButton), nameof(HideShowDesktop),
+            nameof(HasDockChanges), nameof(BarMode), nameof(IsBarStyled), nameof(CanFloat), nameof(IsFloating), nameof(BarNote), nameof(FolderNote), nameof(LegibilityNote), nameof(HideSearch), nameof(HideTaskView), nameof(HideWidgetsButton), nameof(HideShowDesktop),
             nameof(DockHeight), nameof(DockIcon), nameof(DockSpacing), nameof(DockOpacity), nameof(DockBlur), nameof(DockRadius), nameof(DockBottom), nameof(DockGap), nameof(DockSide), nameof(DockPadding),
         }) OnPropertyChanged(name);
+        ShowLevelNote();
         PreviewParts = _original ? [.. Parts.Where(p => p != GlassPart.Taskbar)] : [.. Parts.Append(GlassPart.Taskbar).Distinct()];
     }
 
@@ -339,7 +351,7 @@ public sealed partial class GlassViewModel : PageViewModel
         await ReloadAsync();
     }
 
-    internal async Task ChangeAsync(GlassSettings wanted)
+    private async Task ChangeAsync(GlassSettings wanted)
     {
         if (!IsOn || Services.Glass.HeldByGame)
         {
@@ -396,12 +408,6 @@ public sealed partial class GlassViewModel : PageViewModel
         var settings = Services.Settings.Current.Glass;
         (Level, Parts, IsDark, Condition, Host) = (settings.Level, settings.Parts, WindowsInterface.IsDark, reading.Condition, reading.Host);
         CanRemove = Services.Glass.Manager.HasOwnComponents;
-        LevelNote = settings.Level switch
-        {
-            GlassLevel.Light => "Transparência moderada e quase sem desfoque. O Explorador recebe as cores do papel de parede, sem desfoque ao vivo.",
-            GlassLevel.Balanced => IsDark ? "Mais transparência, com desfoque moderado do que está atrás das janelas." : "Mais transparência, com desfoque moderado. No tema claro, o Explorador usa as cores do papel de parede, para os textos continuarem legíveis.",
-            _ => $"Mais transparente, com desfoque evidente. Com uma janela {(IsDark ? "branca" : "escura")} atrás, os textos do Explorador perdem contraste.",
-        };
         foreach (var row in Rows)
         {
             row.Status = reading.Parts.GetValueOrDefault(row.Part);

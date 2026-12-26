@@ -25,10 +25,9 @@ Rodam em Windows Server 2025 x64, uma máquina virtual descartável. Um teste re
 | Análise do PC | Nenhum arquivo contado duas vezes, sempre resta uma cópia, projetos ativos protegidos, links dentro de dependências não seguidos, remoção interrompida concluída | `T9Boost.Core.Tests` |
 | Programas e inicialização | Lista real do Windows, desinstalador que continua em outro processo, desinstalador fechado sem concluir, inicialização desativada e devolvida ao valor original, com chaves descartáveis | `T9Boost.Windows.Tests` |
 | Central de análise | Análise real, pausa, seleção, confirmação única, exclusão, transferência e desfazer com arquivos descartáveis | autoteste do aplicativo |
-| Windows Glass | Ciclo com o Windhawk verdadeiro, em Windows Server 2025 x64 e Windows 11 ARM: instalação, níveis, componentes, jogo, religação, queda do Explorador, incompatibilidade, sem internet, usuário comum, Windhawk já existente, remoção, processos alcançados e consumo | `tests/glass` e testes de unidade |
+| Windows Glass | Ciclo com o Windhawk verdadeiro, em Windows Server 2025 x64 e Windows 11 ARM: instalação, níveis, componentes, jogo, religação, queda do Explorador, incompatibilidade, sem internet, usuário comum, Windhawk já existente, remoção, processos alcançados e consumo; cor, opacidade e desfoque das janelas de pastas medidos na tela, também em uma janela aberta depois e após desativar | `tests/glass` e testes de unidade |
 | Widgets | Mouse e teclado reais: arrastar, bloquear, redimensionar e anotar; atrás dos programas, `Win+D`, parados quando cobertos, fechados durante um jogo, reinício do Explorador, 20 ciclos sem vazamento e consumo; leitura da previsão com respostas guardadas | autoteste do aplicativo e `T9Boost.Core.Tests` |
 | Cursor | Os seis estilos aplicados e lidos de volta no Windows, tamanho gravado e aceito pelo Windows, importação, arquivo inválido, troca feita por fora e restauração exata pelo T9Recovery | autoteste do aplicativo e `T9Boost.Core.Tests` |
-| macOS Experience | Espaço reservado e devolvido, janela maximizada, menu de um programa acionado e lido de volta, central, pesquisa, cantos, ocultação, tema trocado e desfeito, jogo, reinício do Explorador, encerramento à força, 12 ciclos sem vazamento, e a experiência completa ligada e desfeita | autoteste do aplicativo e `T9Boost.Core.Tests` |
 | Interface | Todas as páginas nos dois temas e em dois tamanhos, falhas de vinculação, ciclo de quarentena e restauração | autoteste do aplicativo |
 | Consumo | Menos de 100 MB e menos de 1% de CPU na bandeja | autoteste do aplicativo |
 | Instalador | Instalação interrompida, instalação, atualização com o aplicativo aberto, atualização com um jogo aberto e sendo medido, e desinstalação | `tests/instalador` |
@@ -48,7 +47,6 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Barra flutuante com os seus aplicativos, em mais de um monitor, e o custo dela na placa de vídeo
 - [ ] Widgets: música, previsão da sua cidade, mais de um monitor e volta depois de reiniciar ([roteiro](docs/WIDGETS.md#conferir-no-seu-computador))
 - [ ] Cursor: tamanho visto na tela (na máquina de testes, o Windows aceitou a troca, mas continuou informando 32 pixels) e volta depois de reiniciar ([roteiro](docs/CURSOR.md#conferir-no-seu-computador))
-- [ ] macOS Experience: Wi-Fi, Bluetooth, brilho, bateria, arquivos na pesquisa, mais de um monitor, escala diferente de 100% e CS2 ([roteiro](docs/MACOS.md#conferir-no-seu-computador))
 - [ ] Placa de vídeo: uso, temperatura, frequência, memória e consumo
 - [ ] Temperatura da CPU com o PawnIO e limites térmicos do seu processador e da sua placa
 - [ ] CPU Boost: perfil aplicado na sua conta comum, sem administrador; consumo, tensão, frequência efetiva e ventoinhas; efeito dos perfis na temperatura e no desempenho; interrupção por temperatura; teste de estabilidade longo; perfil mantido depois de reiniciar ([roteiro](docs/CPU-BOOST.md#conferir-no-seu-computador))

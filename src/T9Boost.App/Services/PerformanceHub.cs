@@ -77,7 +77,7 @@ public sealed class PerformanceHub : IDisposable
     }
 
     /// <summary>
-    /// Ritmo pedido por quem mostra poucas leituras, como os widgets e a barra superior; nulo quando nada disso está à vista. Vale o mais
+    /// Ritmo pedido por quem mostra poucas leituras, como os widgets; nulo quando nada disso está à vista. Vale o mais
     /// rápido entre os pedidos, e o painel, se aberto, manda no ritmo.
     /// </summary>
     public void SetPace(object owner, TimeSpan? interval)

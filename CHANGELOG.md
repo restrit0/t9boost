@@ -2,6 +2,20 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.16
+
+**Janelas de pastas iguais à barra de tarefas**
+
+- O **estilo, a opacidade e o desfoque** que você escolhe para a barra agora valem também para as janelas de pastas, como **Documentos** e **Downloads**. Não há nada a mais para configurar.
+- Uma pasta aberta depois já aparece com o mesmo fundo. Textos e ícones continuam inteiros: só o fundo muda.
+- A prévia mostra a pasta junto com a barra antes de você aplicar.
+- Nas pastas, o Windows só tem uma intensidade de desfoque: em **0** ele desliga, e em qualquer outro valor, liga.
+- Precisa do T9Boost aberto ou na bandeja. Para deixar as pastas de fora, desligue **Explorador de Arquivos** em **Componentes**.
+
+**Removido**
+
+- O **macOS Experience** saiu do aplicativo. Em **Aparência** ficam **Glass & Dock**, **Widgets** e **Cursor**, com tudo o que você já ajustou.
+
 ## 0.1.0-beta.15
 
 **macOS Experience, primeira etapa**

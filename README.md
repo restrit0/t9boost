@@ -30,7 +30,6 @@ Software nativo para Windows 11 que diagnostica o computador, limpa arquivos des
 | Glass & Dock | Barra de tarefas em seis modos, flutuante e ajustável, com a bandeja separada, e transparência no Explorador, no Menu Iniciar e nas notificações, suspensa durante jogos e reversível ([detalhes](docs/WINDOWS-GLASS.md)) |
 | Widgets | Relógio, calendário, previsão do tempo, anotações, medidores do computador e música na área de trabalho, cada um personalizável ([detalhes](docs/WIDGETS.md)) |
 | Cursor | Seis estilos gratuitos, importação de `.cur` e `.ani`, tamanho e um cursor para cada situação, sem nada em segundo plano ([detalhes](docs/CURSOR.md)) |
-| macOS Experience | Barra superior, central de controle, pesquisa, cantos da tela e temas no estilo do macOS, em três perfis ([detalhes](docs/MACOS.md)) |
 | Quarentena e T9Recovery | Restauração individual, em massa ou de uma operação inteira, e recuperação após queda de energia |
 | Atualizações | Assinatura verificada, volta para a versão anterior |
 

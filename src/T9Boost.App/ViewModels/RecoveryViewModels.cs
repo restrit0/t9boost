@@ -167,7 +167,7 @@ public sealed record ChangeRow(SettingChange Change)
         ChangeKind.Power => $"CPU Boost: {Change.Name}",
         ChangeKind.Cursor => $"Cursor do mouse: {Change.Name}",
         ChangeKind.Fans => "Fan Boost: ventoinhas sob controle do T9Boost",
-        ChangeKind.Theme => $"{Change.Name} do Windows, ligado na central de controle",
+        ChangeKind.Theme => $"{Change.Name} do Windows",
         _ => $"{Change.Name}: não abre mais com o Windows",
     };
 }

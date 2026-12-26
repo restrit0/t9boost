@@ -29,6 +29,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Fan Boost: Turbo Cooling, perfis, curvas, teste e proteção das ventoinhas (beta.13, [detalhes](docs/FAN-BOOST.md)). Falta confirmar em uma placa-mãe real
 - [x] Glass & Dock com barra flutuante e widgets da área de trabalho (beta.15; a beta.14 foi reprovada na publicação e não saiu; detalhes em [Glass](docs/WINDOWS-GLASS.md) e [widgets](docs/WIDGETS.md))
 - [x] Seis modos para a barra de tarefas e cursor do mouse (beta.15, [detalhes](docs/CURSOR.md))
+- [x] Janelas de pastas com a mesma opacidade, desfoque e estilo da barra; macOS Experience retirado a pedido do dono (beta.16, [detalhes](docs/WINDOWS-GLASS.md#janelas-de-pastas))
 
 ## 1.0: central de análise e otimização
 
@@ -45,15 +46,6 @@ Pedido de 24/12/2026, entregue por etapas. Cada etapa sai em uma versão testada
 - [ ] Automação e notificações por categoria
 - [ ] Caixa-preta, central de reparo, drivers e saúde dos discos
 - [ ] Intensidade da análise configurável
-
-## 1.0: macOS Experience
-
-Pedido de 26/12/2026, entregue por etapas ([detalhes](docs/MACOS.md)).
-
-- [x] **beta.15** Central com perfis, barra superior, central de controle, pesquisa, cantos da tela, vidro ajustável e temas salvos
-- [ ] Dock próprio com ampliação, indicadores, lixeira, prévias e posição lateral; visualização rápida com Espaço
-- [ ] Todas as janelas com miniaturas, grupos laterais, papéis de parede e protetores de tela
-- [ ] Ícones, sons, tipografia, temas prontos, botões das janelas, Explorador, mais widgets, avisos de volume e brilho, e medição do consumo da personalização
 
 ## 1.0: demais itens
 

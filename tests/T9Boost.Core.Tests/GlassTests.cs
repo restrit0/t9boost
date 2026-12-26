@@ -32,6 +32,16 @@ public sealed class GlassTests
     }
 
     [Fact]
+    public void Preferencias_de_um_recurso_retirado_nao_impedem_a_leitura_das_outras()
+    {
+        using var sandbox = new Sandbox();
+        var database = new Database(Path.Combine(sandbox.Root, "t.db"));
+        new SettingsStore(database).Update(s => s);
+        database.Execute("UPDATE settings SET value='{\"Experience\":{\"Enabled\":true,\"Profile\":\"Lite\"},\"Glass\":{\"Enabled\":true}}' WHERE key='app'");
+        Assert.True(new SettingsStore(database).Current.Glass.Enabled);
+    }
+
+    [Fact]
     public void O_catalogo_so_usa_origens_oficiais_e_hashes_completos()
     {
         Assert.Equal("github.com", GlassCatalog.SetupAddress.Host);
@@ -73,6 +83,45 @@ public sealed class GlassTests
         var plan = Assert.Single(GlassPlan.Build(level, [GlassPart.Explorer], dark));
         Assert.Equal(expected, Assert.Single(plan.Settings, s => s.Name == "backgroundTranslucentEffect").Value);
         Assert.DoesNotContain(plan.Settings, s => s.Name.StartsWith("styleConstants", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(GlassLevel.Light, false)]
+    [InlineData(GlassLevel.Balanced, true)]
+    [InlineData(GlassLevel.Intense, false)]
+    public void Junto_com_a_barra_o_explorador_fica_transparente_em_qualquer_nivel(GlassLevel level, bool dark)
+    {
+        string Material(params GlassPart[] parts) => GlassPlan.Build(level, parts, dark, new()).Single(p => p.Module == GlassCatalog.Explorer).Settings.Single(s => s.Name == "backgroundTranslucentEffect").Value;
+        Assert.Equal("acrylicblur", Material(GlassPart.Explorer, GlassPart.Taskbar));
+    }
+
+    [Theory]
+    [InlineData(TaskbarMode.Glass, 45, 15, true, 0x731F1F1Fu)]
+    [InlineData(TaskbarMode.Dock, 45, 0, true, 0x731F1F1Fu)]
+    [InlineData(TaskbarMode.Dock, 100, 15, false, 0xFFE6E6E6u)]
+    [InlineData(TaskbarMode.Dock, 0, 15, true, 0x011F1F1Fu)] // Com alfa zero, o Windows ignoraria o desfoque.
+    [InlineData(TaskbarMode.DarkDock, 60, 0, true, 0x99100C0Bu)]
+    [InlineData(TaskbarMode.DarkDock, 60, 0, false, 0x99E6E6E6u)] // No tema claro, o texto das pastas é preto.
+    public void As_pastas_recebem_a_opacidade_o_desfoque_e_a_cor_da_barra(TaskbarMode mode, int opacity, int blur, bool dark, uint color)
+    {
+        var fill = FolderFill.For(new() { Dock = new DockSettings().Preset(mode, GlassLevel.Light) with { Opacity = opacity, Blur = blur } }, dark)!.Value;
+        Assert.Equal((opacity, blur > 0, color), (fill.Opacity, fill.Blur, fill.Color));
+    }
+
+    [Theory]
+    [InlineData(TaskbarMode.Transparent)]
+    [InlineData(TaskbarMode.IconsOnly)]
+    public void Modos_sem_fundo_deixam_as_pastas_sem_fundo(TaskbarMode mode)
+    {
+        var fill = FolderFill.For(new() { Dock = new DockSettings().Preset(mode, GlassLevel.Balanced) }, true)!.Value;
+        Assert.Equal((0, false, 0u), (fill.Opacity, fill.Blur, fill.Color >> 24));
+    }
+
+    [Fact]
+    public void As_pastas_so_acompanham_com_as_duas_partes_ligadas()
+    {
+        Assert.Null(FolderFill.For(new() { Parts = [GlassPart.Taskbar, GlassPart.StartMenu] }, true));
+        Assert.Null(FolderFill.For(new() { Parts = [GlassPart.Explorer] }, true)); // Barra original do Windows.
     }
 
     [Fact]

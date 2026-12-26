@@ -21,7 +21,7 @@
                                 </StackPanel>
                             </Border>
                         </StackPanel>
-                        <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Barra flutuante, transparência e desfoque na interface do Windows." />
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Barra flutuante, transparência e desfoque na barra, nas pastas e nos menus do Windows." />
                     </StackPanel>
                 </DockPanel>
                 <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Busy}" />
@@ -45,8 +45,8 @@
 
                 <Border Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="{Binding HasTaskbar, Converter={StaticResource Show}}">
                     <StackPanel IsEnabled="{Binding IsIdle}">
-                        <TextBlock Style="{StaticResource CardTitle}" Text="Barra de tarefas" />
-                        <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0" Text="É a barra do próprio Windows em outra forma: aplicativos fixados, notificações e menus continuam funcionando." />
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Barra de tarefas e pastas" />
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0" Text="Tudo continua sendo do próprio Windows: aplicativos fixados, notificações, pastas e menus funcionam como antes." />
                         <Border Style="{StaticResource SegmentBar}" HorizontalAlignment="Left" Margin="0,14,0,0">
                             <WrapPanel>
                                 <RadioButton Style="{StaticResource Segment}" GroupName="BarMode" Content="Original" ToolTip="Original do Windows" AutomationProperties.Name="Original do Windows" Command="{Binding SetBarModeCommand}" CommandParameter="Original" IsChecked="{Binding BarMode, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Original'}" />
@@ -58,6 +58,7 @@
                             </WrapPanel>
                         </Border>
                         <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{Binding BarNote}" />
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0" Text="{Binding FolderNote}" Visibility="{Binding IsBarStyled, Converter={StaticResource Show}}" />
                         <StackPanel Margin="0,8,0,0" Visibility="{Binding IsBarStyled, Converter={StaticResource Show}}">
                         <Grid Margin="0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Opacidade do fundo" /><TextBlock Style="{StaticResource Caption}" Text="Em 0% o fundo some. Os ícones continuam inteiros." /></StackPanel>
@@ -65,7 +66,7 @@
                         </Grid>
                         <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,4" c:Tint.Foreground="Warn" Text="{Binding LegibilityNote}" Visibility="{Binding LegibilityNote, Converter={StaticResource Show}}" />
                         <Grid Margin="0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Desfoque" /></StackPanel>
+                            <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Desfoque" /><TextBlock Style="{StaticResource Caption}" Text="Nas pastas, o Windows tem uma intensidade só: em 0 ele desliga." /></StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Slider Width="170" Minimum="0" Maximum="60" TickFrequency="2" IsSnapToTickEnabled="True" SmallChange="2" LargeChange="4" Value="{Binding DockBlur}" VerticalAlignment="Center" AutomationProperties.Name="Desfoque" /><TextBlock Style="{StaticResource Body}" Width="58" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding DockBlur, StringFormat={}{0:0}}" /></StackPanel>
                         </Grid>
                         <Grid Margin="0,8" Visibility="{Binding CanFloat, Converter={StaticResource Show}}"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -425,13 +426,11 @@
                 </DockPanel>
                 <Border Style="{StaticResource SegmentBar}" Margin="0,18,0,0">
                     <StackPanel Orientation="Horizontal">
-                        <RadioButton Style="{StaticResource Segment}" GroupName="Personalization" Content="macOS Experience" Command="{Binding SetTabCommand}" CommandParameter="Mac" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Mac'}" />
                         <RadioButton Style="{StaticResource Segment}" GroupName="Personalization" Content="Glass &amp; Dock" Command="{Binding SetTabCommand}" CommandParameter="Glass" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Glass'}" />
                         <RadioButton Style="{StaticResource Segment}" GroupName="Personalization" Content="Widgets" Command="{Binding SetTabCommand}" CommandParameter="Widgets" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Widgets'}" />
                         <RadioButton Style="{StaticResource Segment}" GroupName="Personalization" Content="Cursor" Command="{Binding SetTabCommand}" CommandParameter="Cursor" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Cursor'}" />
                     </StackPanel>
                 </Border>
-                <Border Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Mac'}"><ContentPresenter Content="{Binding Mac}" /></Border>
                 <Border Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Glass'}"><ContentPresenter Content="{Binding Glass}" /></Border>
                 <Border Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Widgets'}"><ContentPresenter Content="{Binding Widgets}" /></Border>
                 <Border Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Cursor'}"><ContentPresenter Content="{Binding Cursor}" /></Border>

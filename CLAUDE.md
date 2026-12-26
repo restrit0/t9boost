@@ -39,7 +39,8 @@ Leia antes de alterar qualquer coisa. Situação e próximas etapas em [ROADMAP.
 - Sem ajustes de registro genéricos, limpeza agressiva de RAM, placebo ou promessa de FPS.
 - Windows Glass: o Windhawk é a única exceção a carregar código em outros processos, só nos da lista `GlassCatalog.Processes` e nunca em jogos, Steam ou anticheats. Vem desligado, para durante jogos e nunca é redistribuído. Trocar versão exige novos hashes, a revisão do código-fonte dos módulos e o ciclo de `tests/glass`. Regras em [docs/WINDOWS-GLASS.md](docs/WINDOWS-GLASS.md).
 - Widgets: janelas do próprio T9Boost, sempre atrás dos programas, sem navegador embutido, sem novo leitor de sensores e sem leitura quando cobertos ou durante jogos. Regras em [docs/WIDGETS.md](docs/WIDGETS.md).
-- macOS Experience: janelas do próprio T9Boost, abertas por `ExperienceController`, sem processo novo, gancho de teclado ou mouse nem captura contínua. O topo da tela só é reservado por `EdgeBar`. Com um jogo aberto, tudo fecha. O que o Windows não deixa controlar abre a página dele e nunca é simulado. Nada da Apple é distribuído. Regras em [docs/MACOS.md](docs/MACOS.md).
+- Janelas de pastas: acompanham a opacidade, o desfoque e a cor da barra por `FolderGlass`, que só pede a cor ao Windows e só nas janelas que o módulo do Explorador marcou. Nada novo entra no Explorador, e não há consulta em intervalos. Regras em [docs/WINDOWS-GLASS.md](docs/WINDOWS-GLASS.md#janelas-de-pastas).
+- O macOS Experience foi retirado a pedido do dono em 26/12/2026. Não o traga de volta sem um novo pedido.
 - Cursor: só por `CursorManager`, com os valores do Painel de Controle do usuário, sem processo aberto. Estilos novos são desenhados no projeto ou têm licença livre registrada em `AVISOS-DE-TERCEIROS.md`. Regras em [docs/CURSOR.md](docs/CURSOR.md).
 - Nada de dados fictícios: uma leitura que falha aparece como não disponível.
 

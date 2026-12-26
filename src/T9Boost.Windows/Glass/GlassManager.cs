@@ -158,7 +158,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
         }
 
         if (state.CheckedUtc != default && WindowsInterface.ExplorerCrashes(state.CheckedUtc) >= 2) BlockExplorerInside();
-        var healthy = state is { Changing: false, Suspended: false } && state.Build == WindowsInterface.BuildWithRevision && state.Applied.SequenceEqual(TokensFor(settings, state.Host)) && Read(settings).Condition == GlassCondition.Active;
+        var healthy = state is { Changing: false, Suspended: false } && state.Build == WindowsInterface.BuildWithRevision && state.Plan == GlassPlan.Revision && state.Applied.SequenceEqual(TokensFor(settings, state.Host)) && Read(settings).Condition == GlassCondition.Active;
         return healthy ? Read(settings) : await ApplyInsideAsync(settings, null, cancellation).ConfigureAwait(false);
     }
 
@@ -226,7 +226,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
                 await WriteAsync(kind, install, settings, remaining, progress, cancellation).ConfigureAwait(false);
             }
 
-            _state.Update(s => s with { Active = true, Suspended = false, Changing = false, Applied = [.. tokens], CheckedUtc = DateTime.UtcNow });
+            _state.Update(s => s with { Active = true, Suspended = false, Changing = false, Applied = [.. tokens], Plan = GlassPlan.Revision, CheckedUtc = DateTime.UtcNow });
             if (kind == GlassHostKind.Own)
             {
                 WindowsInterface.SetStartWithSession(executable);

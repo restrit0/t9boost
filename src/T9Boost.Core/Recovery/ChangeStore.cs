@@ -25,7 +25,7 @@ public enum ChangeKind
     /// <summary>Ponteiro do mouse trocado pela página Cursor.</summary>
     Cursor,
 
-    /// <summary>Tema claro ou escuro do Windows, trocado pela central de controle.</summary>
+    /// <summary>Tema claro ou escuro do Windows, trocado pela beta 15. Continua aqui para ainda poder ser desfeito.</summary>
     Theme,
 }
 

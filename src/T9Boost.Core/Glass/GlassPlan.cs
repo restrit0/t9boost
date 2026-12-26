@@ -14,6 +14,12 @@ public static class GlassPlan
 {
     private const string Brush = "T9Glass";
 
+    /// <summary>Aumente quando o mesmo pedido passar a gerar outra configuração: quem atualiza recebe a nova na próxima abertura.</summary>
+    public const int Revision = 1;
+
+    /// <summary>Fundo transparente para a cor da barra, aplicada por <see cref="FolderFill"/>. Sem o T9Boost aberto, fica o vidro escuro do módulo.</summary>
+    private const string FollowingMaterial = "acrylicblur";
+
     /// <param name="dark">Tema dos aplicativos do Windows. O desfoque escuro do Explorador é ilegível no tema claro.</param>
     /// <summary>Opacidade e desfoque da barra correspondentes a uma intensidade.</summary>
     public static DockSettings WithStrength(DockSettings dock, GlassLevel level)
@@ -33,7 +39,7 @@ public static class GlassPlan
         return [.. GlassCatalog.Modules.Where(m => m.Parts.Any(chosen.Contains) && (m != GlassCatalog.TaskbarSize || resized)).Select(m => new GlassModulePlan(m, Settings(m, level, chosen, dark, dock, resized)))];
     }
 
-    /// <summary>Material do fundo do Explorador. No nível leve é o papel de parede desfocado uma única vez, sem desfoque ao vivo.</summary>
+    /// <summary>Material do Explorador quando ele não acompanha a barra. No nível leve é o papel de parede desfocado uma única vez, sem desfoque ao vivo.</summary>
     // No tema claro, o acrílico escurece sobre janelas escuras e apaga os textos secundários: só no nível mais forte, com aviso.
     public static string ExplorerMaterial(GlassLevel level, bool dark) => (level, dark) switch
     {
@@ -82,7 +88,7 @@ public static class GlassPlan
         }
 
         Set("theme", "");
-        if (module == GlassCatalog.Explorer) Set("backgroundTranslucentEffect", ExplorerMaterial(level, dark));
+        if (module == GlassCatalog.Explorer) Set("backgroundTranslucentEffect", dock is null ? ExplorerMaterial(level, dark) : FollowingMaterial);
         else if (module != GlassCatalog.Taskbar) Set("styleConstants[0]", $"{Brush}={BrushFor(level)}");
         // Sem disputa: se outro programa de personalização usar o mesmo recurso do Windows, ele não é bloqueado nem aparece um aviso.
         if (module == GlassCatalog.Explorer || module == GlassCatalog.Taskbar) Set("xamlDiagnosticsHandling", "allow");

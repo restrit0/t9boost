@@ -117,6 +117,7 @@ internal sealed partial class GlassSelfTest(string output)
 
         await ThemeAsync().ConfigureAwait(false);
         await DockAsync().ConfigureAwait(false);
+        await FoldersAsync().ConfigureAwait(false);
         foreach (var part in Enum.GetValues<GlassPart>())
         {
             reading = await _manager.ApplyAsync(_settings with { Parts = [part] }, null, default).ConfigureAwait(false);
@@ -150,6 +151,9 @@ internal sealed partial class GlassSelfTest(string output)
         await Task.Delay(1500).ConfigureAwait(false);
         Check(TaskbarHeight() == height, $"a barra volta à altura original: {TaskbarHeight()} de {height}");
         await PhotoAsync("desativado").ConfigureAwait(false);
+        await FollowAsync(_settings).ConfigureAwait(false);
+        var folder = await ViewAsync("pastas_desativado").ConfigureAwait(false);
+        Check(folder.Through < 0.05 && FolderWindows.Marked().Count == 0, $"as pastas voltam ao fundo do Windows ({folder})");
         await MeasureAsync("glass_desativado").ConfigureAwait(false);
         clock.Restart();
         for (var i = 0; i < 3; i++)
@@ -345,6 +349,7 @@ internal sealed partial class GlassSelfTest(string output)
             await PhotoAsync(level == GlassLevel.Balanced ? "escuro-equilibrado" : "escuro-leve").ConfigureAwait(false);
         }
 
+        await DarkFoldersAsync().ConfigureAwait(false);
         await SwitchAsync((int)light).ConfigureAwait(false);
 
         static async Task SwitchAsync(int value)

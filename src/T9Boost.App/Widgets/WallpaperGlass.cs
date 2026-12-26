@@ -5,7 +5,6 @@ using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using T9Boost.App.Services;
 using T9Boost.Core.Common;
-using T9Boost.Core.Experience;
 using T9Boost.Core.Performance;
 using T9Boost.Windows.Desktop;
 
@@ -28,17 +27,6 @@ internal sealed class WallpaperGlass
         var brush = new ImageBrush(picture) { ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill, Viewbox = box };
         brush.Freeze();
         return brush;
-    }
-
-    /// <summary>Luz média do papel de parede nesta área, para escolher entre texto claro e escuro.</summary>
-    public double Luminance(ScreenArea screen, NativeRect area)
-    {
-        var (picture, box) = Find(screen, area);
-        int left = Math.Clamp((int)box.X, 0, picture.PixelWidth - 1), top = Math.Clamp((int)box.Y, 0, picture.PixelHeight - 1);
-        var cut = new Int32Rect(left, top, Math.Clamp((int)Math.Ceiling(box.Width), 1, picture.PixelWidth - left), Math.Clamp((int)Math.Ceiling(box.Height), 1, picture.PixelHeight - top));
-        var data = new byte[cut.Width * cut.Height * 4];
-        picture.CopyPixels(cut, data, cut.Width * 4, 0);
-        return LiquidGlass.Luminance(new(data, cut.Width, cut.Height));
     }
 
     private (BitmapSource Picture, Rect Box) Find(ScreenArea screen, NativeRect area)

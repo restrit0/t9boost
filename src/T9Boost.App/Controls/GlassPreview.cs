@@ -49,9 +49,11 @@ public sealed class GlassPreview : FrameworkElement
         var (blur, tint) = GlassPlan.Strength(Level);
         var tone = IsDark ? Color.FromRgb(0x20, 0x20, 0x20) : Color.FromRgb(0xF3, 0xF3, 0xF3);
 
-        // Explorador: com o Mica, só as cores do papel de parede; nos demais, transparência de verdade.
+        // Explorador: o mesmo fundo da barra. Sem ela, com o Mica, só as cores do papel de parede; nos demais, transparência de verdade.
+        const int windowsBlur = 30;
         var window = new Rect(70, 34, 560, 292);
-        Pane(drawing, window, 9, Has(GlassPart.Explorer), GlassPlan.ExplorerMaterial(Level, IsDark).StartsWith("mica", StringComparison.Ordinal) ? 60 : blur, Level switch { GlassLevel.Light => 0.8, GlassLevel.Balanced => 0.6, _ => 0.35 }, tone);
+        if (Parts is { } parts && FolderFill.For(new() { Parts = parts, Dock = Dock ?? new() }, IsDark) is { } fill) Pane(drawing, window, 9, true, fill.Blur ? windowsBlur : 0, fill.Opacity / 100.0, Color.FromRgb(fill.Red, fill.Green, fill.Blue));
+        else Pane(drawing, window, 9, Has(GlassPart.Explorer), GlassPlan.ExplorerMaterial(Level, IsDark).StartsWith("mica", StringComparison.Ordinal) ? 60 : blur, Level switch { GlassLevel.Light => 0.8, GlassLevel.Balanced => 0.6, _ => 0.35 }, tone);
         DrawExplorer(drawing, window);
 
         var start = new Rect(668, 74, 222, 252);
@@ -178,7 +180,7 @@ public sealed class GlassPreview : FrameworkElement
         drawing.DrawText(new(text, Format.Culture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), size, ink is { } color ? new SolidColorBrush(color) { Opacity = opacity } : Ink(opacity), VisualTreeHelper.GetDpi(this).PixelsPerDip), new(x, y));
 
     /// <summary>O papel de parede já reduzido e recortado para a cena. Sem ele, um fundo nas cores do T9Boost.</summary>
-    internal static ImageSource Load()
+    private static ImageSource Load()
     {
         var visual = new DrawingVisual();
         using (var drawing = visual.RenderOpen())
