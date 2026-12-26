@@ -48,7 +48,7 @@ public sealed class Cs2BoostService : IDisposable
     private Cs2Installation? _installation;
     private bool _started;
     private readonly HashSet<string> _held = [];
-    private volatile bool _playing, _powered, _tooHot;
+    private volatile bool _playing, _powered, _tooHot, _prepared;
 
     public Cs2BoostService(AppPaths paths, PerformanceHub hub, ActivityGuard guard, SettingsStore settings, Database database, ChangeStore changes, Journal journal, CpuBoostService cpu, ProcessProbe processes)
     {
@@ -138,7 +138,7 @@ public sealed class Cs2BoostService : IDisposable
         lock (_held)
             if (_playing)
             {
-                _held.Add(message);
+                if (!_held.Contains(message)) _held.Add(message);
                 return;
             }
 
@@ -231,12 +231,17 @@ public sealed class Cs2BoostService : IDisposable
 
         _powered = session.PowerApplied;
         if (!_powered) _hub.SetPace(_background, null);
-        if (active && settings is { ManageBackground: true, Programs.Count: > 0 } && session.Programs.Count == 0)
+        var manage = active && settings is { ManageBackground: true, Programs.Count: > 0 };
+        if (manage && !_prepared && session.Programs.Count == 0)
         {
+            // Uma vez por partida: o que o usuário abrir depois é escolha dele.
+            _prepared = true;
             foreach (var note in await _background.PrepareAsync(settings.Programs, program => Store.Session = session = session with { Programs = [.. session.Programs, program] }, TimeSpan.FromSeconds(8), default).ConfigureAwait(false)) Announce($"CS2 Boost: {note}");
         }
-        else if (session.Programs.Count > 0 && !(active && settings.ManageBackground))
+        else if (!manage)
         {
+            _prepared = false;
+            if (session.Programs.Count == 0) return;
             _background.Restore(session.Programs);
             Store.Session = session with { Programs = [] };
         }
