@@ -1,5 +1,14 @@
 # Relatório de testes
 
+## 0.1.0-beta.21
+
+GitHub Actions, em 26/12/2026: Windows Server 2025 x64 e Windows 11 ARM. Release conferido pelo link público: SHA-256 e atestado de origem válidos.
+
+- Testes automatizados aprovados: 415 do núcleo e 110 do Windows, nenhum reprovado ou ignorado. Autoteste da interface e ciclo do Windows Glass aprovados.
+- **Reabertura depois de atualizar**: o T9Boost voltou a abrir ao terminar e também quando a atualização falhou, com os direitos comuns do usuário, sem deixar atalho para trás.
+
+**Não verificado**: a atualização em um computador com o aviso do Windows ligado. Nas máquinas de teste ele fica desligado.
+
 ## 0.1.0-beta.20
 
 GitHub Actions, em 26/12/2026: Windows Server 2025 x64 e Windows 11 ARM. Release conferido pelo link público: SHA-256 e atestado de origem válidos.

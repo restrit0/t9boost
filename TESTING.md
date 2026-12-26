@@ -21,7 +21,7 @@ Rodam em Windows Server 2025 x64, uma máquina virtual descartável. Um teste re
 | Cálculos de desempenho | FPS, percentis, picos, limites térmicos por modelo, alertas, posição com vários monitores e escalas | `T9Boost.Core.Tests` |
 | CPU Boost | Regras com falha em cada etapa, valor ignorado pelo Windows e queda no meio; plano de energia real criado, ativado, lido, restaurado e apagado; cálculo de teste sem erros; perfis, benchmark, cancelamento e T9Recovery na interface | `T9Boost.Core.Tests`, `T9Boost.Windows.Tests` e autoteste do aplicativo |
 | Fan Boost | Motor com controlador simulado: curvas, proteção, recusa, falhas de leitura, devolução e suspensão; processo administrativo e vigia por um canal real; recusa em máquina sem ventoinhas; página, editor de curvas e cancelamento na interface. O controlador simulado existe só nos testes | `T9Boost.Core.Tests`, `T9Boost.Windows.Tests` e autoteste do aplicativo |
-| Painel flutuante | Foco, clique, arraste, atalho, cantos, tamanho, opacidade, cores, 40 aberturas sem vazamento e consumo | autoteste do aplicativo |
+| Painel flutuante | Foco, clique, arraste, atalho, cantos, tamanho, opacidade, cores, 40 aberturas sem vazamento e consumo. Com o Windows Glass: cor, opacidade, desfoque e textos medidos na tela em cada modo, prévia, descarte, tema claro, jogo, reabertura, desativação, 30 trocas sem vazamento e custo sobre um programa Direct3D | autoteste do aplicativo |
 | Análise do PC | Nenhum arquivo contado duas vezes, sempre resta uma cópia, projetos ativos protegidos, links dentro de dependências não seguidos, remoção interrompida concluída | `T9Boost.Core.Tests` |
 | Programas e inicialização | Lista real do Windows, desinstalador que continua em outro processo, desinstalador fechado sem concluir, inicialização desativada e devolvida ao valor original, com chaves descartáveis | `T9Boost.Windows.Tests` |
 | Central de análise | Análise real, pausa, seleção, confirmação única, exclusão, transferência e desfazer com arquivos descartáveis | autoteste do aplicativo |
@@ -54,6 +54,7 @@ Não são considerados aprovados até serem conferidos.
 - [ ] CS2 Boost com o Counter-Strike 2: detecção, benchmark comparado ao contador do jogo, configurações aceitas pelo jogo, ganho real de cada mudança, medição detalhada da placa de vídeo, proteção térmica e energia durante a partida ([roteiro](docs/CS2-BOOST.md#conferir-no-seu-computador))
 - [ ] Fan Boost em uma placa-mãe real: leitura, controle, Turbo, curvas, devolução ao fechar, suspender e reiniciar, e vigia ([roteiro](docs/FAN-BOOST.md#conferir-no-seu-computador))
 - [ ] Painel sobre o CS2 em janela sem bordas, FPS comparado ao contador do jogo e impacto no FPS com e sem painel
+- [ ] Painel com o vidro da barra: aparência em cada modo, leitura sobre o seu papel de parede e custo do desfoque na placa de vídeo, com e sem jogo
 - [ ] Painel aparecendo sozinho depois de ligar o PC de verdade
 - [ ] Painel em mais de um monitor e nas escalas de 125%, 150% e 200%
 - [ ] Botão **autorizar** com o aviso do Windows, FPS na hora e, depois de reiniciar, sem perguntar

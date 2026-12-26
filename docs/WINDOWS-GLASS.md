@@ -187,8 +187,9 @@ A memória não voltou ao valor inicial ao suspender ou desativar, embora nenhum
 1. Em **Aparência > Glass & Dock**, clique em **Ativar** e confirme o download.
 2. Abra uma pasta, o Menu Iniciar, `Win+A` e `Win+N`. Confira se os textos estão legíveis nos temas claro e escuro.
 3. Passe pelos três níveis e desligue e ligue um componente. Na barra, passe pelos seis modos, mude a altura, os ícones e a bandeja e clique em **Aplicar**. Com uma pasta aberta, confira se ela muda junto. Abra e feche programas para vê-la se ajustar, e teste o botão direito, as miniaturas e o ícone de notificações. Com mais de um monitor, confira os dois.
-4. Reinicie o computador. O efeito deve voltar sozinho.
-5. Com o T9Boost na bandeja, abra o CS2. Em alguns segundos aparece "Efeitos suspensos durante o jogo.", e `windhawk.exe` some do Gerenciador de Tarefas. Feche o jogo e espere 15 segundos.
-6. Clique em **Restaurar aparência original** e confira se tudo voltou.
+4. Com o painel flutuante aberto, mova **Opacidade do fundo** e **Desfoque**: ele deve mudar enquanto você arrasta. Clique em **Aplicar** e confira se painel, barra e pastas combinam.
+5. Reinicie o computador. O efeito deve voltar sozinho.
+6. Com o T9Boost na bandeja, abra o CS2. Em alguns segundos aparece "Efeitos suspensos durante o jogo.", e `windhawk.exe` some do Gerenciador de Tarefas. Feche o jogo e espere 15 segundos.
+7. Clique em **Restaurar aparência original** e confira se tudo voltou.
 
 Para comparar o consumo, abra o Gerenciador de Tarefas em **Processos** e anote CPU, memória e GPU de **Gerenciador de Janelas da Área de Trabalho**, **Windows Explorer** e `windhawk.exe`. Repita com o efeito desligado e em cada nível, sempre com a mesma pasta aberta e a janela em movimento.
