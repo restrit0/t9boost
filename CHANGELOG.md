@@ -13,8 +13,6 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 A permissão vale só para ler a temperatura. Para retirar: **Voltar a avisar**, nas Configurações, ou **T9Recovery**. Desinstalar também a retira.
 
-## 0.1.0-beta.22
-
 **Painel flutuante com o mesmo vidro da barra**
 
 - O painel de FPS, CPU, GPU e RAM agora segue o **Windows Glass**: estilo, opacidade, desfoque e tom são os que você escolhe para a barra em **Glass & Dock**. Não há nada a mais para configurar.

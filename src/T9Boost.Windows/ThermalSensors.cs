@@ -432,7 +432,9 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
                     if (message.Notice is { } notice) Notice = notice;
                     if (message.Cpu is not { } reading) return;
                     _last = (reading, System.Diagnostics.Stopwatch.GetTimestamp());
-                    if (State != CpuSensorState.Running) Set(CpuSensorState.Running);
+                    if (State == CpuSensorState.Running) return;
+                    if (operation == ElevatedOperation.CpuDriverInstall) _taskFailed = false; // A tarefa acaba de ser refeita, antes desta leitura.
+                    Set(CpuSensorState.Running);
                 }, withoutPrompt: silent), stop).ConfigureAwait(false);
                 stop.ThrowIfCancellationRequested();
                 problem = new InvalidOperationException("O leitor de temperatura foi interrompido.");
@@ -446,7 +448,7 @@ public sealed class CpuSensorSession(ElevatedRunner runner) : IDisposable
             if (operation == ElevatedOperation.CpuDriverInstall && answered)
             {
                 // A primeira leitura, autorizada na hora, já pode ter deixado a autorização guardada para esta retomada.
-                (operation, rules, mayAsk, _taskFailed) = (ElevatedOperation.CpuSensors, [], false, false);
+                (operation, rules, mayAsk) = (ElevatedOperation.CpuSensors, [], false);
             }
 
             if (!silent && (!answered || !StartsWithoutPrompt)) throw problem;
