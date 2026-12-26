@@ -38,7 +38,7 @@ internal sealed partial class GlassSelfTest
         var glass = _settings with { Dock = dock with { Opacity = 45, Blur = 15 } };
         await ApplyWithFoldersAsync(glass, "pastas com vidro").ConfigureAwait(false);
         await PhotoAsync("barra-pastas-vidro").ConfigureAwait(false);
-        var blurred = await ViewAsync("pastas_45_desfoque").ConfigureAwait(false);
+        var blurred = await BlurredViewAsync("pastas_45_desfoque").ConfigureAwait(false);
         Check(blurred.Through is > 0.3 and < 0.75, $"pastas: opacidade 45% deixa ver o que está atrás ({blurred})");
         Check(blurred.Edge < 0.5, $"pastas: o desfoque suaviza o que está atrás ({blurred})");
 
@@ -51,15 +51,9 @@ internal sealed partial class GlassSelfTest
         Check(solid.Through < 0.05 && Math.Abs(solid.Black - 0xE6) < 10, $"pastas: opacidade 100% cobre tudo com a cor da barra ({solid})");
         solid = await ShowAsync(glass with { Dock = dock with { Opacity = 100, Blur = 15 } }, "pastas_100_desfoque").ConfigureAwait(false);
         Check(solid.Through < 0.05, $"pastas: opacidade 100% com desfoque também cobre tudo ({solid})");
-        var clear = await ShowAsync(glass with { Dock = dock with { Opacity = 0, Blur = 15 } }, "pastas_0_desfoque").ConfigureAwait(false);
+        await FollowAsync(glass with { Dock = dock with { Opacity = 0, Blur = 15 } }).ConfigureAwait(false);
+        var clear = await BlurredViewAsync("pastas_0_desfoque").ConfigureAwait(false);
         Check(clear.Through > blurred.Through && clear.Edge < 0.5, $"pastas: opacidade 0% com desfoque ({clear})");
-
-        await FollowAsync(glass with { Parts = [GlassPart.Taskbar] }).ConfigureAwait(false); // Só o ensaio pinta.
-        FolderWindows.Paint(new(0xE6, 0xE6, 0xE6, 0, true));
-        for (var i = 0; i < 14; i++) await ViewAsync($"ensaio_pintada_{i:00}").ConfigureAwait(false);
-        await CloseFoldersAsync().ConfigureAwait(false);
-        await PhotoAsync("barra-ensaio").ConfigureAwait(false);
-        for (var i = 0; i < 14; i++) await ViewAsync($"ensaio_original_do_modulo_{i:00}").ConfigureAwait(false);
 
         // Uma pasta aberta depois, sem nenhum aviso do T9Boost, já aparece com o fundo escolhido.
         await ApplyWithFoldersAsync(_settings with { Dock = dock.Preset(TaskbarMode.Transparent, GlassLevel.Light) }, "pastas transparentes").ConfigureAwait(false);
@@ -117,6 +111,18 @@ internal sealed partial class GlassSelfTest
         await Task.Delay(3500).ConfigureAwait(false); // Até a última conferência da janela.
     }
 
+    /// <summary>
+    /// Mede com o desfoque ligado. O desfoque do Windows às vezes não percebe uma janela que acabou de surgir atrás e mostra a que estava
+    /// lá antes: aconteceu 2 vezes em 14 com o fundo do T9Boost e 2 em 14 só com o do módulo. Por isso, um fundo liso é medido de novo
+    /// com outra janela atrás, e só três seguidos contam. Todas as leituras ficam no relatório.
+    /// </summary>
+    private async Task<FolderView> BlurredViewAsync(string name)
+    {
+        var view = await ViewAsync(name).ConfigureAwait(false);
+        for (var i = 2; i <= 3 && view.Through < 0.1; i++) view = await ViewAsync($"{name}_tentativa_{i}").ConfigureAwait(false);
+        return view;
+    }
+
     /// <summary>Mede a janela de pastas aberta, com o fundo de duas cores logo atrás dela.</summary>
     private async Task<FolderView> ViewAsync(string name)
     {
@@ -147,22 +153,6 @@ internal sealed partial class GlassSelfTest
             if (!IsInSight(folder)) view = null;
         }
 
-        if (view is { Through: < 0.1 } && name.StartsWith("ensaio", StringComparison.Ordinal))
-        {
-            List<string> steps = [Between(folder, behind)];
-            await PhotoAsync("tela-" + name).ConfigureAwait(false);
-            steps.Add("depois da foto: " + Look());
-            await Task.Delay(8000).ConfigureAwait(false);
-            steps.Add("8 s depois: " + Look());
-            SetWindowPos(behind, 0, 0, 20, 0, 0, 0x0001 | 0x0004 | 0x0010);
-            await Task.Delay(1000).ConfigureAwait(false);
-            steps.Add("fundo movido: " + Look());
-            SetWindowPos(folder, 0, FolderLeft + 1, FolderTop, FolderWidth, FolderHeight, 0x0014);
-            await Task.Delay(1000).ConfigureAwait(false);
-            steps.Add("pasta movida: " + Look());
-            _measures[name + "_passos"] = steps;
-        }
-
         SetWindowPos(folder, normal, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
         await _interface.InvokeAsync(back.Close);
         _measures[name] = view?.ToString() ?? "a pasta ficou coberta";
@@ -172,20 +162,6 @@ internal sealed partial class GlassSelfTest
         {
             const uint root = 2;
             return new[] { Split - 180, Split - 7, Split + 6, Split + 178 }.All(x => GetAncestor(WindowFromPoint(new() { X = x, Y = EmptyTop + 15 }), root) == window);
-        }
-
-        static string Between(nint top, nint bottom)
-        {
-            var found = new List<string>();
-            for (var window = GetWindow(top, 2); window != 0 && found.Count < 12; window = GetWindow(window, 2))
-            {
-                if (window == bottom) return "entre: " + string.Join(", ", found);
-                if (IsWindowVisible(window) == 0) continue;
-                var type = new char[64];
-                found.Add(new string(type, 0, GetClassName(window, type, type.Length)));
-            }
-
-            return "fundo não encontrado logo atrás: " + string.Join(", ", found);
         }
 
         static FolderView Look()
@@ -234,15 +210,6 @@ internal sealed partial class GlassSelfTest
 
     [LibraryImport("user32.dll")]
     private static partial nint WindowFromPoint(ScreenPoint point);
-
-    [LibraryImport("user32.dll")]
-    private static partial nint GetWindow(nint window, uint relation);
-
-    [LibraryImport("user32.dll")]
-    private static partial int IsWindowVisible(nint window);
-
-    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int GetClassName(nint window, [Out] char[] name, int size);
 
     [LibraryImport("user32.dll")]
     private static partial nint GetAncestor(nint window, uint kind);

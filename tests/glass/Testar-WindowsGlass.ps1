@@ -42,7 +42,6 @@ function AbrirPasta {
 # Pior caso para a leitura: metade da tela com uma janela toda branca no tema escuro, ou toda preta no claro.
 $atras = New-Object Windows.Forms.Form -Property @{ FormBorderStyle = 'None'; StartPosition = 'Manual'; Location = '0,0'; Size = '620,760'; ShowInTaskbar = $false }
 function Fotografar($nivel) {
-    if ($nivel -like 'tela*') { Foto $nivel; return }
     Get-Process WWAHost, UserOOBEBroker, wsl -ErrorAction SilentlyContinue | Stop-Process -Force
     $atras.BackColor = if ($nivel -like 'escuro*') { 'White' } else { 'Black' }
     $atras.Show(); $atras.BringToFront(); $atras.Refresh(); [Windows.Forms.Application]::DoEvents()
