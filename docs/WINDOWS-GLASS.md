@@ -14,10 +14,6 @@ Barra de tarefas flutuante, transparência e desfoque na interface do Windows 11
 
 Os estilos são do T9Boost. Fora da barra, eles só mudam fundos. O tema WindowGlass foi avaliado, mas altera também tamanhos, margens e botões de todos os componentes.
 
-### Arquivo preso por um painel congelado
-
-O Windows congela painéis fechados, como o do relógio. Se isso acontece durante a leitura de uma configuração, o arquivo fica preso até o painel abrir de novo. Depois de 1,5 segundo de recusa, o T9Boost pergunta ao Windows quem está com o arquivo (Restart Manager) e encerra o processo **somente** se ele for um dos painéis da lista do Glass, estiver congelado, for da mesma sessão e estiver na pasta do Windows. O Explorador e qualquer outro programa ficam de fora. Um painel congelado não tem janela à vista, e o Windows o abre outra vez quando precisa. Módulos sem mudança não são gravados de novo.
-
 ## Barra flutuante
 
 É a barra do próprio Windows em outra forma, e não uma cópia dela. Aplicativos fixados, notificações, Menu Iniciar, miniaturas e menus continuam sendo os originais.
@@ -100,6 +96,10 @@ No Windhawk instalado como programa, cada mudança pede administrador. Por isso 
 | O Explorador trava logo depois de uma mudança, ou duas vezes em pouco tempo | Os módulos que atuam nele são desligados |
 | Queda de energia no meio de uma mudança | A próxima entrada no Windows conclui ou desfaz |
 | Atualização do Windows | O efeito é conferido de novo na próxima entrada |
+
+### Arquivo preso por um painel congelado
+
+O Windows congela painéis fechados, como o do relógio. Se isso acontece durante a leitura de uma configuração, o arquivo fica preso até o painel abrir de novo. Depois de 1,5 segundo de recusa, o T9Boost pergunta ao Windows quem está com o arquivo (Restart Manager) e encerra o processo **somente** se ele for um dos painéis da lista do Glass, estiver congelado, for da mesma sessão e estiver na pasta do Windows. O Explorador e qualquer outro programa ficam de fora. Um painel congelado não tem janela à vista, e o Windows o abre outra vez quando precisa. Módulos sem mudança não são gravados de novo.
 
 ## Consumo medido
 

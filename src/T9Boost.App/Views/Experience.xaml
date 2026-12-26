@@ -44,7 +44,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
-                    <e:GlassSurface x:Name="PART_Glass" Margin="0,0,14,18" MinWidth="230" MaxWidth="480">
+                    <e:GlassSurface x:Name="PART_Glass" IsMenu="True" Margin="8,0,14,18" MinWidth="230" MaxWidth="480">
                         <ScrollViewer Margin="5" MaxHeight="700" VerticalScrollBarVisibility="Auto" Focusable="False"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" /></ScrollViewer>
                     </e:GlassSurface>
                 </ControlTemplate>

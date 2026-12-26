@@ -136,7 +136,7 @@ internal sealed class BarMenus(ExperienceController controller)
         var behind = ScreenCapture.Take(new(left - edge, top - edge, left + (int)(widest * scale) + edge, top + (int)(tallest * scale) + edge), GlassSurface.Reduction);
         var look = controller.Options.Surface;
         look = look with { Radius = Math.Min(look.Radius, 14), Opacity = Math.Max(look.Opacity, 55) };
-        var menu = new ContextMenu { Style = (Style)Application.Current.FindResource("BarMenu"), PlacementTarget = from, Placement = PlacementMode.Bottom, VerticalOffset = 4 };
+        var menu = new ContextMenu { Style = (Style)Application.Current.FindResource("BarMenu"), PlacementTarget = from, Placement = PlacementMode.Bottom, HorizontalOffset = -8, VerticalOffset = 4 };
         foreach (var item in items) menu.Items.Add(item);
         menu.Opened += (_, _) =>
         {

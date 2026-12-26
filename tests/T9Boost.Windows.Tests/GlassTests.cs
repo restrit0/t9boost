@@ -181,7 +181,7 @@ public sealed class GlassTests : IDisposable
         store.Write(Plan(GlassPart.Taskbar));
         Assert.True(store.Exists(id) && store.IsOurs(id));
         var first = Change(store);
-        store.Write(Plan(GlassPart.Taskbar)); // No mesmo segundo: o motor só relê se o número mudar.
+        store.Write(GlassPlan.Build(GlassLevel.Intense, [GlassPart.Taskbar], dark: true).Single()); // No mesmo segundo: o motor só relê se o número mudar.
         Assert.True(Change(store) > first);
         store.SetDisabled(id, true);
         Assert.True(store.IsOurs(id));

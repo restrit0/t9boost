@@ -21,6 +21,9 @@ public sealed class GlassSurface : Grid
     /// <summary>Faixa capturada em volta, em pixels da imagem reduzida.</summary>
     public const int Edge = 14;
 
+    /// <summary>Um menu tem pouco espaço em volta: a sombra é menor, para não aparecer cortada.</summary>
+    public bool IsMenu { get; set; }
+
     private readonly Border _shadow = new(), _glass = new(), _tint = new(), _shine = new(), _line = new();
     private readonly ContentPresenter _content = new();
     private double _radius;
@@ -72,7 +75,7 @@ public sealed class GlassSurface : Grid
         _shine.Background = Gradient(new(0, 0), new(0, 1), (0.16 * shine, 0), (0, 0.32), (0, 1));
         _line.BorderBrush = Gradient(new(0, 0), new(1, 1), (0.14 + (0.6 * shine), 0), (0.08 + (0.1 * shine), 0.45), (0.1 + (0.4 * shine), 1));
         _shadow.Background = look.Shadow > 0 ? Brushes.Black : null;
-        _shadow.Effect = look.Shadow > 0 ? new DropShadowEffect { BlurRadius = 34, ShadowDepth = 9, Direction = 270, Opacity = look.Shadow / 100.0 * 0.8, RenderingBias = RenderingBias.Performance } : null;
+        _shadow.Effect = look.Shadow > 0 ? new DropShadowEffect { BlurRadius = IsMenu ? 16 : 34, ShadowDepth = IsMenu ? 5 : 9, Direction = 270, Opacity = look.Shadow / 100.0 * 0.8, RenderingBias = RenderingBias.Performance } : null;
         CutShadow();
     }
 

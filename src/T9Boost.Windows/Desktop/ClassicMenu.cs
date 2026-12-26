@@ -11,7 +11,7 @@ public sealed record MenuEntry(string Text, string Shortcut, uint Command, bool 
 /// </summary>
 public static unsafe partial class ClassicMenu
 {
-    private const uint InitializePopup = 0x117, Command = 0x111;
+    private const uint InitializeMenu = 0x116, InitializePopup = 0x117, Command = 0x111;
     private const int MaximumItems = 200;
 
     /// <summary>Os títulos da barra de menus: Arquivo, Editar e assim por diante. Vazio quando o programa não tem um menu clássico.</summary>
@@ -26,6 +26,8 @@ public static unsafe partial class ClassicMenu
     {
         if (entry.Submenu == 0) return [];
         const uint abortIfHung = 2;
+        // Alguns programas só atualizam as marcas e os itens desativados com o primeiro aviso, o da barra inteira.
+        if (SendMessageTimeout(window, InitializeMenu, GetMenu(window), 0, abortIfHung, 300, out _) == 0) return [];
         _ = SendMessageTimeout(window, InitializePopup, entry.Submenu, entry.Position, abortIfHung, 300, out _);
         // Itens desenhados pelo próprio programa não têm texto que possa ser lido: melhor não mostrar o que não se sabe o que é.
         return IsMenu(entry.Submenu) == 0 ? [] : [.. Items(entry.Submenu).Where(i => i.IsSeparator || i.Text.Length > 0)];
