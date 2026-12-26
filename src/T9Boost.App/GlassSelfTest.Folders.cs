@@ -296,7 +296,8 @@ internal sealed partial class GlassSelfTest
     /// </summary>
     private async Task PanelMatchAsync()
     {
-        const int split = 150, reach = 90;
+        const int reach = 90;
+        var split = 0; // No espaço livre à esquerda do primeiro botão, que muda com a largura da tela.
         var bar = FindWindow("Shell_TrayWnd", null);
         Window? back = null, panel = null;
         BackdropWindow? blur = null;
@@ -311,6 +312,13 @@ internal sealed partial class GlassSelfTest
                 var fill = PanelFill.For(settings, WindowsInterface.IsTaskbarDark, WindowsInterface.HasEffects)!.Value;
                 WindowInterop.GetWindowRect(bar, out var area);
                 var top = area.Top - 180;
+                if (split == 0)
+                {
+                    await Task.Delay(1500).ConfigureAwait(false);
+                    split = (int)Math.Min(150, Elements().Min(e => e.Current.BoundingRectangle.Left) / 2);
+                    Check(split > reach, $"painel e barra: há espaço livre na barra para comparar ({split})");
+                }
+
                 await _interface!.InvokeAsync(() =>
                 {
                     if (back is null)
@@ -366,10 +374,10 @@ internal sealed partial class GlassSelfTest
             });
         }
 
-        static bool Shows(nint window, int y) => new[] { split - reach, split, split + reach }.All(x => GetAncestor(WindowFromPoint(new() { X = x, Y = y }), 2) == window);
+        bool Shows(nint window, int y) => new[] { split - reach, split, split + reach }.All(x => GetAncestor(WindowFromPoint(new() { X = x, Y = y }), 2) == window);
 
         // Média de três linhas a cada 6 pontos, de um lado ao outro da divisa.
-        static double[] Profile(int y)
+        double[] Profile(int y)
         {
             var screen = GetDC(0);
             try

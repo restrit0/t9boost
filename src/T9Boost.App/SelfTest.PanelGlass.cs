@@ -43,7 +43,7 @@ internal sealed partial class SelfTest
         try
         {
             theme.SetValue("SystemUsesLightTheme", 0);
-            _measures["placa_de_video_nivel"] = RenderCapability.Tier >> 16;
+            _measures["placa_de_video"] = GraphicsCard.Exists;
             WindowsInterface.Transparency = 1;
             app.Model.Navigate("Home");
             Configure(o => o with { Corner = ScreenCorner.Free, X = 0.4, Y = 0.4, OpacityPercent = 85, ScalePercent = 100 });
@@ -97,6 +97,17 @@ internal sealed partial class SelfTest
             await UseAsync(new DockSettings { Opacity = 45, Blur = 15 });
             Expect(Panel.Blur is null && Look("sem_transparencia_do_windows").Through < 0.04, "O painel ignorou os efeitos de transparência desligados.");
             WindowsInterface.Transparency = 1;
+
+            // Sem placa de vídeo e sem o ajuste que obriga o Windows a desenhar o efeito, como em um PC assim: cor inteira, nunca um painel preto.
+            using (var dwm = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\DWM", writable: true)!)
+            {
+                var forced = dwm.GetValue("ForceEffectMode");
+                Expect(!GraphicsCard.Exists && forced is 2, $"A máquina de teste mudou: placa de vídeo {GraphicsCard.Exists}, efeito obrigatório {forced ?? "ausente"}.");
+                dwm.SetValue("ForceEffectMode", 0);
+                await UseAsync(new DockSettings { Opacity = 40, Blur = 15 });
+                Expect(services.PanelGlass.Fill is { Opacity: 100, Blur: 0 } && Panel.Blur is null, "Sem placa de vídeo, o painel não usou a cor inteira.");
+                dwm.SetValue("ForceEffectMode", forced ?? 0);
+            }
 
             await PanelCostAsync();
 
