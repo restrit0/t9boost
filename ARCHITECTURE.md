@@ -37,6 +37,7 @@ T9Boost.Core  (regras, sem dependência do Windows)
 - **Fan Boost** (`Fans`): `FanEngine` decide e confere a cada segundo, sem depender do Windows. Roda em um processo administrativo, com um vigia separado, e fala com a placa-mãe por `IFanHardware`. Detalhes em [docs/FAN-BOOST.md](docs/FAN-BOOST.md).
 - **Widgets** (`Widgets`): no Core, preferências, posição, ritmo e leitura da previsão. No Windows, `DesktopProbe` (papel de parede, cobertura e camadas) e `MediaSession`. No aplicativo, `WidgetController` abre as janelas e divide uma única leitura entre todos. Detalhes em [docs/WIDGETS.md](docs/WIDGETS.md).
 - **Windows Glass** (`Glass`): no Core, o catálogo fechado de módulos com hashes, os estilos de cada nível e as regras de jogo e de travamento. No Windows, `GlassManager` baixa, liga, confirma e desfaz pelo Windhawk; `GlassService` liga isso a jogos, tema e T9Recovery. Detalhes em [docs/WINDOWS-GLASS.md](docs/WINDOWS-GLASS.md).
+- **Cursor** (`Cursors`): no Core, desenho, leitura estrita de `.cur` e `.ani` e `CursorManager`, que aplica, confere e desfaz. No Windows, `WindowsCursorSystem` lê e grava o registro. Detalhes em [docs/CURSOR.md](docs/CURSOR.md).
 - **Atualizações** (`Updates`): verificação Sigstore e retorno à versão anterior.
 
 ## Dados locais

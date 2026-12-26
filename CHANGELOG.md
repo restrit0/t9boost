@@ -11,6 +11,18 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Ajuste **altura, tamanho e espaço dos ícones, arredondamento, distância da borda, opacidade e desfoque**, com prévia antes de aplicar.
 - Aplicativos fixados, notificações, Menu Iniciar e menus são os do próprio Windows. Durante um jogo, tudo volta à forma original.
 
+**Seis modos para a barra**
+
+- **Original, Transparente, Glass, Dock flutuante, Dock escuro e Só ícones.** O transparente também pode ser compacto e centralizado.
+- **Opacidade de 0% a 100%** só no fundo: os ícones continuam nítidos.
+- **Oculte** a pesquisa, a visão de tarefas, os widgets do Windows e o botão de mostrar a área de trabalho, e ajuste as margens.
+
+**Cursor do mouse**
+
+- **Seis estilos gratuitos**: Windows 11, macOS, Dark, Light, Minimalista e T9, com prévia e aplicação em um clique.
+- **Importe** arquivos `.cur` e `.ani`, mude o **tamanho** e escolha um cursor para cada situação.
+- Continua depois de reiniciar, sem nada aberto em segundo plano. **Restaurar cursor original** desfaz tudo.
+
 **Widgets na área de trabalho**
 
 - **14 widgets**: relógio, dia da semana, data, calendário, previsão do tempo, anotações, CPU, temperatura, memória, placa de vídeo, armazenamento, internet, ventoinhas e música.

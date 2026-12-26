@@ -39,6 +39,7 @@ Leia antes de alterar qualquer coisa. Situação e próximas etapas em [ROADMAP.
 - Sem ajustes de registro genéricos, limpeza agressiva de RAM, placebo ou promessa de FPS.
 - Windows Glass: o Windhawk é a única exceção a carregar código em outros processos, só nos da lista `GlassCatalog.Processes` e nunca em jogos, Steam ou anticheats. Vem desligado, para durante jogos e nunca é redistribuído. Trocar versão exige novos hashes, a revisão do código-fonte dos módulos e o ciclo de `tests/glass`. Regras em [docs/WINDOWS-GLASS.md](docs/WINDOWS-GLASS.md).
 - Widgets: janelas do próprio T9Boost, sempre atrás dos programas, sem navegador embutido, sem novo leitor de sensores e sem leitura quando cobertos ou durante jogos. Regras em [docs/WIDGETS.md](docs/WIDGETS.md).
+- Cursor: só por `CursorManager`, com os valores do Painel de Controle do usuário, sem processo aberto. Estilos novos são desenhados no projeto ou têm licença livre registrada em `AVISOS-DE-TERCEIROS.md`. Regras em [docs/CURSOR.md](docs/CURSOR.md).
 - Nada de dados fictícios: uma leitura que falha aparece como não disponível.
 
 ## Proteção de arquivos

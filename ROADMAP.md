@@ -28,6 +28,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] CPU Boost: perfis, otimização inteligente, benchmark, estabilidade e assistente de BIOS (beta.12, [detalhes](docs/CPU-BOOST.md))
 - [x] Fan Boost: Turbo Cooling, perfis, curvas, teste e proteção das ventoinhas (beta.13, [detalhes](docs/FAN-BOOST.md)). Falta confirmar em uma placa-mãe real
 - [x] Glass & Dock com barra flutuante e widgets da área de trabalho (beta.14, detalhes em [Glass](docs/WINDOWS-GLASS.md) e [widgets](docs/WIDGETS.md))
+- [x] Seis modos para a barra de tarefas e cursor do mouse (beta.14, [detalhes](docs/CURSOR.md))
 
 ## 1.0: central de análise e otimização
 
@@ -90,6 +91,7 @@ Pedido de 24/12/2026, entregue por etapas. Cada etapa sai em uma versão testada
 | Recibo JSON ao lado de cada item da quarentena | A quarentena pode ser reconstruída mesmo sem o banco de dados |
 | Windhawk baixado sob demanda, em modo portátil e com hashes fixos | GPL-3.0 sem redistribuição, sem serviço, sem administrador e sem aceitar um arquivo trocado |
 | Widgets nativos em vez do Rainmeter | Sem outro programa aberto e sem ler os sensores duas vezes |
+| Cursores desenhados no próprio projeto | Nenhuma licença de terceiros, e nada da Apple |
 | Open-Meteo para a previsão, só com cidade escolhida | Gratuito, sem chave e sem cadastro; pedido pelo dono do projeto |
 | Parar o motor do Windows Glass durante jogos | Nenhum código dele fica em execução ao lado do anticheat |
 | Caches de shaders fora do catálogo | Apagá-los causa travamentos em jogos até a reconstrução |

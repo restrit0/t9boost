@@ -21,9 +21,24 @@ Os estilos são do T9Boost. Fora da barra, eles só mudam fundos. O tema WindowG
 - O grupo de aplicativos vira uma barra centralizada, que cresce e encolhe com a quantidade de ícones. A bandeja (relógio, rede, volume) fica em um bloco separado, no canto ou ao lado.
 - Ajustes: altura, tamanho dos ícones, espaço entre eles, arredondamento, distância da borda, opacidade e desfoque. **Aplicar** confirma no Windows; antes disso, só a prévia muda.
 - A área vazia em volta da barra deixa o clique passar para o que está atrás.
-- **Inteira** volta à barra de ponta a ponta, só com o vidro.
+- A barra flutuante não esconde aplicativos enquanto houver espaço na tela.
 
-A altura e o tamanho dos ícones dependem de um segundo módulo, que precisa consultar os símbolos públicos do Windows na primeira vez. Isso pode levar alguns minutos e exige internet (`ramensoftware.github.io` e, se faltar, o servidor de símbolos da Microsoft). Se ele não servir para a sua versão do Windows, a barra flutua do mesmo jeito, na altura original, e a página avisa.
+### Modos
+
+| Modo | Forma | Fundo |
+| --- | --- | --- |
+| Original do Windows | A do Windows | O do Windows; a barra fica fora do Windows Glass |
+| Transparente | Inteira ou flutuante | Nenhum |
+| Glass | Inteira ou flutuante | Desfoque |
+| Dock flutuante | Flutuante | Desfoque |
+| Dock escuro | Flutuante, mais baixa | Escuro e liso, sem desfoque; o mais leve dos que têm fundo |
+| Só ícones | Flutuante | Nenhum, e sem os botões do sistema |
+
+A opacidade vai de 0% a 100% e vale só para o fundo. Sem fundo, o relógio e os ícones brancos podem sumir sobre um papel de parede claro, e a página avisa. Miniaturas e a lista de aplicativos excedentes mantêm um fundo mínimo para continuarem legíveis.
+
+Podem ser ocultados a pesquisa, a visão de tarefas, os widgets do Windows e o botão de mostrar a área de trabalho. Eles continuam no teclado: `Win+S`, `Win+Tab`, `Win+W` e `Win+D`. Nos modos de dock, o botão de widgets do Windows já começa oculto, porque abre um vão no meio da barra.
+
+A altura e o tamanho dos ícones dependem de um segundo módulo, que precisa consultar os símbolos públicos do Windows na primeira vez. Isso pode levar alguns minutos e exige internet (`ramensoftware.github.io` e, se faltar, o servidor de símbolos da Microsoft, com mais de 100 MB que são apagados depois de usados). Se ele não servir para a sua versão do Windows, a barra flutua do mesmo jeito, na altura original, e a página avisa.
 
 A barra vale para todos os monitores em que o Windows mostra a barra de tarefas. Com um jogo aberto, ela volta à forma original junto com o restante, e o próprio Windows a esconde em tela cheia.
 
@@ -109,7 +124,7 @@ A memória não voltou ao valor inicial ao suspender ou desativar, embora nenhum
 
 1. Em **Aparência > Glass & Dock**, clique em **Ativar** e confirme o download.
 2. Abra uma pasta, o Menu Iniciar, `Win+A` e `Win+N`. Confira se os textos estão legíveis nos temas claro e escuro.
-3. Passe pelos três níveis e desligue e ligue um componente. Na barra, mude a altura, os ícones e a bandeja e clique em **Aplicar**. Abra e feche programas para vê-la se ajustar, e teste o botão direito, as miniaturas e o ícone de notificações. Com mais de um monitor, confira os dois.
+3. Passe pelos três níveis e desligue e ligue um componente. Na barra, passe pelos seis modos, mude a altura, os ícones e a bandeja e clique em **Aplicar**. Abra e feche programas para vê-la se ajustar, e teste o botão direito, as miniaturas e o ícone de notificações. Com mais de um monitor, confira os dois.
 4. Reinicie o computador. O efeito deve voltar sozinho.
 5. Com o T9Boost na bandeja, abra o CS2. Em alguns segundos aparece "Efeitos suspensos durante o jogo.", e `windhawk.exe` some do Gerenciador de Tarefas. Feche o jogo e espere 15 segundos.
 6. Clique em **Restaurar aparência original** e confira se tudo voltou.
