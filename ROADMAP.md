@@ -6,7 +6,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 
 | Versão | Situação |
 | --- | --- |
-| 0.1 | `0.1.0-beta.15` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.15) em 26/12/2026; aguarda validação no computador do usuário |
+| 0.1 | `0.1.0-beta.23` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.23) em 26/12/2026; aguarda validação no computador do usuário |
 | 1.0 | Em andamento, por etapas |
 | 2.0 | Planejada |
 | 3.0 | Planejada |
@@ -25,6 +25,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Painel flutuante abre junto com o Windows (beta.9)
 - [x] Temperatura do processador com instalação guiada do leitor (beta.10)
 - [x] Temperatura do processador sem o aviso do Windows a cada abertura (beta.12; a beta.11 foi reprovada na publicação e não saiu)
+- [x] Autorização da temperatura pedida uma única vez, e painel flutuante com o mesmo vidro da barra (beta.23; a beta.22 foi reprovada nos testes e não saiu)
 - [x] CPU Boost: perfis, otimização inteligente, benchmark, estabilidade e assistente de BIOS (beta.12, [detalhes](docs/CPU-BOOST.md))
 - [x] Fan Boost: Turbo Cooling, perfis, curvas, teste e proteção das ventoinhas (beta.13, [detalhes](docs/FAN-BOOST.md)). Falta confirmar em uma placa-mãe real
 - [x] Glass & Dock com barra flutuante e widgets da área de trabalho (beta.15; a beta.14 foi reprovada na publicação e não saiu; detalhes em [Glass](docs/WINDOWS-GLASS.md) e [widgets](docs/WIDGETS.md))

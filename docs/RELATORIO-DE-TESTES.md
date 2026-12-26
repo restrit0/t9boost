@@ -2,7 +2,7 @@
 
 ## 0.1.0-beta.23
 
-GitHub Actions, em 26/12/2026: Windows Server 2025 x64 e Windows 11 ARM. As duas máquinas não têm placa de vídeo.
+GitHub Actions, em 26/12/2026: Windows Server 2025 x64 e Windows 11 ARM. Release conferido pelo link público: SHA-256 e atestado de origem válidos. As duas máquinas não têm placa de vídeo.
 
 - Testes automatizados aprovados: 437 do núcleo e 110 do Windows, nenhum reprovado ou ignorado. Autoteste da interface, instalador e ciclo do Windows Glass aprovados.
 - **Temperatura do processador**: a atualização guardou a autorização de quem já lia a temperatura. O leitor começou sozinho na abertura com o Windows, depois de fechar e abrir e depois de atualizar, sem nenhum pedido. Quem escolheu ser avisado foi respeitado, e desinstalar retirou a autorização. O leitor derrubado de propósito voltou sozinho.
