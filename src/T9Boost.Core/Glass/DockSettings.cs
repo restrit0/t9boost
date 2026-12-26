@@ -84,6 +84,9 @@ public sealed record DockSettings
 
     public bool HasBackground => Opacity > 0 || Blur > 0;
 
+    /// <summary>Cor do fundo: a que o Windows usa na barra em cada tema ou, no dock escuro, sempre o tom dele.</summary>
+    internal (byte Red, byte Green, byte Blue) ColorIn(bool dark) => Mode == TaskbarMode.DarkDock ? ((byte)0x0B, (byte)0x0C, (byte)0x10) : dark ? ((byte)0x1F, (byte)0x1F, (byte)0x1F) : ((byte)0xE6, (byte)0xE6, (byte)0xE6);
+
     /// <summary>O botão de widgets do Windows deixa um vão no meio da barra flutuante; na barra inteira ele fica no canto, como sempre.</summary>
     private static TaskbarItems HiddenIn(TaskbarMode mode) => mode switch { TaskbarMode.IconsOnly => TaskbarItems.All, TaskbarMode.Dock or TaskbarMode.DarkDock => TaskbarItems.Widgets, _ => TaskbarItems.None };
 

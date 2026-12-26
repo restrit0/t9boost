@@ -183,6 +183,11 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
     public bool ShowVideoMemory { get => O.ShowVideoMemory; set => Set(o => o with { ShowVideoMemory = value }); }
     public bool ShowCooling { get => O.ShowCooling; set => Set(o => o with { ShowCooling = value }); }
     public bool ShowPower { get => O.ShowPower; set => Set(o => o with { ShowPower = value }); }
+
+    /// <summary>Com o Windows Glass ligado, o fundo do painel é o da barra, e este ajuste espera.</summary>
+    public bool HasOwnOpacity => Services.PanelGlass.Fill is null;
+    public string OpacityNote => HasOwnOpacity ? "Os números continuam nítidos." : "Agora vem do Windows Glass, em Aparência > Glass & Dock.";
+
     public double Opacity { get => O.OpacityPercent; set => Set(o => o with { OpacityPercent = (int)value }); }
     public double Scale { get => O.ScalePercent; set => Set(o => o with { ScalePercent = (int)value }); }
     public string Hotkey { get => O.Hotkey; set => Set(o => o with { Hotkey = value }); }
@@ -227,6 +232,8 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
         Services.CpuSensor.Changed += OnChanged;
         Services.FrameSession.Changed += OnChanged;
         Services.Overlay.Changed += OnChanged;
+        Services.PanelGlass.Changed += OnGlass;
+        OnGlass();
         Refresh();
     }
 
@@ -235,6 +242,13 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
         Services.CpuSensor.Changed -= OnChanged;
         Services.FrameSession.Changed -= OnChanged;
         Services.Overlay.Changed -= OnChanged;
+        Services.PanelGlass.Changed -= OnGlass;
+    }
+
+    private void OnGlass()
+    {
+        OnPropertyChanged(nameof(HasOwnOpacity));
+        OnPropertyChanged(nameof(OpacityNote));
     }
 
     [RelayCommand] private void Open() => Services.Overlay.Open();

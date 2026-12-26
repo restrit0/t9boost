@@ -131,15 +131,7 @@ internal sealed partial class GlassSelfTest
         const nint topmost = -1, normal = -2;
         var (back, behind) = await _interface!.InvokeAsync(() =>
         {
-            var halves = new Grid();
-            halves.ColumnDefinitions.Add(new() { Width = new(Split) });
-            halves.ColumnDefinitions.Add(new());
-            var white = new Border { Background = Brushes.White };
-            Grid.SetColumn(white, 1);
-            halves.Children.Add(new Border { Background = Brushes.Black });
-            halves.Children.Add(white);
-            var window = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Left = 0, Top = 0, Width = 1440, Height = 740, Topmost = true, Content = halves };
-            window.Show();
+            var window = Halves();
             return (window, new WindowInteropHelper(window).Handle);
         });
         // Outros programas da máquina, como o console do próprio GitHub, podem passar para a frente: a leitura só vale com a pasta à vista.
@@ -194,39 +186,121 @@ internal sealed partial class GlassSelfTest
 
             return $"{window:X} {new string(type, 0, length)} de {process}, visível {IsWindowVisible(window)}, sem resposta {IsHungAppWindow(window)}, {r.Left},{r.Top},{r.Right},{r.Bottom}";
         }
+    }
 
-        static bool IsInSight(nint window)
+    private static bool IsInSight(nint window)
+    {
+        const uint root = 2;
+        return new[] { Split - 180, Split - 7, Split + 6, Split + 178 }.All(x => GetAncestor(WindowFromPoint(new() { X = x, Y = EmptyTop + 15 }), root) == window);
+    }
+
+    private static FolderView Look()
+    {
+        var screen = GetDC(0);
+        try
         {
-            const uint root = 2;
-            return new[] { Split - 180, Split - 7, Split + 6, Split + 178 }.All(x => GetAncestor(WindowFromPoint(new() { X = x, Y = EmptyTop + 15 }), root) == window);
+            return new(Average(screen, Split - 180, 60), Average(screen, Split + 120, 60), Average(screen, Split - 7, 4), Average(screen, Split + 3, 4));
+        }
+        finally
+        {
+            _ = ReleaseDC(0, screen);
+        }
+    }
+
+    private static double Average(nint screen, int left, int width)
+    {
+        var values = new List<int>();
+        for (var x = left; x < left + width; x += 2)
+            for (var y = EmptyTop; y < EmptyTop + 30; y += 5)
+            {
+                var color = GetPixel(screen, x, y);
+                values.Add((int)((color & 255) + ((color >> 8) & 255) + ((color >> 16) & 255)) / 3);
+            }
+
+        values.Sort();
+        return values[values.Count / 2]; // Uma linha ou letra no caminho não conta.
+    }
+
+    /// <summary>
+    /// O desfoque do painel flutuante neste Windows, com a mesma janela que ele usa, sob uma janela transparente como a dele. O painel inteiro
+    /// é medido no autoteste do aplicativo.
+    /// </summary>
+    private async Task PanelBlurAsync()
+    {
+        await FollowAsync(new()).ConfigureAwait(false); // Garante a linha de interface.
+        Window? panel = null;
+        BackdropWindow? blur = null;
+        nint above = 0, behind = 0;
+        var back = await _interface!.InvokeAsync(() =>
+        {
+            var window = Halves();
+            behind = new WindowInteropHelper(window).Handle;
+            panel = new() { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, ShowInTaskbar = false, ShowActivated = false, Left = Split - 220, Top = EmptyTop - 40, Width = 440, Height = 110, Topmost = true,
+                Background = new SolidColorBrush(Color.FromArgb(115, 0x1F, 0x1F, 0x1F)) };
+            panel.Show();
+            above = new WindowInteropHelper(panel).Handle;
+            return window;
+        });
+        try
+        {
+            var sharp = await SeeAsync("painel_45_sem_desfoque").ConfigureAwait(false);
+            Check(sharp.Through is > 0.5 and < 0.6 && sharp.Edge > 0.85, $"painel: sem desfoque, só a opacidade ({sharp})");
+            await _interface.InvokeAsync(() =>
+            {
+                blur = BackdropWindow.TryCreate();
+                blur?.Follow(above, 14);
+            });
+            Check(blur is not null, "painel: o Windows aceitou o desfoque");
+            if (blur is null) return;
+            var view = await SeeAsync("painel_45_desfoque").ConfigureAwait(false);
+            await PhotoAsync("barra-painel-desfoque").ConfigureAwait(false);
+            Check(view.Through is > 0.3 and < 0.65 && view.Edge < 0.5, $"painel: desfoque de verdade do que está atrás ({view})");
+        }
+        finally
+        {
+            await _interface.InvokeAsync(() =>
+            {
+                blur?.Dispose();
+                panel?.Close();
+                back.Close();
+            });
         }
 
-        static FolderView Look()
+        async Task<FolderView> SeeAsync(string name)
         {
-            var screen = GetDC(0);
-            try
+            for (var i = 0; i < 12; i++)
             {
-                return new(Average(screen, Split - 180, 60), Average(screen, Split + 120, 60), Average(screen, Split - 7, 4), Average(screen, Split + 3, 4));
-            }
-            finally
-            {
-                _ = ReleaseDC(0, screen);
-            }
-        }
-
-        static double Average(nint screen, int left, int width)
-        {
-            var values = new List<int>();
-            for (var x = left; x < left + width; x += 2)
-                for (var y = EmptyTop; y < EmptyTop + 30; y += 5)
+                await _interface!.InvokeAsync(() =>
                 {
-                    var color = GetPixel(screen, x, y);
-                    values.Add((int)((color & 255) + ((color >> 8) & 255) + ((color >> 16) & 255)) / 3);
-                }
+                    SetWindowPos(above, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+                    blur?.Follow(above, 14);
+                    SetWindowPos(behind, blur?.Handle ?? above, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+                });
+                await Task.Delay(1000).ConfigureAwait(false);
+                if (!IsInSight(above)) continue;
+                var view = Look();
+                if (!IsInSight(above)) continue;
+                _measures[name] = view.ToString();
+                return view;
+            }
 
-            values.Sort();
-            return values[values.Count / 2]; // Uma linha ou letra no caminho não conta.
+            throw new InvalidOperationException(name + ": outra janela cobriu a medição em todas as tentativas.");
         }
+    }
+
+    /// <summary>Janela metade preta, metade branca. Na linha de interface.</summary>
+    private static Window Halves()
+    {
+        var halves = new Grid();
+        halves.ColumnDefinitions.Add(new() { Width = new(Split) });
+        halves.ColumnDefinitions.Add(new());
+        var white = new Border { Background = Brushes.White };
+        Grid.SetColumn(white, 1);
+        halves.Children.Add(new Border { Background = Brushes.Black });
+        halves.Children.Add(white);
+        var window = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Left = 0, Top = 0, Width = 1440, Height = 740, Topmost = true, Content = halves };
+        window.Show();
+        return window;
     }
 
     /// <summary>O Explorador pode manter janelas de pastas escondidas, prontas para abrir mais rápido: só a que está à vista serve.</summary>

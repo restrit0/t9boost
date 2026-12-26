@@ -20,6 +20,8 @@ public sealed unsafe partial class SyntheticGame
 
     public nint Window => Volatile.Read(ref _window);
 
+    public long Frames => Interlocked.Read(ref _frames);
+
     /// <summary>Quadros por segundo realmente apresentados, contados pelo próprio programa.</summary>
     public double Rate => Interlocked.Read(ref _frames) / _clock.Elapsed.TotalSeconds;
 

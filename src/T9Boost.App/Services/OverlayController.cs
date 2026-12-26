@@ -20,6 +20,7 @@ public sealed class OverlayController : IDisposable
         _hotkey = new(Toggle);
         services.Settings.Changed += OnSettings;
         services.Guard.Changed += OnGame;
+        services.PanelGlass.Changed += OnGlass;
         Apply(services.Settings.Current.Overlay);
     }
 
@@ -65,6 +66,7 @@ public sealed class OverlayController : IDisposable
     {
         _services.Settings.Changed -= OnSettings;
         _services.Guard.Changed -= OnGame;
+        _services.PanelGlass.Changed -= OnGlass;
         _hotkey.Dispose();
         Hide();
     }
@@ -73,7 +75,7 @@ public sealed class OverlayController : IDisposable
     {
         if (_window is not null) return;
         var model = new OverlayViewModel(_services, this);
-        _window = new OverlayWindow(model, _services.Settings);
+        _window = new OverlayWindow(model, _services.Settings, _services.PanelGlass.Fill);
         _window.Closed += (_, _) => model.Dispose();
         model.Start();
         _window.Show();
@@ -104,6 +106,8 @@ public sealed class OverlayController : IDisposable
             Hide();
         }
     }
+
+    private void OnGlass() => _window?.Apply(_services.PanelGlass.Fill);
 
     private void OnSettings(AppSettings settings) => _dispatcher.BeginInvoke(() => Apply(settings.Overlay));
 

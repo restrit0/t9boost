@@ -12,8 +12,8 @@ public readonly record struct FolderFill(byte Red, byte Green, byte Blue, int Op
     {
         if (!settings.Parts.Contains(GlassPart.Explorer) || !settings.Parts.Contains(GlassPart.Taskbar)) return null;
         var dock = settings.Dock.Normalize();
-        // As cores que o Windows usa na barra em cada tema. O tom do dock escuro só serve às pastas no tema escuro: no claro, o texto é preto.
-        var (red, green, blue) = !dark ? ((byte)0xE6, (byte)0xE6, (byte)0xE6) : dock.Mode == TaskbarMode.DarkDock ? ((byte)0x0B, (byte)0x0C, (byte)0x10) : ((byte)0x1F, (byte)0x1F, (byte)0x1F);
+        // O tom do dock escuro só serve às pastas no tema escuro: no claro, o texto é preto.
+        var (red, green, blue) = (dark ? dock : dock with { Mode = TaskbarMode.Glass }).ColorIn(dark);
         return new(red, green, blue, dock.Opacity, dock.Blur > 0);
     }
 

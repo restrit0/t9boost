@@ -118,6 +118,7 @@ internal sealed partial class GlassSelfTest(string output)
         await ThemeAsync().ConfigureAwait(false);
         await DockAsync().ConfigureAwait(false);
         await FoldersAsync().ConfigureAwait(false);
+        await PanelBlurAsync().ConfigureAwait(false);
         foreach (var part in Enum.GetValues<GlassPart>())
         {
             reading = await _manager.ApplyAsync(_settings with { Parts = [part] }, null, default).ConfigureAwait(false);

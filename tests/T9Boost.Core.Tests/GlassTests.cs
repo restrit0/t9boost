@@ -124,6 +124,65 @@ public sealed class GlassTests
         Assert.Null(FolderFill.For(new() { Parts = [GlassPart.Explorer] }, true)); // Barra original do Windows.
     }
 
+    [Theory]
+    [InlineData(TaskbarMode.Glass, 45, 15, true, 0x1F, 45, 1.0, true)]
+    [InlineData(TaskbarMode.Dock, 30, 0, true, 0x1F, 30, 0.0, true)]
+    [InlineData(TaskbarMode.Dock, 70, 40, false, 0xE6, 70, 1.0, true)]
+    [InlineData(TaskbarMode.DarkDock, 88, 0, true, 0x0B, 88, 0.0, false)]
+    [InlineData(TaskbarMode.DarkDock, 88, 0, false, 0x0B, 88, 0.0, false)] // Escuro também no tema claro, como a barra.
+    [InlineData(TaskbarMode.Glass, 0, 0, true, 0x1F, 0, 0.0, false)]
+    public void O_painel_recebe_a_cor_a_opacidade_e_o_desfoque_da_barra(TaskbarMode mode, int opacity, int blur, bool dark, int red, int expected, double strength, bool edge)
+    {
+        var fill = PanelFill.For(Bar(mode, opacity, blur), dark)!.Value;
+        Assert.Equal((red, expected, strength, edge), (fill.Red, fill.Opacity, fill.Blur, fill.HasEdge));
+        Assert.Equal(red < 128, fill.IsDark);
+    }
+
+    [Theory]
+    [InlineData(TaskbarMode.Transparent)]
+    [InlineData(TaskbarMode.IconsOnly)]
+    public void Modos_sem_fundo_deixam_o_painel_sem_fundo(TaskbarMode mode)
+    {
+        var fill = PanelFill.For(new() { Enabled = true, Dock = new DockSettings().Preset(mode, GlassLevel.Balanced) }, true)!.Value;
+        Assert.Equal((0, 0.0, false), (fill.Opacity, fill.Blur, fill.HasEdge));
+    }
+
+    [Fact]
+    public void O_painel_fica_original_sem_o_Windows_Glass_ou_com_a_barra_original()
+    {
+        Assert.Null(PanelFill.For(Bar(TaskbarMode.Glass, 45, 15) with { Enabled = false }, true));
+        Assert.Null(PanelFill.For(Bar(TaskbarMode.Glass, 45, 15) with { Parts = [GlassPart.Explorer] }, true));
+    }
+
+    [Fact]
+    public void O_formato_da_barra_nao_muda_o_painel()
+    {
+        var bar = Bar(TaskbarMode.Dock, 45, 15);
+        Assert.Equal(PanelFill.For(bar, true), PanelFill.For(bar with { Dock = bar.Dock with { Height = 60, Radius = 4, IconSize = 40, Bottom = 20 } }, true));
+    }
+
+    [Fact]
+    public void Suspenso_perde_so_o_desfoque_e_sem_transparencia_do_Windows_fica_inteiro()
+    {
+        var bar = Bar(TaskbarMode.Glass, 45, 15);
+        Assert.Equal((45, 0.0), Read(PanelFill.For(bar, true, suspended: true)));
+        Assert.Equal((100, 0.0), Read(PanelFill.For(bar, true, transparency: false)));
+        Assert.Equal((45, 0.0), Read(PanelFill.For(Bar(TaskbarMode.Glass, 45, 0), true, transparency: false))); // Só opacidade não depende do Windows.
+
+        static (int, double) Read(PanelFill? fill) => (fill!.Value.Opacity, fill.Value.Blur);
+    }
+
+    [Fact]
+    public void Cada_intensidade_chega_ao_painel()
+    {
+        var fills = Enum.GetValues<GlassLevel>().Select(l => PanelFill.For(new() { Enabled = true, Level = l, Dock = GlassPlan.WithStrength(new(), l) }, true)!.Value).ToList();
+        Assert.Equal(fills.OrderByDescending(f => f.Opacity), fills);
+        Assert.Equal(fills.OrderBy(f => f.Blur), fills);
+        Assert.Equal(3, fills.Distinct().Count());
+    }
+
+    private static GlassSettings Bar(TaskbarMode mode, int opacity, int blur) => new() { Enabled = true, Dock = new DockSettings().Preset(mode, GlassLevel.Light) with { Opacity = opacity, Blur = blur } };
+
     [Fact]
     public void Niveis_mais_fortes_sao_mais_transparentes()
     {

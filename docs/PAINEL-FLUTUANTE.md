@@ -107,6 +107,10 @@ Um jogo em janela que não esteja em nenhuma lista precisa ser adicionado por vo
 
 A medição começa pelo modo leve, que cobre DirectX. Sem quadros em 8 segundos, tenta o modo completo, que inclui Vulkan e OpenGL, e depois os outros processos do mesmo jogo.
 
+## Aparência
+
+Com o Windows Glass ligado, o fundo do painel é o da barra de tarefas, sem ajuste separado, e a opacidade das configurações do painel espera. Regras em [WINDOWS-GLASS.md](WINDOWS-GLASS.md#painel-flutuante).
+
 ## Abrir junto com o Windows
 
 Ligado por padrão em **Configurações > Painel flutuante > Abrir junto com o Windows**. O T9Boost inicia na bandeja e o painel aparece, mesmo que você o tenha fechado antes de desligar o PC. Fechar o painel vale até a próxima vez que você entrar no Windows.

@@ -42,6 +42,7 @@ public partial class App : Application
         base.OnStartup(e);
         ApplyTheme(_services.Settings.Current.LightTheme);
         _services.Settings.Changed += s => ApplyTheme(s.LightTheme);
+        _services.PanelGlass = new PanelGlass(_services.Glass, _services.Settings);
         _services.Overlay = new OverlayController(_services);
         _services.Widgets = new Widgets.WidgetController(_services);
         _services.Widgets.SettingsRequested += kind =>
@@ -127,6 +128,7 @@ public partial class App : Application
         _folders?.Dispose();
         _services.Widgets.Dispose();
         _services.Overlay.Dispose();
+        _services.PanelGlass.Dispose();
         _tray?.Dispose();
         LocalLog.Info("T9Boost encerrado.");
         base.OnExit(e);

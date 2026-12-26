@@ -2,6 +2,18 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.22
+
+**Painel flutuante com o mesmo vidro da barra**
+
+- O painel de FPS, CPU, GPU e RAM agora segue o **Windows Glass**: estilo, opacidade, desfoque e tom são os que você escolhe para a barra em **Glass & Dock**. Não há nada a mais para configurar.
+- **Mudou, apareceu**: cada ajuste surge no painel na hora, antes mesmo de clicar em Aplicar. Descartar ou desativar o Windows Glass devolve o painel original.
+- O **desfoque é de verdade**, feito pelo Windows, e acompanha o que passa atrás do painel.
+- Só o fundo muda. Textos, números, logotipo, tamanho e posição continuam iguais.
+- Durante um jogo, com **Suspender durante jogos** ligado, o painel mantém a cor e a opacidade e desliga só o desfoque.
+
+O Windows oferece uma intensidade de desfoque. De 15 px para cima, o painel usa essa intensidade inteira; abaixo disso, ela entra mais fraca.
+
 ## 0.1.0-beta.21
 
 - **Atualizou, abriu**: o T9Boost volta a abrir sozinho no fim da atualização, mesmo que ela não possa ser concluída. Com um jogo aberto, ele volta na bandeja.

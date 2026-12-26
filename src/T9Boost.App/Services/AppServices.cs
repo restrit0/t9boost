@@ -104,6 +104,9 @@ public sealed class AppServices : IDisposable
     /// <summary>Painel flutuante. Criado junto com a interface.</summary>
     public OverlayController Overlay { get; internal set; } = null!;
 
+    /// <summary>Fundo do painel, vindo do Windows Glass. Criado junto com a interface.</summary>
+    public PanelGlass PanelGlass { get; internal set; } = null!;
+
     /// <summary>Widgets da área de trabalho. Criados junto com a interface.</summary>
     public Widgets.WidgetController Widgets { get; internal set; } = null!;
     public UpdateService Updates => _updates.Value;

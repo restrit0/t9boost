@@ -93,8 +93,8 @@ public sealed partial class GlassViewModel : PageViewModel
     public string LegibilityNote => !_original && Dock.Opacity < 30 ? "Com pouco fundo, a leitura do relógio e dos nomes nas pastas depende do que estiver atrás." : "";
     /// <summary>As pastas usam o fundo da barra sempre que as duas estão entre os componentes.</summary>
     private bool FoldersFollow => !_original && Parts.Contains(GlassPart.Explorer);
-    public string FolderNote => Parts.Contains(GlassPart.Explorer) ? "O estilo, a opacidade e o desfoque valem também para as janelas de pastas, como Documentos e Downloads. Precisa do T9Boost aberto ou na bandeja."
-        : "Para as janelas de pastas acompanharem, ligue Explorador de Arquivos em Componentes.";
+    public string FolderNote => Parts.Contains(GlassPart.Explorer) ? "O estilo, a opacidade e o desfoque valem também para o painel flutuante e para as janelas de pastas, como Documentos e Downloads. Precisa do T9Boost aberto ou na bandeja."
+        : "O painel flutuante acompanha a barra. Para as janelas de pastas também acompanharem, ligue Explorador de Arquivos em Componentes.";
     public bool HideSearch { get => Hides(TaskbarItems.Search); set => Hide(TaskbarItems.Search, value); }
     public bool HideTaskView { get => Hides(TaskbarItems.TaskView); set => Hide(TaskbarItems.TaskView, value); }
     public bool HideWidgetsButton { get => Hides(TaskbarItems.Widgets); set => Hide(TaskbarItems.Widgets, value); }
@@ -167,6 +167,7 @@ public sealed partial class GlassViewModel : PageViewModel
     {
         _shown = false;
         Services.Glass.Changed -= OnChanged;
+        Services.PanelGlass.Preview(null);
     }
 
     [RelayCommand]
@@ -251,6 +252,8 @@ public sealed partial class GlassViewModel : PageViewModel
         }) OnPropertyChanged(name);
         ShowLevelNote();
         PreviewParts = _original ? [.. Parts.Where(p => p != GlassPart.Taskbar)] : [.. Parts.Append(GlassPart.Taskbar).Distinct()];
+        // O painel é uma janela do T9Boost: acompanha cada ajuste na hora, antes mesmo de "Aplicar" mudar o Windows.
+        Services.PanelGlass.Preview(_shown && IsOn && HasDockChanges ? Services.Settings.Current.Glass with { Dock = Dock.Normalize(), Parts = PreviewParts } : null);
     }
 
     [RelayCommand]
@@ -343,6 +346,7 @@ public sealed partial class GlassViewModel : PageViewModel
             return;
         }
 
+        Services.PanelGlass.Preview(Services.Settings.Current.Glass with { Enabled = false });
         await RunAsync("Restaurando a aparência original...", async _ =>
         {
             await Services.Glass.DisableAsync();
@@ -369,6 +373,7 @@ public sealed partial class GlassViewModel : PageViewModel
 
     private async Task ApplyAsync(GlassSettings wanted, string success)
     {
+        if (IsOn) Services.PanelGlass.Preview(wanted); // Se o Windows não confirmar, a leitura abaixo devolve o que está em vigor.
         await RunAsync("Aplicando os efeitos...", async cancellation =>
         {
             using var progress = new UiProgress<string>(text => ProgressText = text);

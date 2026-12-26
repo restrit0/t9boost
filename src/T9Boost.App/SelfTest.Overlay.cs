@@ -46,6 +46,7 @@ internal sealed partial class SelfTest
         await PositionAsync();
         await InputAsync(focused);
         await AppearanceAsync();
+        await PanelGlassAsync();
         await CpuTemperatureAsync();
         await LifecycleAsync();
     }

@@ -11,6 +11,12 @@ internal static partial class Program
 {
     private static void Main(string[] arguments)
     {
+        if (arguments is ["livre", var count])
+        {
+            Free(count);
+            return;
+        }
+
         var video = File.ReadAllText(arguments[0]);
         var milliseconds = 20 + (Value("setting.shaderquality") == 0 ? -8 : 0) + (Value("setting.videocfg_shadow_quality") < 3 ? 12 : 0);
         _ = TimeBeginPeriod(1);
@@ -18,6 +24,18 @@ internal static partial class Program
         Thread.Sleep(Timeout.Infinite);
 
         int Value(string key) => int.Parse(Regex.Match(video, $"\"{Regex.Escape(key)}\"\\s+\"(-?\\d+)\"").Groups[1].ValueSpan, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Sem limite de quadros: qualquer custo do que está na tela aparece no ritmo. O arquivo recebe o total de quadros.</summary>
+    private static void Free(string count)
+    {
+        var game = new SyntheticGame(0, CancellationToken.None);
+        while (true)
+        {
+            Thread.Sleep(100);
+            File.WriteAllText(count + ".novo", $"{game.Frames} {System.Diagnostics.Stopwatch.GetTimestamp()}");
+            File.Move(count + ".novo", count, overwrite: true);
+        }
     }
 
     [LibraryImport("winmm.dll", EntryPoint = "timeBeginPeriod")]

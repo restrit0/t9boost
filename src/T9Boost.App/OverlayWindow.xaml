@@ -8,7 +8,7 @@
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" FontFamily="{StaticResource UiFont}">
     <Window.Resources>
         <ResourceDictionary>
-            <!-- O painel é sempre escuro, também com o tema claro no aplicativo. -->
+            <!-- O painel é escuro, também com o tema claro no aplicativo. Só fica claro quando acompanha uma barra de vidro clara. -->
             <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="Themes/Dark.xaml" /></ResourceDictionary.MergedDictionaries>
             <Style x:Key="PanelButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
                 <Setter Property="Focusable" Value="False" />

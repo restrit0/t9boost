@@ -31,6 +31,9 @@ public static unsafe partial class WindowsInterface
     /// <summary>Tema dos aplicativos. Sem o valor, o Windows usa o claro.</summary>
     public static bool IsDark => Read("AppsUseLightTheme") == 0;
 
+    /// <summary>Tema da barra de tarefas, que o Windows deixa escolher à parte do tema dos aplicativos.</summary>
+    public static bool IsTaskbarDark => Read("SystemUsesLightTheme") == 0;
+
     /// <summary>"Efeitos de transparência" do Windows. Desligado, nenhum material transparente é desenhado.</summary>
     public static int Transparency
     {
