@@ -17,6 +17,10 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - A coluna de jogos agora escurece **até o preto**.
 - O quadro do T9Boost tem o **fundo azul do logotipo**, com pontos pequenos.
 
+**Menus**
+
+- Corrigida uma **piscada rápida** que podia aparecer no fim da abertura, principalmente no Tela cheia.
+
 ## 0.1.0-beta.33
 
 **Tudo mais fluido**

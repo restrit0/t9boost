@@ -309,7 +309,7 @@ internal sealed partial class GlassSelfTest
             frames.Add((clock.Elapsed.TotalMilliseconds, pixels.Average(p => ((p & 255) + ((p >> 8) & 255) + ((p >> 16) & 255)) / 3.0)));
         }
 
-        return (frames, $"{frames.Count} imagens diferentes em {taken} fotos de {time.TotalMilliseconds:0} ms: {string.Join(" ", frames.Select(f => $"{f.At:0}"))}");
+        return (frames, $"{frames.Count} imagens diferentes em {taken} fotos de {time.TotalMilliseconds:0} ms: {string.Join(" ", frames.Select(f => $"{f.At:0}/{f.Light:0}"))}");
     }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     /// <summary>Um programa que abre ou fecha empurra os outros: a medida só começa com a barra quieta por 2 segundos.</summary>

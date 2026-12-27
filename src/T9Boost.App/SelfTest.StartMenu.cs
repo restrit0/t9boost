@@ -177,13 +177,14 @@ internal sealed partial class SelfTest
         _measures[$"menu_{style}_imagem_ms"] = Math.Round(Menu.Window!.LastFilm.TotalMilliseconds, 1);
         Expect(Menu.Window.HasFilm, $"{style}: o movimento não ficou com o compositor do Windows.");
         Expect(seen.Frames.Count >= 4, $"{style}: a abertura mostrou só {seen.Frames.Count} imagens.");
-        // Depois que o menu chega ao lugar, trocar a imagem pela janela de verdade não pode piscar.
-        if (seen.Frames.Count == 0) return;
-        var arrived = seen.Frames[0].At + 460;
-        var after = seen.Frames.Where(f => f.At > arrived).Select(f => f.Light).ToList();
-        if (after.Count < 2) return;
-        _measures[$"menu_{style}_troca"] = $"{after.Min():0.0} a {after.Max():0.0} de 255: {string.Join(" ", after.Select(l => $"{l:0.0}"))}";
-        Expect(after.Max() - after.Min() < 6, $"{style}: o menu piscou ao terminar de abrir ({after.Min():0.0} a {after.Max():0.0}).");
+        // Do que estava na tela ao menu pronto, a cor só se aproxima do fim. Afastar-se é uma piscada, também na troca da imagem pela janela.
+        var last = seen.Frames.Count == 0 ? 0 : seen.Frames[^1].Light;
+        for (var (i, nearest) = (1, double.MaxValue); i < seen.Frames.Count; i++)
+        {
+            var away = Math.Abs(seen.Frames[i].Light - last);
+            Expect(away < nearest + 8, $"{style}: o menu piscou ao abrir, em {seen.Frames[i].At:0} ms ({seen.Text}).");
+            nearest = Math.Min(nearest, away);
+        }
     }
 
     /// <summary>Acompanha o tamanho e a opacidade do menu, quadro a quadro, até ser chamado de volta.</summary>

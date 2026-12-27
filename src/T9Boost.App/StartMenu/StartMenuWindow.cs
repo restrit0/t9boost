@@ -29,7 +29,7 @@ namespace T9Boost.App.StartMenu;
 internal sealed partial class StartMenuWindow : Window
 {
     private const int Gap = 12, BlurAmount = 30;
-    private const double OpenMs = 340, CloseMs = 190, Smallest = 0.86, SmallestFull = 0.92, Leaving = 0.95, Below = 190, BelowFull = 60, Appearing = 0.6;
+    private const double OpenMs = 340, CloseMs = 190, Smallest = 0.86, SmallestFull = 0.92, Leaving = 0.95, Below = 190, BelowFull = 60, Appearing = 0.6, SwapMs = 120;
     private static readonly string[] Glasses = ["MenuGlass", "MenuDark", "MenuPanel"];
     private static readonly Curve Even = new(0, 0, 1, 1);
 
@@ -48,6 +48,7 @@ internal sealed partial class StartMenuWindow : Window
     private double _origin = double.NaN;
     private (double Scale, double Opacity, double Drop) _at = (1, 0, 0);
     private bool _moving, _closing, _filming, _hasFilm = true, _hasBlur;
+    private readonly Stopwatch _swap = new();
     private int _framesLeft;
     private readonly DispatcherTimer _end = new(DispatcherPriority.Send);
     private Brush? _behind, _groundOf;
@@ -302,8 +303,9 @@ internal sealed partial class StartMenuWindow : Window
     }
 
     /// <summary>
-    /// A janela de verdade volta a aparecer, igual e no mesmo lugar da imagem. A imagem só sai depois que a janela já está na tela: nunca há
-    /// um instante sem nenhuma das duas.
+    /// A janela de verdade volta a aparecer, igual e no mesmo lugar da imagem. A imagem só sai depois que a janela já está na tela, e aos poucos:
+    /// nunca há um instante sem nenhuma das duas. O Windows não avisa quando a janela foi desenhada, e em tela cheia isso demora mais: contar só
+    /// os quadros pedidos deixava o papel de parede sozinho por um instante. Em tela cheia a janela cobre a imagem, e a espera não aparece.
     /// </summary>
     private void EndFilm()
     {
@@ -311,16 +313,17 @@ internal sealed partial class StartMenuWindow : Window
         _filming = false;
         Expose();
         _framesLeft = 3;
+        _swap.Restart();
         CompositionTarget.Rendering += OnSwap;
     }
 
     private void OnSwap(object? sender, EventArgs e)
     {
-        if (--_framesLeft > 0) return;
+        if (--_framesLeft > 0 || _swap.Elapsed.TotalMilliseconds < (IsFull ? 300 : 100)) return;
         Forget();
         try
         {
-            _blur?.Unload();
+            _blur?.Unload(SwapMs);
         }
         catch (COMException failed)
         {
