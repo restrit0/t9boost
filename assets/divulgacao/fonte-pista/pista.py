@@ -384,7 +384,8 @@ def animar(fs):
     h = [heroi(t) for t in T]
     # o apoio é a base do ícone; o giro é em torno do centro
     gravar(HEROI, fs, {**xyz('location', [(q[0], frente_y(t), q[1]) for q, t in zip(h, T)]), **xyz('scale', [(q[4], q[4], q[5]) for q in h])})
-    gravar(GIRO, fs, {**xyz('location', [(0, 0, ICONE / 2)] * len(h)), **xyz('rotation_euler', [(0, q[2] % (TAU * 1000), q[3]) for q in h])})
+    giro = np.unwrap([q[2] for q in h])  # sem o salto de 360° para 0° no pouso, que o desfoque de movimento mostraria como uma volta
+    gravar(GIRO, fs, {**xyz('location', [(0, 0, ICONE / 2)] * len(h)), **xyz('rotation_euler', np.column_stack([np.zeros(len(h)), giro, [q[3] for q in h]]))})
     c = [camera(t) for t in T]; gravar(CAM, fs, {**xyz('location', [q[0] for q in c]), **xyz('rotation_euler', [q[1] for q in c])}); CAM.data.dof.focus_distance = DIST + .1
     gravar(TRILHO, fs, {('location', 0): [cam_x(t) for t in T]}); return n
 
