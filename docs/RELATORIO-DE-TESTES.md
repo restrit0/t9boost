@@ -1,5 +1,16 @@
 # Relatório de testes
 
+## 0.1.0-beta.34
+
+Publicada em 27/12/2026, Safe Build, 17 de 17 partes aprovadas, 12 min 19 s.
+
+- **Ícones da barra parados:** 4 de 4 nítidos no Windows Server; 5 de 6 no Windows 11 ARM. O que falta é um programa sem identificação própria no Windows, para o qual não há desenho grande.
+- **Ícone que o Windows entrega depois:** um programa ainda desconhecido começou sem o desenho grande e ficou nítido em 6 s, sem o mouse, nas duas máquinas. Reproduz a causa provável do Discord, que não existe nas máquinas de teste.
+- **Piscada ao abrir:** as rodadas anteriores desta versão reprovaram, com o Tela cheia clareando de 90 para 126 (de 255) por um quadro e o Painel de 91 para 100 por cerca de 200 ms. Com a troca no instante do desenho, a cor dos cinco menus só se aproxima do fim, nas duas máquinas.
+- **Trocar ícone:** imagem de 600 x 400 aplicada, original apagada, arquivo que não é imagem recusado e volta ao ícone original sem deixar cópia.
+- **Atalho de versão apagada:** o ícone veio do programa da versão mais nova, com pastas de teste.
+- **Não verificado:** Discord, Roblox e San Andreas Multiplayer reais.
+
 ## 0.1.0-beta.33
 
 GitHub Actions, em 27/12/2026: Windows Server 2025 x64 e Windows 11 ARM. Safe Build, 17 de 17 partes aprovadas, 11 min 24 s do envio à atualização disponível.
