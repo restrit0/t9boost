@@ -35,6 +35,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Fast, Smart e Safe Build: testes conforme o risco, em paralelo, e publicação automática (beta.31, [detalhes](docs/PUBLICACAO.md))
 - [x] Painel organizado pelo usuário, com céu, próximas horas, GPU e temperaturas; barra sem quadros e com bordas limpas (beta.32)
 - [x] Zoom e menus na taxa do monitor, ícones da barra nítidos também parados e cidade reconhecida pelo Windows (beta.33)
+- [ ] Ícones da barra buscados de novo quando faltam, troca de ícone nos menus e Painel mais compacto (beta.34)
 - [x] Janelas de pastas com a mesma opacidade, desfoque e estilo da barra; macOS Experience retirado a pedido do dono (beta.18; a beta.16 e a beta.17 foram reprovadas na publicação e não saíram; [detalhes](docs/WINDOWS-GLASS.md#janelas-de-pastas))
 
 ## 1.0: central de análise e otimização

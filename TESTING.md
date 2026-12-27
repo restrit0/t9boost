@@ -79,6 +79,8 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Pastas do OneDrive e do iCloud
 - [ ] Análise com centenas de milhares de arquivos
 - [ ] Limpeza com Chrome, Discord, Spotify, Claude e Adobe realmente instalados
+- [ ] Discord na barra com o mouse longe, logo depois de ligar o PC: bordas lisas em até 5 minutos
+- [ ] Ícones do Roblox e do San Andreas Multiplayer na coluna de jogos do Painel
 - [ ] Aviso do SmartScreen na instalação
 - [ ] Atualização da versão instalada para a próxima publicada, também com um jogo aberto, com o T9Boost voltando a abrir sozinho depois do aviso do Windows (as máquinas do pipeline têm esse aviso desligado)
 
