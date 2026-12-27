@@ -15,7 +15,7 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 **Sua cidade sozinha**
 
-- A previsão **reconhece a sua cidade** pela localização do Windows, sem você escolher nada. O Windows pode pedir a sua permissão uma vez.
+- A previsão **reconhece a sua cidade** pela localização do Windows, sem você escolher nada. O Windows pede a sua permissão **uma vez**: clique em **Sim**.
 - Só as coordenadas da cidade vão para o serviço de previsão. A sua posição exata nunca sai do computador.
 - Prefere outra cidade? Escolha em **Aparência > Widgets > Previsão do tempo**, e ela não muda mais sozinha.
 

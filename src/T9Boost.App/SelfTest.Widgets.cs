@@ -75,8 +75,8 @@ internal sealed partial class SelfTest
     }
 
     /// <summary>
-    /// A conversa de verdade com a localização do Windows. A máquina de testes quase sempre a tem desligada: o que se confere é que a resposta vem,
-    /// a interface não trava e nada muda sem uma posição.
+    /// A conversa de verdade com a localização do Windows. Na máquina de testes, descartável, o pedido de permissão recebe um Sim; se não houver
+    /// posição, nada pode mudar. A interface não pode travar enquanto isso.
     /// </summary>
     private async Task LocationAsync()
     {
@@ -84,17 +84,34 @@ internal sealed partial class SelfTest
         var search = services.City.FindAsync();
         var last = clock.Elapsed;
         var slowest = TimeSpan.Zero;
-        while (!search.IsCompleted && clock.Elapsed < TimeSpan.FromSeconds(60))
+        var asked = false;
+        while (!search.IsCompleted && clock.Elapsed < TimeSpan.FromSeconds(90))
         {
+            if (!asked && clock.Elapsed > TimeSpan.FromSeconds(6))
+            {
+                asked = true;
+                CaptureScreen("widgets-9-localizacao");
+                if (Environment.GetEnvironmentVariable("CI") == "true")
+                {
+                    foreach (var key in new byte[] { 0x25, 0x0D }) // O foco começa no Não: seta para a esquerda e Enter.
+                    {
+                        keybd_event(key, 0, 0, 0);
+                        keybd_event(key, 0, 2, 0);
+                        await Task.Delay(300);
+                    }
+                }
+            }
+
             await Task.Delay(50);
             if (clock.Elapsed - last > slowest) slowest = clock.Elapsed - last;
             last = clock.Elapsed;
         }
 
-        _measures["localizacao_do_windows"] = $"{services.City.State} em {clock.ElapsedMilliseconds} ms, interface parada por até {slowest.TotalMilliseconds:0} ms";
+        _measures["localizacao_do_windows"] = $"{services.City.State} em {clock.ElapsedMilliseconds} ms{(asked ? ", com o pedido do Windows" : "")}, cidade {Desk.Options.City?.Name ?? "nenhuma"}, interface parada por até {slowest.TotalMilliseconds:0} ms";
+        Expect(search.IsCompleted, "O Windows não respondeu sobre a localização.");
         Expect(slowest < TimeSpan.FromSeconds(3), $"Perguntar a localização travou a interface por {slowest.TotalMilliseconds:0} ms.");
         Expect(services.City.State is CitySearch.Found == Desk.Options.City is not null, $"Com a localização em {services.City.State}, a cidade ficou {(Desk.Options.City is null ? "vazia" : "preenchida")}.");
-        CaptureScreen("widgets-9-localizacao");
+        CaptureScreen("widgets-9-localizacao-depois");
         Desk.Save(_ => new());
         services.City.Show(CitySearch.Idle);
     }

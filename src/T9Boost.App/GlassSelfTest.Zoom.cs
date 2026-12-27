@@ -152,9 +152,21 @@ internal sealed partial class GlassSelfTest
         await _interface!.InvokeAsync(window.Close);
     }
 
-    /// <summary>Com o ponteiro longe, os ícones usam o desenho grande. O módulo informa quantos; desligado, ele não deixa nada para trás.</summary>
+    /// <summary>
+    /// Com o ponteiro longe, os ícones usam o desenho grande. O módulo informa quantos; desligado, ele não deixa nada para trás. A barra só avisa o
+    /// módulo quando um botão muda: um programa abre e fecha antes da conferência, como em qualquer uso.
+    /// </summary>
     private async Task SharpAsync(string name, bool isOn)
     {
+        var program = await _interface!.InvokeAsync(() =>
+        {
+            var window = new Window { Title = "Programa que abre e fecha", Width = 200, Height = 120, ShowActivated = false };
+            window.Show();
+            return window;
+        });
+        await Task.Delay(1500).ConfigureAwait(false);
+        await _interface!.InvokeAsync(program.Close);
+        await SettledAsync().ConfigureAwait(false);
         const nint messageOnly = -3;
         var text = "";
         for (var i = 0; i < 20; i++)
