@@ -14,12 +14,14 @@ internal static class WindowsWeather
     // O botão alterna a previsão com avisos e notícias. Enquanto eles aparecem, vale a última leitura.
     private static readonly TimeSpan Validity = TimeSpan.FromHours(1);
     private static (TaskbarWeather Weather, DateTime At)? _last;
+    private static bool _noted;
 
     public static TaskbarWeather? Read()
     {
         var texts = Texts();
         if (TaskbarWeather.Parse(texts) is { } now) _last = (now, DateTime.UtcNow);
         else if (texts.Count == 0) _last = null; // O botão saiu da barra.
+        else if (!Interlocked.Exchange(ref _noted, true)) LocalLog.Info($"A barra não mostra a previsão agora: {string.Join(" | ", texts.Take(6))}");
         return _last is { } last && DateTime.UtcNow - last.At < Validity ? last.Weather : null;
     }
 
@@ -44,6 +46,9 @@ internal static class WindowsWeather
         try
         {
             if (Button() is not { } button) return [];
+            // Todos os elementos, e não só os que o Explorador destaca aos leitores de tela: conforme a versão, a temperatura fica só neles.
+            var everything = new CacheRequest { TreeFilter = Automation.RawViewCondition };
+            using var scope = everything.Activate();
             var inside = button.FindAll(TreeScope.Descendants, Condition.TrueCondition).Cast<AutomationElement>().Select(e => e.Current.Name);
             return [.. inside.Prepend(button.Current.HelpText).Prepend(button.Current.Name).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct()];
         }
