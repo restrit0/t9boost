@@ -53,10 +53,10 @@ public static class IconCatalog
 
     /// <summary>
     /// As pastas, pelos números que o Windows usa na biblioteca de ícones dele (imageres.dll). Não há valor do registro do usuário que as troque:
-    /// o desenho é entregue ao Explorador pelo Windows Glass.
+    /// o desenho é entregue ao Explorador pelo Windows Glass. Pesquisas, Favoritos, Contatos, Links e Jogos Salvos ficam com o da comum.
     /// </summary>
     public static IReadOnlyList<(int Number, string Icon)> FolderResources { get; } =
-        [(3, "pasta"), (4, "pasta"), (108, "musicas"), (112, "documentos"), (113, "imagens"), (183, "area-de-trabalho"), (184, "downloads"), (189, "videos")];
+        [(3, "pasta"), (4, "pasta"), (18, "pasta"), (108, "musicas"), (112, "documentos"), (113, "imagens"), (115, "pasta"), (181, "pasta"), (183, "area-de-trabalho"), (184, "downloads"), (185, "pasta"), (186, "pasta"), (189, "videos")];
 
     /// <summary>Tipos que o próprio Windows registra. Um arquivo que abre em outro programa mostra o ícone desse programa, e continua assim.</summary>
     public static bool IsWindowsType(string type, string? package) =>

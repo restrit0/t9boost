@@ -17,8 +17,11 @@ internal sealed partial class GlassSelfTest
         foreach (var i in Enumerable.Range(1, 6)) Directory.CreateDirectory(Path.Combine(folder, $"Pasta {i}"));
         await File.WriteAllTextAsync(Path.Combine(folder, "Pasta 1", "a.txt"), "x").ConfigureAwait(false);
         var icons = AppServices.CreateIcons(_paths, new ChangeStore(new Database(_paths.DatabaseFile)));
+        // O Windows Server mostra só ícones, sem prévias. O Windows de casa mostra as prévias.
+        using (var options = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced")) options.SetValue("IconsOnly", 0);
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        foreach (var (id, number) in new[] { ("{4BD8D571-6D19-48D3-BE97-422220080E43}", 108), ("{FDD39AD0-238F-46AF-ADB4-6C85480369C7}", 112), ("{33E28130-4E1E-4676-835A-98395C3BC3BB}", 113), ("{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}", 183), ("{374DE290-123F-4565-9164-39C4925E467B}", 184), ("{18989B1D-99B5-455B-841C-AB7C74E4DDFC}", 189) })
+        foreach (var (id, number) in new[] { ("{4BD8D571-6D19-48D3-BE97-422220080E43}", 108), ("{FDD39AD0-238F-46AF-ADB4-6C85480369C7}", 112), ("{33E28130-4E1E-4676-835A-98395C3BC3BB}", 113), ("{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}", 183), ("{374DE290-123F-4565-9164-39C4925E467B}", 184), ("{18989B1D-99B5-455B-841C-AB7C74E4DDFC}", 189),
+            ("{7D1D3A04-DEBB-4115-95CF-2F29DA2920DA}", 18), ("{1777F761-68AD-4D8A-87BD-30B759FA33DD}", 115), ("{56784854-C6CB-462B-8169-88E350ACB882}", 181), ("{BFB9D5E0-C6A9-404C-B2B2-AE6DB6AF4968}", 185), ("{4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4}", 186) })
         {
             using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\" + id);
             Check((key?.GetValue("Icon") as string)?.EndsWith($"imageres.dll,-{number}", StringComparison.OrdinalIgnoreCase) == true, $"o Windows usa o ícone {number} em {key?.GetValue("Name")} ({key?.GetValue("Icon")})");
@@ -27,6 +30,26 @@ internal sealed partial class GlassSelfTest
         var before = await FolderColorsAsync(folder).ConfigureAwait(false);
         var ownBefore = await FolderColorsAsync(profile).ConfigureAwait(false);
         await PhotoAsync("barra-pastas-pessoais-original").ConfigureAwait(false);
+
+        // SONDA
+        const string logoKey = @"Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\Bags\AllFolders\Shell";
+        var drawing = Path.Combine(output, "sonda.ico");
+        await using (var target = File.Create(drawing)) await using (var source = AppServices.OpenIcon("pasta")) await source.CopyToAsync(target).ConfigureAwait(false);
+        icons.Apply();
+        foreach (var (probe, module, logo) in new[] { ("1-logo-ico", false, drawing), ("2-modulo-logo-ico", true, drawing), ("3-modulo-logo-nenhum", true, @"C:\nenhum") })
+        {
+            Probe = true;
+            using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(logoKey)) key.SetValue("Logo", logo);
+            await _manager.ApplyAsync(_settings with { FolderIcons = module }, null, default).ConfigureAwait(false);
+            await ExplorerReload.RunAsync(folderPreviews: true).ConfigureAwait(false);
+            await Task.Delay(3000).ConfigureAwait(false);
+            _measures["sonda_" + probe] = (await FolderColorsAsync(folder).ConfigureAwait(false)).ToString();
+            await PhotoAsync("barra-sonda-" + probe).ConfigureAwait(false);
+        }
+
+        using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(logoKey)) key.DeleteValue("Logo");
+        Probe = false;
+        await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false);
 
         icons.Apply();
         var reading = await _manager.ApplyAsync(_settings with { FolderIcons = true }, null, default).ConfigureAwait(false);
@@ -55,10 +78,13 @@ internal sealed partial class GlassSelfTest
         Check(original.Yellow > before.Yellow * 3 / 4 && original.Blue < before.Blue + (before.Yellow / 6), $"a pasta comum volta a ser a do Windows ({before} e {original})");
         CloseFolders();
         await Task.Delay(5000).ConfigureAwait(false);
-        Check(FindWindow("Shell_TrayWnd", null) != 0 && Buttons().Contains("StartButton"), "a barra continua inteira depois das duas trocas");
+        var bar = FindWindow("Shell_TrayWnd", null);
+        Check(bar != 0 && Buttons().Contains("StartButton"), $"a barra continua inteira depois das duas trocas ({bar}: {(bar == 0 ? "" : string.Join(", ", Buttons()))})");
         ExpectActive(_manager.Read(_settings), "o Windows Glass continua depois das duas trocas");
         await _manager.RemoveAsync().ConfigureAwait(false);
     }
+
+    internal static bool Probe { set => GlassPlan.Thumbnails = value ? "0" : "1"; }
 
     /// <summary>Com ícones grandes, quantos pontos da janela têm o amarelo do Windows e o azul do T9Boost.</summary>
     private static async Task<(int Yellow, int Blue)> FolderColorsAsync(string folder)
@@ -76,6 +102,8 @@ internal sealed partial class GlassSelfTest
             window.Document.CurrentViewMode = 1;
             window.Document.IconSize = 96;
         }
+
+        SetWindowPos(VisibleFolder(), -1, 120, 60, 880, 600, 0x10); // Sempre do mesmo tamanho e à frente: ao recarregar, o Windows reabre a janela menor, atrás das outras.
 
         // Espera os ícones aparecerem: logo depois de recarregar, o Explorador ainda está desenhando cada um.
         (int Yellow, int Blue) last = (0, 0);

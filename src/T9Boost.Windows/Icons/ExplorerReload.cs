@@ -37,12 +37,12 @@ public static partial class ExplorerReload
         }
 
         await ForgetAsync(folderPreviews).ConfigureAwait(false);
-        var back = await BackAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        var back = await BackAsync(shell, TimeSpan.FromSeconds(5)).ConfigureAwait(false);
         var alone = back;
         if (!back)
         {
             using (Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true })) { }
-            back = await BackAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+            back = await BackAsync(shell, TimeSpan.FromSeconds(15)).ConfigureAwait(false);
         }
 
         LocalLog.Info($"Explorador recarregado em {clock.Elapsed.TotalSeconds:0.0} s, reaberto {(alone ? "pelo Windows" : "pelo T9Boost")}; barra {(back ? "de volta" : "ausente")}.");
@@ -51,12 +51,12 @@ public static partial class ExplorerReload
             using (Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true })) { }
         return back;
 
-        static async Task<bool> BackAsync(TimeSpan limit)
+        static async Task<bool> BackAsync(int old, TimeSpan limit)
         {
             var clock = Stopwatch.StartNew();
             while (clock.Elapsed < limit)
             {
-                if (WindowsInterface.ExplorerProcess is not null && FindWindow("Shell_TrayWnd", null) != 0) return true;
+                if (WindowsInterface.ExplorerProcess is { } id && id != old && FindWindow("Shell_TrayWnd", null) != 0) return true;
                 await Task.Delay(100).ConfigureAwait(false);
             }
 

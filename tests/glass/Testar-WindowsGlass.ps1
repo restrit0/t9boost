@@ -105,7 +105,7 @@ AbrirPasta; Foto 'original-explorador'
 
 # Primeiro e sozinha: é curta e recarrega o Explorador. Reprovada, não há por que esperar o ciclo inteiro.
 Etapa 'icones' 'C:\t9-glass-icones' 420
-if ($falhas) { Get-Content C:\t9-glass-*\logs\* -Tail 40 -ErrorAction SilentlyContinue; MostrarFotos; throw 'Ícones das pastas reprovados.' }
+if ($falhas) { Get-Content C:\t9-glass-*\logs\* -Tail 40 -ErrorAction SilentlyContinue; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object Message; MostrarFotos; throw 'Ícones das pastas reprovados.' }
 Etapa 'completo' 'C:\t9-glass-dados' 1500
 
 '== Usuário comum'
