@@ -146,16 +146,9 @@ internal sealed partial class SelfTest
 
     private async Task ClickStartAsync(StartStyle style)
     {
-        var buttons = StartMenuController.Buttons();
-        Expect(buttons.Count > 0, "O botão Iniciar não foi encontrado na barra.");
-        if (buttons.Count == 0) return;
-        var (left, top, right, bottom) = buttons[0];
-        SetCursorPos((left + right) / 2, top - 60);
-        await Task.Delay(300);
-        SetCursorPos((left + right) / 2, (top + bottom) / 2);
-        await Task.Delay(1500);
         foreach (var open in new[] { true, false })
         {
+            Expect(await HoverStartAsync(), "O botão Iniciar não foi encontrado parado na barra.");
             mouse_event(0x0002, 0, 0, 0, 0);
             mouse_event(0x0004, 0, 0, 0, 0);
             await Task.Delay(900);
@@ -164,6 +157,20 @@ internal sealed partial class SelfTest
 
         SetCursorPos(300, 200);
         await Task.Delay(200);
+    }
+
+    /// <summary>Leva o mouse ao botão. Se um programa da máquina entrar na barra e empurrá-lo, vai de novo ao lugar certo.</summary>
+    private static async Task<bool> HoverStartAsync()
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            if (StartMenuController.Buttons() is not [var place, ..]) return false;
+            SetCursorPos((place.Left + place.Right) / 2, (place.Top + place.Bottom) / 2);
+            await Task.Delay(1500);
+            if (StartMenuController.Buttons() is [var now, ..] && now == place) return true;
+        }
+
+        return false;
     }
 
     private async Task LaunchAsync()

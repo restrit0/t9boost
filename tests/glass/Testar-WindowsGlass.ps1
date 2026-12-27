@@ -113,6 +113,8 @@ $env:T9BOOST_DATA = 'C:\t9-glass-menu'
 $menu = Start-Process "$programa\T9Boost.exe" -ArgumentList '--autoteste-menu', "$saida\menu" -PassThru; $null = $menu.Handle
 if (-not $menu.WaitForExit(600000)) { $menu.Kill(); 'O autoteste do menu não terminou.' }
 "== menu Iniciar, código $($menu.ExitCode)"
+# Um terminal que abra no meio mexe na barra. A origem dele fica no registro: não pode ser o T9Boost.
+"T9Boost do teste: $($menu.Id)"; Get-CimInstance Win32_Process | Where-Object Name -match '^(WindowsTerminal|OpenConsole|conhost|cmd|powershell|pwsh|wsl)' | Sort-Object CreationDate | ForEach-Object { "console: $($_.CreationDate.ToString('HH:mm:ss')) $($_.ProcessId) de $($_.ParentProcessId) $($_.CommandLine)" }
 Get-Content "$saida\menu\resultado.json" -ErrorAction SilentlyContinue
 if ($menu.ExitCode -ne 0) { $falhas += 'menu Iniciar'; Get-Content C:\t9-glass-menu\logs\* -Tail 60 -ErrorAction SilentlyContinue }
 Get-ChildItem "$saida\menu\*.jpg" -ErrorAction SilentlyContinue | ForEach-Object { Move-Item $_ "$saida\menu-$($_.Name)" -Force }
