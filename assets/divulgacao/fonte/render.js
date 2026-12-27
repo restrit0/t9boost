@@ -1,7 +1,7 @@
 // node render.js <primeiro> <último> <saída.raw>: subquadros em 2x (obturador de 180 graus), mais densos onde o movimento é rápido.
 const {chromium}=require('playwright'),{spawn}=require('child_process'),path=require('path');
 const [a,b,out]=process.argv.slice(2);
-const sub=f=>{const d=Math.min(...[2,5.2,8.4,11.6,14.8,18].map(c=>{const t=((f/30-c+.5)%20+20)%20;return t}));return d<1?8:d<2?4:2};
+const sub=f=>[1.72,5.2,8.7,12.05,15.05,17.75].some(c=>Math.abs(f/30-c)<.45)||(f>=211&&f<236)||(f>=310&&f<326)?8:4;
 (async()=>{const py=spawn('python3',[path.join(__dirname,"mistura.py"),out],{stdio:['pipe','inherit','inherit']});
 py.on('exit',c=>{if(c)process.exit(1)});py.stdin.on('error',()=>process.exit(1));
 const br=await chromium.launch({args:['--allow-file-access-from-files']}),p=await br.newPage({viewport:{width:1080,height:300},deviceScaleFactor:1});

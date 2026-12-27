@@ -8,9 +8,11 @@ Fontes > **+** > **Fonte de mídia** > escolha o arquivo e marque **Loop**. Mant
 
 ## O que aparece
 
-- As telas são da interface real da `0.1.0-beta.23`, capturadas em 3x pelo próprio aplicativo na máquina de testes. Processador, memória, nota de saúde e espaço a liberar são leituras de verdade dessa máquina.
-- A máquina de testes não tem sensores de placa de vídeo nem de temperatura, e o painel com números escolhidos pelo autoteste não foi usado. Por isso o vídeo não mostra FPS nem graus.
-- Os termômetros repetem a geometria de `Controls/Overlay.cs` e as cores de `Themes/Dark.xaml`.
+- Um plano só, conduzido pelo cursor do estilo "T9" do próprio aplicativo, gerado por `CursorArt`. Fundo claro e só títulos, sem subtítulos, a pedido do dono em 26/12/2026.
+- Botões, textos, ícones e o painel flutuante são da interface real da `0.1.0-beta.23` no tema claro, capturados em 3x pelo próprio aplicativo na máquina de testes. Eles foram recortados e reorganizados para o formato. A chave, os cartões de vidro, o sinal de concluído e as palavras CPU, GPU e RAM são desenhados no filme.
+- Os 328 MB limpos são uma limpeza de verdade nessa máquina, com o antes e o depois.
+- O painel aparece sem jogo aberto. A leitura feita com o programa de teste do projeto não foi usada, porque não representa um jogo. Por isso o vídeo não mostra FPS nem graus.
+- O termômetro repete a geometria de `Controls/Overlay.cs` e os quatro níveis do painel.
 
 ## Gerar de novo
 
