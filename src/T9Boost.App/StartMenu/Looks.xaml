@@ -22,12 +22,15 @@
         <Setter Property="Foreground" Value="{DynamicResource MenuInk}" /><Setter Property="FontSize" Value="12.5" /><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-            <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12" Padding="{TemplateBinding Padding}">
-                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
-            </Border>
+            <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform><ScaleTransform x:Name="Press" /></Grid.RenderTransform>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12" />
+                <Border x:Name="Over" Background="{DynamicResource MenuTileHover}" CornerRadius="12" Opacity="0" />
+                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+            </Grid>
             <ControlTemplate.Triggers>
-                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Root" Property="Background" Value="{DynamicResource MenuTileHover}" /></Trigger>
-                <Trigger Property="IsPressed" Value="True"><Setter TargetName="Root" Property="Opacity" Value="0.75" /></Trigger>
+                <Trigger Property="IsMouseOver" Value="True"><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Over" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource MenuIn}" /></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Over" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource MenuOut}" /></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
+                <Trigger Property="IsPressed" Value="True"><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="{StaticResource MenuIn}" /><DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="{StaticResource MenuIn}" /></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX" To="1" Duration="{StaticResource MenuOut}" /><DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY" To="1" Duration="{StaticResource MenuOut}" /></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
                 <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Root" Property="Opacity" Value="0.4" /></Trigger>
             </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
@@ -39,13 +42,15 @@
         <Setter Property="Width" Value="38" /><Setter Property="Height" Value="38" /><Setter Property="Background" Value="{DynamicResource MenuTile}" /><Setter Property="Foreground" Value="{DynamicResource MenuInk}" />
         <Setter Property="FontFamily" Value="{StaticResource IconFont}" /><Setter Property="FontSize" Value="16" /><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-            <Grid>
-                <Ellipse x:Name="Root" Fill="{TemplateBinding Background}" />
+            <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform><ScaleTransform x:Name="Press" /></Grid.RenderTransform>
+                <Ellipse Fill="{TemplateBinding Background}" />
+                <Ellipse x:Name="Over" Fill="{DynamicResource MenuTileHover}" Opacity="0" />
                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Grid>
             <ControlTemplate.Triggers>
-                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Root" Property="Fill" Value="{DynamicResource MenuTileHover}" /></Trigger>
-                <Trigger Property="IsPressed" Value="True"><Setter TargetName="Root" Property="Opacity" Value="0.7" /></Trigger>
+                <Trigger Property="IsMouseOver" Value="True"><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Over" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource MenuIn}" /></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Over" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource MenuOut}" /></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
+                <Trigger Property="IsPressed" Value="True"><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="{StaticResource MenuIn}" /><DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="{StaticResource MenuIn}" /></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX" To="1" Duration="{StaticResource MenuOut}" /><DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY" To="1" Duration="{StaticResource MenuOut}" /></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
                 <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4" /></Trigger>
             </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
@@ -128,7 +133,7 @@
     <DataTemplate DataType="{x:Type m:StartFind}"><ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Row}" /></DataTemplate>
     <Style x:Key="Rows" TargetType="ListBox">
         <Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Padding" Value="0" /><Setter Property="Focusable" Value="False" /><Setter Property="KeyboardNavigation.TabNavigation" Value="None" />
-        <Setter Property="ItemsSource" Value="{Binding Rows}" /><Setter Property="SelectedItem" Value="{Binding Selected, Mode=OneWay}" />
+        <Setter Property="m:StartMenuView.Appears" Value="True" /><Setter Property="ItemsSource" Value="{Binding Rows}" /><Setter Property="SelectedItem" Value="{Binding Selected, Mode=OneWay}" />
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" /><Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
         <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" /><Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBox"><ScrollViewer Focusable="False"><ItemsPresenter /></ScrollViewer></ControlTemplate></Setter.Value></Setter>
@@ -158,6 +163,11 @@
             <StackPanel><ContentPresenter Width="42" Height="42" Content="{Binding}" ContentTemplate="{StaticResource Picture}" /><TextBlock Style="{StaticResource Label}" Margin="0,10,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
         </Button>
     </DataTemplate>
+    <DataTemplate x:Key="GameTile">
+        <Button Style="{StaticResource Tile}" Height="112" Margin="4" Padding="6,10" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+            <StackPanel><Image Width="42" Height="42" Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" /><TextBlock Style="{StaticResource Label}" Margin="0,10,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
+        </Button>
+    </DataTemplate>
     <DataTemplate x:Key="SmallTile">
         <Button Style="{StaticResource Tile}" Height="88" Margin="4,0" Padding="4,8" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
             <Button.ToolTip><ToolTip Content="{Binding Name}" /></Button.ToolTip>
@@ -185,7 +195,7 @@
     <ItemsPanelTemplate x:Key="Seven"><UniformGrid Columns="7" VerticalAlignment="Top" /></ItemsPanelTemplate>
     <ItemsPanelTemplate x:Key="Nine"><UniformGrid Columns="9" VerticalAlignment="Top" /></ItemsPanelTemplate>
     <Style TargetType="ItemsControl"><Setter Property="Focusable" Value="False" /></Style>
-    <Style x:Key="Area" TargetType="ScrollViewer"><Setter Property="Focusable" Value="False" /><Setter Property="VerticalScrollBarVisibility" Value="Auto" /><Setter Property="HorizontalScrollBarVisibility" Value="Disabled" /></Style>
+    <Style x:Key="Area" TargetType="ScrollViewer"><Setter Property="m:StartMenuView.Appears" Value="True" /><Setter Property="Focusable" Value="False" /><Setter Property="VerticalScrollBarVisibility" Value="Auto" /><Setter Property="HorizontalScrollBarVisibility" Value="Disabled" /></Style>
     <Style x:Key="Box" TargetType="Border"><Setter Property="Background" Value="{DynamicResource MenuTile}" /><Setter Property="BorderBrush" Value="{DynamicResource MenuLine}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="16" /></Style>
     <Style x:Key="Empty" TargetType="TextBlock" BasedOn="{StaticResource Small}"><Setter Property="FontSize" Value="13" /><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="TextAlignment" Value="Center" /><Setter Property="Margin" Value="30" /></Style>
 
@@ -252,7 +262,7 @@
 
     <!-- 3. Painel: hora, clima e música -->
     <DataTemplate x:Key="StylePanel">
-        <Border Width="1060" Height="652" CornerRadius="24" Background="{DynamicResource MenuPanel}" BorderBrush="{DynamicResource MenuLine}" BorderThickness="1" Padding="20">
+        <Border Width="1186" Height="652" CornerRadius="24" Background="{DynamicResource MenuPanel}" BorderBrush="{DynamicResource MenuLine}" BorderThickness="1" Padding="20">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="262" /><ColumnDefinition Width="*" /><ColumnDefinition Width="262" /></Grid.ColumnDefinitions>
                 <DockPanel>
@@ -263,15 +273,24 @@
                             <TextBlock FontFamily="{StaticResource DisplayFont}" FontSize="60" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Text="{Binding Time}" />
                         </DockPanel>
                     </Border>
-                    <Button DockPanel.Dock="Top" Height="82" Margin="0,12" Style="{StaticResource Tile}" Padding="18,0" Command="{Binding ChooseCityCommand}" AutomationProperties.Name="Previsão do tempo">
-                        <DockPanel>
-                            <w:WeatherIcon Width="46" Height="46" Margin="0,0,16,0" Sky="{Binding Sky}" IsDay="{Binding IsDay}" Ink="{DynamicResource MenuInk}" Accent="{DynamicResource Warn}" Visibility="{Binding HasWeather, Converter={StaticResource Show}}" />
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Weather}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Head}"><Style.Triggers><DataTrigger Binding="{Binding HasWeather}" Value="True"><Setter Property="FontSize" Value="22" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
-                                <TextBlock Style="{StaticResource Small}" FontSize="12.5" Margin="0,2,0,0" Text="{Binding City}" />
+                    <Grid DockPanel.Dock="Top" Height="96" Margin="0,12">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <Button Style="{StaticResource Tile}" Padding="8,0" Command="{Binding OpenWeatherCommand}" AutomationProperties.Name="Previsão do tempo">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="40">
+                                    <w:WeatherIcon Width="36" Height="36" Margin="0,0,8,0" Sky="{Binding Sky}" IsDay="{Binding IsDay}" Ink="{DynamicResource MenuInk}" Accent="{DynamicResource Warn}" Visibility="{Binding HasSky, Converter={StaticResource Show}}" />
+                                    <TextBlock Text="{Binding Weather}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Head}"><Style.Triggers><DataTrigger Binding="{Binding HasWeather}" Value="True"><Setter Property="FontSize" Value="24" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Small}" FontSize="12" Margin="0,6,0,0" TextAlignment="Center" Text="{Binding City}" />
                             </StackPanel>
-                        </DockPanel>
-                    </Button>
+                        </Button>
+                        <Button Grid.Column="2" Style="{StaticResource Tile}" Padding="8,0" Command="{Binding OpenAppCommand}" AutomationProperties.Name="Abrir o T9Boost">
+                            <StackPanel>
+                                <Image Source="/Assets/logo.png" Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality" />
+                                <TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,6,0,0" TextAlignment="Center" Text="T9Boost" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
                     <Border Style="{StaticResource Box}" Padding="14,16">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Style="{StaticResource Head}" Margin="6,0,0,10" Text="{Binding Month}" />
@@ -290,13 +309,27 @@
                 </DockPanel>
                 <DockPanel Grid.Column="1" Margin="18,0">
                     <TextBox x:Name="Search" DockPanel.Dock="Top" Margin="4,0" Style="{StaticResource SearchBox}" />
-                    <DockPanel DockPanel.Dock="Top" Height="34" Margin="8,12,4,6">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource AllButton}" VerticalAlignment="Center" Visibility="{Binding IsSearching, Converter={StaticResource Show}, ConverterParameter=not}" />
-                        <Grid><TextBlock Style="{StaticResource Head}" Text="Fixados" Visibility="{Binding IsHome, Converter={StaticResource Show}}" /><TextBlock Style="{StaticResource Head}" Text="{Binding ListText}" Visibility="{Binding IsListing, Converter={StaticResource Show}}" /></Grid>
-                    </DockPanel>
                     <Grid>
-                        <ScrollViewer Style="{StaticResource Area}" Visibility="{Binding IsHome, Converter={StaticResource Show}}"><ItemsControl ItemsSource="{Binding Pins}" ItemTemplate="{StaticResource BoxTile}" ItemsPanel="{StaticResource Four}" /></ScrollViewer>
-                        <ListBox Style="{StaticResource Rows}" Visibility="{Binding IsListing, Converter={StaticResource Show}}" />
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="52" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <DockPanel Margin="8,12,4,6">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource AllButton}" VerticalAlignment="Center" Visibility="{Binding IsSearching, Converter={StaticResource Show}, ConverterParameter=not}" />
+                            <Grid><TextBlock Style="{StaticResource Head}" Text="Fixados" Visibility="{Binding IsHome, Converter={StaticResource Show}}" /><TextBlock Style="{StaticResource Head}" Text="{Binding ListText}" Visibility="{Binding IsListing, Converter={StaticResource Show}}" /></Grid>
+                        </DockPanel>
+                        <Grid Grid.Row="1">
+                            <ScrollViewer Style="{StaticResource Area}" VerticalScrollBarVisibility="Hidden" Visibility="{Binding IsHome, Converter={StaticResource Show}}"><ItemsControl ItemsSource="{Binding PanelPins}" ItemTemplate="{StaticResource BoxTile}" ItemsPanel="{StaticResource Four}" /></ScrollViewer>
+                            <ListBox Style="{StaticResource Rows}" Visibility="{Binding IsListing, Converter={StaticResource Show}}" />
+                        </Grid>
+                        <!-- Jogos: uma coluna separada, com o último jogado em cima -->
+                        <Border Grid.Column="1" Grid.RowSpan="2" Width="122" Margin="8,12,0,0" Padding="7,0,0,0" BorderBrush="{DynamicResource MenuLine}" BorderThickness="1,0,0,0" Visibility="{Binding IsHome, Converter={StaticResource Show}}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Head}" Height="34" Padding="0,7,0,0" Margin="4,0,0,6" Text="Jogos" />
+                                <Grid>
+                                    <ScrollViewer Style="{StaticResource Area}" VerticalScrollBarVisibility="Hidden"><ItemsControl ItemsSource="{Binding Games}" ItemTemplate="{StaticResource GameTile}" /></ScrollViewer>
+                                    <TextBlock Style="{StaticResource Empty}" Margin="6,30" FontSize="12" Text="Os jogos que você abrir aparecem aqui." Visibility="{Binding HasNoGames, Converter={StaticResource Show}}" />
+                                </Grid>
+                            </DockPanel>
+                        </Border>
                     </Grid>
                 </DockPanel>
                 <DockPanel Grid.Column="2">

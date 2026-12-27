@@ -53,6 +53,12 @@ public class MiscTests
         var game = Assert.Single(GameLibrary.Steam(steam));
         Assert.True(game.IsCounterStrike2);
         Assert.Equal(60_000_000_000, game.Size);
+        Assert.Null(GameLibrary.LastPlayed(game));
+        Sandbox.Write(Path.Combine(second, "steamapps", "appmanifest_730.acf"), "\"AppState\" { \"appid\" \"730\" \"LastPlayed\" \"1798396200\" }");
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1798396200).UtcDateTime, GameLibrary.LastPlayed(game));
+        Sandbox.Write(Path.Combine(second, "steamapps", "appmanifest_730.acf"), "\"AppState\" { \"appid\" \"730\" \"LastPlayed\" \"0\" }");
+        Assert.Null(GameLibrary.LastPlayed(game)); // Instalado, mas nunca aberto.
+        Assert.Null(GameLibrary.LastPlayed(game with { Launcher = "Epic Games" }));
     }
 
     [Fact]

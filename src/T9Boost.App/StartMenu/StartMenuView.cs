@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using T9Boost.App.Controls;
 using T9Boost.App.Services;
 using T9Boost.Core.StartMenu;
@@ -21,6 +22,9 @@ public sealed class StartMenuView : ContentControl
     private ToolTip? _tip;
     private (int X, int Y) _still;
 
+    /// <summary>O menu já terminou de abrir: daqui em diante, o que troca dentro dele também aparece aos poucos.</summary>
+    internal bool IsCalm { get; set; }
+
     /// <summary>O aviso de que um nome vai aparecer não sobe até o menu: ele é recebido no próprio quadro.</summary>
     static StartMenuView() => EventManager.RegisterClassHandler(typeof(Button), ToolTipService.ToolTipOpeningEvent, new ToolTipEventHandler((sender, e) =>
     {
@@ -31,6 +35,9 @@ public sealed class StartMenuView : ContentControl
     public StartMenuView(StartMenuModel model, bool hasBlur)
     {
         _model = model;
+        var moves = SystemParameters.ClientAreaAnimation; // Lido pelos quadros ao serem montados.
+        Application.Current.Resources["MenuIn"] = new Duration(TimeSpan.FromMilliseconds(moves ? 110 : 0));
+        Application.Current.Resources["MenuOut"] = new Duration(TimeSpan.FromMilliseconds(moves ? 220 : 0));
         Resources.MergedDictionaries.Add(Load("Themes/Dark"));
         Resources.MergedDictionaries.Add(Load("StartMenu/Looks"));
         if (!hasBlur) foreach (var key in new[] { "MenuGlass", "MenuDark", "MenuPanel" }) Resources[key] = Resources["MenuPlain"];
@@ -218,6 +225,24 @@ public sealed class StartMenuView : ContentControl
                 else (list.ItemContainerGenerator.ContainerFromItem(selected) as FrameworkElement)?.BringIntoView();
             }
         });
+    }
+
+    /// <summary>Marca as áreas que se revezam no mesmo lugar, como os fixados e os resultados da pesquisa.</summary>
+    public static readonly DependencyProperty AppearsProperty = DependencyProperty.RegisterAttached("Appears", typeof(bool), typeof(StartMenuView), new(false, (d, _) => ((FrameworkElement)d).IsVisibleChanged += OnAppear));
+
+    public static bool GetAppears(DependencyObject d) => (bool)d.GetValue(AppearsProperty);
+    public static void SetAppears(DependencyObject d, bool value) => d.SetValue(AppearsProperty, value);
+
+    private static void OnAppear(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        var area = (FrameworkElement)sender;
+        if (!area.IsVisible || Above<StartMenuView>(area) is not { IsCalm: true } || !SystemParameters.ClientAreaAnimation) return;
+        var time = new Duration(TimeSpan.FromMilliseconds(200));
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var slide = new TranslateTransform();
+        area.RenderTransform = slide;
+        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, time) { EasingFunction = ease });
+        area.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, time) { EasingFunction = ease });
     }
 
     private Button? FirstTile() => All<Button>(this).FirstOrDefault(b => b is { IsVisible: true, IsEnabled: true } && b.DataContext is StartItem or StartGameCard);

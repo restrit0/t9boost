@@ -2,6 +2,7 @@ using T9Boost.Core.Games;
 using T9Boost.Core.Persistence;
 using T9Boost.Core.Programs;
 using T9Boost.Core.StartMenu;
+using T9Boost.Core.Widgets;
 
 namespace T9Boost.Core.Tests;
 
@@ -120,6 +121,31 @@ public sealed class StartMenuTests
         Assert.Equal(["Boa noite", "Bom dia", "Boa tarde", "Boa noite"], new[] { 4, 5, 12, 20 }.Select(h => StartCatalog.Greeting(new(2026, 12, 27, h, 0, 0))));
     }
 
+    [Theory]
+    [InlineData("30°", "Parc ensolarado", WeatherSky.PartlyCloudy, true, "30°C", "Parc ensolarado")]
+    [InlineData("30°", "Parc ensolarado", WeatherSky.PartlyCloudy, true, "Widgets", "Widgets", "30°C", "Parc ensolarado")]
+    [InlineData("30°", "Parc ensolarado", WeatherSky.PartlyCloudy, true, "Widgets 30°C Parc ensolarado")]
+    [InlineData("30°", "Parc ensolarado", WeatherSky.PartlyCloudy, true, "Widgets, Clima: 30 °C, Parc ensolarado")]
+    [InlineData("72°", "Mostly cloudy", WeatherSky.Cloudy, null, "72°F Mostly cloudy")]
+    [InlineData("-3°", "Neve fraca", WeatherSky.Snow, null, "-3°C\nNeve fraca")]
+    [InlineData("22°", "Pancadas de chuva com trovoadas", WeatherSky.Storm, null, "22°C", "Pancadas de chuva com trovoadas")]
+    [InlineData("22°", "Limpo", WeatherSky.Clear, null, "22°C Limpo")]
+    [InlineData("22°", "Ventania", null, null, "22°C Ventania")]
+    [InlineData("22°", "", null, null, "22°C")]
+    public void A_previsao_da_barra_e_lida_como_o_windows_mostra(string temperature, string condition, WeatherSky? sky, bool? day, params string[] texts) =>
+        Assert.Equal(new TaskbarWeather(temperature, condition, sky, day), TaskbarWeather.Parse(texts));
+
+    [Theory]
+    [InlineData("Widgets")]
+    [InlineData("Máxima de 35°C amanhã")]
+    [InlineData("Amanhã 35°C")]
+    [InlineData("35°C amanhã")]
+    [InlineData("Chuva em breve", "Widgets")]
+    [InlineData("A temperatura vai chegar a 35°C")]
+    [InlineData("Dólar 5,30 +1,2%")]
+    [InlineData()]
+    public void Um_aviso_da_barra_nao_vira_a_temperatura_de_agora(params string[] texts) => Assert.Null(TaskbarWeather.Parse(texts));
+
     [Fact]
     public void Os_jogos_abrem_pela_propria_loja()
     {
@@ -127,6 +153,7 @@ public sealed class StartMenuTests
         var epic = new InstalledGame("Rocket League", "Epic Games", "Sugar", @"C:\y", null);
         var games = StartGames.Build([cs, epic], [.. Apps, new("cs", "Counter-Strike 2")], g => g.App?.Id == "riot" ? DateTime.UtcNow : null);
         Assert.Equal(["VALORANT", "Counter-Strike 2", "Rocket League", "Steam"], games.Select(g => g.Name));
+        Assert.Equal(["Steam"], games.Where(StartGames.IsStore).Select(g => g.Name));
         Assert.Equal("steam://rungameid/730", StartGames.AddressOf(cs));
         Assert.Equal("com.epicgames.launcher://apps/Sugar?action=launch&silent=true", StartGames.AddressOf(epic));
         Assert.Null(StartGames.AddressOf(cs with { Id = "730/../x" }));

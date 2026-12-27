@@ -16,6 +16,14 @@ public static class StartGames
     // Só para proteger o jogo, não para jogar.
     private static readonly HashSet<string> Helpers = new(StringComparer.Ordinal) { "faceit ac", "medal" };
 
+    // Abrem jogos, mas não são um: ficam fora da coluna de jogos do Painel.
+    private static readonly HashSet<string> Stores = new(StringComparer.Ordinal)
+    {
+        "steam", "riot client", "epic games launcher", "battle.net", "ea", "ea app", "ubisoft connect", "gog galaxy", "rockstar games launcher", "xbox", "faceit", "geforce now", "gamers club",
+    };
+
+    public static bool IsStore(StartGame game) => game.Installed is null && Stores.Contains(StartCatalog.Normalize(game.Name));
+
     public static bool IsGame(StartApp app)
     {
         var name = StartCatalog.Normalize(app.Name);

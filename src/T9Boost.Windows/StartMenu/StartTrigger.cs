@@ -60,6 +60,9 @@ public sealed unsafe partial class StartTrigger : IDisposable
     /// <summary>A interface demorou e o menu original já foi aberto no lugar.</summary>
     public bool HasGivenUp => Interlocked.Read(ref _askedAt) < 0;
 
+    /// <summary>Último lugar conhecido de cada botão Iniciar, em pixels da tela.</summary>
+    public IReadOnlyList<(int Left, int Top, int Right, int Bottom)> Places => _places;
+
     /// <summary>A interface respondeu ao último pedido.</summary>
     public void Answered() => Interlocked.Exchange(ref _askedAt, 0);
 
@@ -148,7 +151,7 @@ public sealed unsafe partial class StartTrigger : IDisposable
     }
 
     /// <summary>O botão muda de lugar quando um aplicativo entra ou sai da barra centralizada.</summary>
-    private void ReadPlaces()
+    public void ReadPlaces()
     {
         if (Interlocked.Exchange(ref _reading, 1) != 0) return;
         _placesAt = Environment.TickCount64;

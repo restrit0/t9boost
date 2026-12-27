@@ -71,11 +71,26 @@ public sealed class StartMenuController : IDisposable
         }
 
         Prepare();
-        _window!.Open(OverlayPlacement.Choose(Screens.All(), ScreenUnderCursor() ?? ""));
+        var screen = OverlayPlacement.Choose(Screens.All(), ScreenUnderCursor() ?? "");
+        _window!.Open(screen, ButtonIn(screen));
         LastOpening = System.Diagnostics.Stopwatch.GetElapsedTime(started);
+        _trigger?.ReadPlaces(); // Lido depois: a abertura não espera, e a próxima já sai do lugar novo.
     }
 
     public void Close() => _window?.Dismiss();
+
+    /// <summary>Meio do botão Iniciar deste monitor, de onde o menu sai. Nulo enquanto ele não foi localizado.</summary>
+    private int? ButtonIn(ScreenArea screen)
+    {
+        var b = Screens.BoundsOf(screen.Id);
+        foreach (var place in _trigger?.Places ?? [])
+        {
+            var middle = (place.Left + place.Right) / 2;
+            if (middle >= b.Left && middle < b.Right && place.Top >= b.Top && place.Top < b.Bottom) return middle;
+        }
+
+        return null;
+    }
 
     public void Dispose()
     {
@@ -123,6 +138,7 @@ public sealed class StartMenuController : IDisposable
                 if (_disposed || _style == StartStyle.Original || _held || _window is not null) return;
                 Prepare();
                 _window!.Warm();
+                _trigger?.ReadPlaces();
             }, DispatcherPriority.ApplicationIdle);
         }
         catch (Exception e)
@@ -136,6 +152,7 @@ public sealed class StartMenuController : IDisposable
         if (_window is not null) return;
         var model = new StartMenuModel(_services, Library, _style);
         model.CityRequested += () => _services.Widgets.OpenSettings(WidgetKind.Weather);
+        model.AppRequested += () => (System.Windows.Application.Current as App)?.ShowWindow();
         _window = new(model, PanelGlass.HasEffects);
     }
 

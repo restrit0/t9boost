@@ -2,6 +2,20 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.30
+
+**Menus Iniciar mais suaves**
+
+- Os cinco menus agora **saem do botão Iniciar**: crescem e aparecem aos poucos, com o vidro acompanhando, e voltam para ele ao fechar.
+- Os quadros acendem e afundam de leve com o mouse, e a troca entre fixados, pesquisa e todos os apps também ficou suave.
+- Com as animações do Windows desligadas, os menus abrem direto.
+
+**Painel**
+
+- A **previsão do tempo é a mesma da barra do Windows**, sem escolher cidade. Se a barra não mostrar nenhuma, vale a cidade escolhida no T9Boost.
+- Nova **coluna de jogos** ao lado dos fixados, com o último jogado em cima.
+- A previsão divide o espaço com o **T9Boost**, os dois alinhados com o relógio e o calendário.
+
 ## 0.1.0-beta.29
 
 **Cinco menus Iniciar para escolher**

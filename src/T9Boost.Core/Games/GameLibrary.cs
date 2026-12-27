@@ -52,6 +52,15 @@ public static class GameLibrary
         return [.. games.Values.OrderByDescending(g => g.IsCounterStrike2).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)];
     }
 
+    /// <summary>Última vez que a Steam registrou o jogo aberto. Nulo para as outras lojas e para um jogo que nunca foi aberto.</summary>
+    public static DateTime? LastPlayed(InstalledGame game)
+    {
+        if (game.Launcher != "Steam" || !game.Id.All(char.IsAsciiDigit)) return null;
+        // ...\steamapps\common\<pasta do jogo>
+        if (Path.GetDirectoryName(Path.GetDirectoryName(game.Directory)) is not { Length: > 0 } apps || TryRead(Path.Combine(apps, $"appmanifest_{game.Id}.acf")) is not { } text) return null;
+        return long.TryParse(KeyValues.Parse(text).Child("AppState")?["LastPlayed"], out var seconds) && seconds is > 1_000_000_000 and < 10_000_000_000 ? DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime : null;
+    }
+
     public static IReadOnlyList<string> SteamLibraries(string steamDirectory)
     {
         var libraries = new List<string> { steamDirectory };

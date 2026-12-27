@@ -26,6 +26,7 @@ public sealed unsafe partial class BackdropWindow : IDisposable
 
     private nint _window, _compositor, _target, _visual;
     private (int Width, int Height, float Radius, float Scale) _shape;
+    private (float Scale, float X, float Y, float Opacity) _pose = (1, 0, 0, 1);
     private float _amount = -1;
 
     private BackdropWindow()
@@ -75,6 +76,24 @@ public sealed unsafe partial class BackdropWindow : IDisposable
         var top = GetWindowLongPtr(above, extended) & TopMostStyle;
         if (top != (GetWindowLongPtr(_window, extended) & TopMostStyle)) SetWindowPos(_window, top != 0 ? -1 : -2, 0, 0, 0, 0, NoSize | NoMove | NoActivation | NoOwnerOrder);
         SetWindowPos(_window, above, r.Left, r.Top, width, height, NoActivation | NoOwnerOrder | (IsWindowVisible(above) != 0 ? Show : Hide));
+    }
+
+    /// <summary>Tamanho e opacidade do desfoque durante uma animação da janela de cima. A janela não muda: só o desenho, na placa de vídeo.</summary>
+    /// <param name="x">Ponto da janela, em pixels, que fica parado enquanto o resto cresce.</param>
+    public void Pose(double scale, double x, double y, double opacity)
+    {
+        var pose = ((float)scale, (float)x, (float)y, (float)opacity);
+        if (_visual == 0 || _pose == pose) return;
+        _pose = pose;
+        ApplyPose();
+        Check(((delegate* unmanaged[Stdcall]<nint, float, int>)Method(_visual, 23))(_visual, _pose.Opacity));
+    }
+
+    private void ApplyPose()
+    {
+        var (scale, x, y, _) = _pose;
+        Check(((delegate* unmanaged[Stdcall]<nint, Vector3, int>)Method(_visual, 34))(_visual, new(_shape.Scale * scale, _shape.Scale * scale, 1)));
+        Check(((delegate* unmanaged[Stdcall]<nint, Vector3, int>)Method(_visual, 21))(_visual, new(x * (1 - scale), y * (1 - scale), 0)));
     }
 
     public void Dispose()
@@ -192,7 +211,6 @@ public sealed unsafe partial class BackdropWindow : IDisposable
         if (_shape == (pixelWidth, pixelHeight, pixelRadius, scale)) return;
         float width = pixelWidth / scale, height = pixelHeight / scale, radius = pixelRadius / scale, inside = 0.5f / scale;
         Check(((delegate* unmanaged[Stdcall]<nint, long, int>)Method(_visual, 36))(_visual, Pair(width, height)));
-        Check(((delegate* unmanaged[Stdcall]<nint, Vector3, int>)Method(_visual, 34))(_visual, new(scale, scale, 1)));
         Use(_compositor, Compositor7, compositor =>
         {
             nint rounded;
@@ -209,6 +227,7 @@ public sealed unsafe partial class BackdropWindow : IDisposable
             }
         });
         _shape = (pixelWidth, pixelHeight, pixelRadius, scale);
+        ApplyPose();
     }
 
     /// <summary>Dois números de ponto flutuante em oito bytes, como o Windows recebe um Vector2.</summary>

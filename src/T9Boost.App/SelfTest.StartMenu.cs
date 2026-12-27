@@ -23,6 +23,10 @@ internal sealed partial class SelfTest
         var console = FindWindow("ConsoleWindowClass", null); // A janela da própria execução cobriria as fotos.
         if (console != 0) _ = ShowWindow(console, 6);
         SetCursorPos(300, 200);
+        // A máquina de testes vem com as animações do Windows desligadas; aqui elas são o que se quer conferir.
+        var animated = SystemParameters.ClientAreaAnimation;
+        SetAnimation(true);
+        await UntilAsync(() => SystemParameters.ClientAreaAnimation, 5);
         await OriginalAsync("antes de escolher um menu");
         Menu.Start();
         var opening = new List<double>();
@@ -38,15 +42,25 @@ internal sealed partial class SelfTest
             {
                 await Task.Delay(500);
                 var clock = Stopwatch.StartNew();
+                var poses = Follow();
                 Tap(WinKey);
                 while (Menu.Window is not { IsOpen: true } && clock.ElapsedMilliseconds < 3000) await Task.Delay(1);
                 opening.Add(clock.Elapsed.TotalMilliseconds);
                 Expect(Menu.Window.IsOpen, $"{style}: a tecla Windows não abriu o menu.");
+                if (i == 1)
+                {
+                    await UntilAsync(() => Menu.Window.Pose.Opacity > 0.35, 2);
+                    CaptureScreen($"{(int)style}-{style}-abrindo");
+                }
                 await Task.Delay(900);
+                CheckMotion($"{style}: a abertura", poses(), 1);
                 Expect(Menu.Window.IsOpen && GetForegroundWindow() == Menu.Window.Handle, $"{style}: o menu não ficou na frente ({Front()}).");
                 if (i == 2) break;
+                poses = Follow();
                 Tap(WinKey);
                 await Task.Delay(400);
+                CheckMotion($"{style}: o fechamento", poses(), 0);
+                Expect(!Menu.Window.IsVisible, $"{style}: a janela não foi escondida depois de fechar.");
                 Expect(!Menu.Window.IsOpen && !IsOriginalInFront(), $"{style}: a tecla Windows não fechou o menu ({Front()}).");
             }
 
@@ -57,6 +71,7 @@ internal sealed partial class SelfTest
             Expect(model.Pins.Take(6).All(p => p.Icon is not null), $"{style}: há fixados sem imagem.");
             if (style is StartStyle.Glass or StartStyle.Columns or StartStyle.Panel) Expect(Menu.Window.HasBlur, $"{style}: sem o desfoque do Windows.");
             CheckPlace(style);
+            if (style == StartStyle.Panel) CheckPanel(model);
 
             for (var turn = 0; ; turn++)
             {
@@ -101,6 +116,14 @@ internal sealed partial class SelfTest
             await ClickStartAsync(style);
         }
 
+        SetAnimation(false);
+        await UntilAsync(() => !SystemParameters.ClientAreaAnimation, 5);
+        Tap(WinKey);
+        await UntilAsync(() => Menu.Window is { IsOpen: true }, 3);
+        Expect(Menu.Window is { Pose: (1, 1) }, "Com as animações do Windows desligadas, o menu ainda se move.");
+        Tap(EscapeKey);
+        await Task.Delay(400);
+        SetAnimation(true);
         _measures["menu_abertura_ms"] = opening.Select(o => Math.Round(o)).ToArray();
         if (opening.Count == 0) return;
         opening.Sort();
@@ -126,7 +149,58 @@ internal sealed partial class SelfTest
         await UntilAsync(() => !Menu.IsListening, 10);
         Expect(!Menu.IsListening && Menu.Window is null, "Com o original escolhido, o T9Boost continuou observando a tecla.");
         await OriginalAsync("depois de restaurar");
+        SetAnimation(animated);
     }
+
+    /// <summary>Acompanha o tamanho e a opacidade do menu, quadro a quadro, até ser chamado de volta.</summary>
+    private Func<List<(double Scale, double Opacity)>> Follow()
+    {
+        var poses = new List<(double Scale, double Opacity)>();
+        void OnFrame(object? sender, EventArgs e)
+        {
+            if (Menu.Window is { IsVisible: true } window && (poses.Count == 0 || poses[^1] != window.Pose)) poses.Add(window.Pose);
+        }
+
+        System.Windows.Media.CompositionTarget.Rendering += OnFrame;
+        return () =>
+        {
+            System.Windows.Media.CompositionTarget.Rendering -= OnFrame;
+            return poses;
+        };
+    }
+
+    /// <summary>Sai do botão aos poucos, sem voltar atrás nem pular do nada para o tamanho final.</summary>
+    private void CheckMotion(string what, List<(double Scale, double Opacity)> poses, int end)
+    {
+        var steps = poses.Count(p => p.Opacity is > 0 and < 1 || p.Scale is > 0 and < 1);
+        _measures[$"menu_quadros_{what}"] = $"{steps}: {string.Join(" ", poses.Take(12).Select(p => $"{p.Scale:0.00}/{p.Opacity:0.00}"))}";
+        Expect(steps >= 2, $"{what} do menu não foi gradual ({steps} quadros).");
+        for (var i = 1; i < poses.Count; i++) Expect(end == 1 ? poses[i].Scale >= poses[i - 1].Scale - 0.001 : poses[i].Opacity <= poses[i - 1].Opacity + 0.001, $"{what} do menu voltou atrás ({poses[i - 1]} e {poses[i]}).");
+        if (end == 1) Expect(Menu.Window!.Pose == (1, 1), $"{what} do menu parou no meio ({Menu.Window.Pose}).");
+    }
+
+    /// <summary>A previsão e o T9Boost dividem a largura do relógio e do calendário, e os jogos têm o tamanho dos fixados.</summary>
+    private void CheckPanel(StartMenuModel model)
+    {
+        var view = Menu.Window!.View;
+        var texts = WindowsWeather.Texts();
+        _measures["menu_previsao_do_windows"] = texts.Count == 0 ? "sem botão" : string.Join(" | ", texts);
+        if (Core.StartMenu.TaskbarWeather.Parse(texts) is { } shown) Expect(model.HasWeather && model.Weather == shown.Temperature, $"Painel: a barra mostra {shown.Temperature} e o menu, {model.Weather}.");
+        var (weather, app) = (Named("Previsão do tempo"), Named("Abrir o T9Boost"));
+        var boxes = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b.CornerRadius.TopLeft == 16 && Math.Abs(b.ActualWidth - 262) < 0.6).Select(Place).ToList();
+        Expect(boxes.Count >= 2 && boxes.Any(b => Math.Abs(b.Left - weather.Left) < 0.6 && Math.Abs(b.Right - app.Right) < 0.6 && b.Bottom < weather.Top), $"Painel: a previsão e o T9Boost não acompanham o relógio ({weather}, {app}).");
+        Expect(Math.Abs(weather.Width - app.Width) < 0.6 && Math.Abs(weather.Top - app.Top) < 0.6 && Math.Abs(weather.Height - app.Height) < 0.6, $"Painel: a previsão e o T9Boost têm tamanhos diferentes ({weather}, {app}).");
+        Expect(model.Games.Count > 0 && model.Games.Count <= 8 && model.Games.All(g => !StartGames.IsStore(g.Game)), $"Painel: coluna de jogos com {model.Games.Count}.");
+        if (model.Games.Count == 0 || model.PanelPins.Count == 0) return;
+        var (game, pin) = (Named(model.Games[0].Name), Named(model.PanelPins[0].Name));
+        Expect(Math.Abs(game.Width - pin.Width) < 1.5 && Math.Abs(game.Height - pin.Height) < 0.6 && Math.Abs(game.Top - pin.Top) < 0.6 && game.Left > pin.Right, $"Painel: o quadro do jogo não tem o tamanho dos fixados ({game}, {pin}).");
+        Expect(!model.PanelPins.Any(p => model.Games.Any(g => g.Name == p.Name)), "Painel: um jogo apareceu também nos fixados.");
+
+        Rect Named(string name) => StartMenuView.All<System.Windows.Controls.Button>(view).FirstOrDefault(b => System.Windows.Automation.AutomationProperties.GetName(b) == name) is { } found ? Place(found) : Rect.Empty;
+        Rect Place(FrameworkElement e) => e.TransformToAncestor(view).TransformBounds(new Rect(e.RenderSize));
+    }
+
+    private static void SetAnimation(bool on) => SystemParametersInfo(0x1043, 0, on ? 1 : 0, 2);
 
     /// <summary>Dentro da área visível, sem cobrir a barra de tarefas.</summary>
     private void CheckPlace(StartStyle style)
@@ -322,6 +396,9 @@ internal sealed partial class SelfTest
 
     [LibraryImport("user32.dll")]
     private static partial uint GetWindowThreadProcessId(nint window, out uint process);
+
+    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+    private static partial int SystemParametersInfo(uint action, uint parameter, nint value, uint flags);
 
     [LibraryImport("user32.dll")]
     private static partial short GetAsyncKeyState(int key);
