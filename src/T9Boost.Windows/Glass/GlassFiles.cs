@@ -72,7 +72,7 @@ internal sealed class GlassFiles(HttpClient http)
         {
             try
             {
-                await DownloadAsync(module.Address(arm), module.Sha256(arm), Path.Combine(folder, module.FileName), 32_000_000, cancellation).ConfigureAwait(false);
+                await PrepareAsync(module, arm, Path.Combine(folder, module.FileName), cancellation).ConfigureAwait(false);
             }
             catch (GlassException e) when (GlassCatalog.IsOptional(module))
             {
@@ -82,6 +82,35 @@ internal sealed class GlassFiles(HttpClient http)
         }
 
         return missing;
+    }
+
+    private async Task PrepareAsync(GlassModule module, bool arm, string target, CancellationToken cancellation)
+    {
+        if (module.Edit is not { } edit)
+        {
+            await DownloadAsync(module.Address(arm), module.Sha256(arm), target, 32_000_000, cancellation).ConfigureAwait(false);
+            return;
+        }
+
+        if (Matches(target, edit.Sha256(arm))) return;
+        var original = target + ".original";
+        var pending = target + ".parte";
+        try
+        {
+            await DownloadAsync(module.Address(arm), module.Sha256(arm), original, 32_000_000, cancellation).ConfigureAwait(false);
+            await File.WriteAllBytesAsync(pending, edit.Apply(await File.ReadAllBytesAsync(original, cancellation).ConfigureAwait(false)), cancellation).ConfigureAwait(false);
+            if (!Matches(pending, edit.Sha256(arm))) throw new GlassException("O componente ajustado não é o esperado e foi descartado. Nada foi alterado.");
+            File.Move(pending, target, overwrite: true);
+        }
+        catch (InvalidOperationException e)
+        {
+            throw new GlassException("O componente baixado não aceita o ajuste do T9Boost e foi descartado. Nada foi alterado.", e);
+        }
+        finally
+        {
+            File.Delete(original);
+            File.Delete(pending);
+        }
     }
 
     /// <summary>Remove a biblioteca de um módulo. Se ainda estiver em uso, ela sai na próxima oportunidade.</summary>

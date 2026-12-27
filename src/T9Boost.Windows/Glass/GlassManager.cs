@@ -143,7 +143,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
         using var turn = await EnterAsync(cancellation).ConfigureAwait(false);
         _own.CleanLeftovers();
         var state = State;
-        foreach (var retired in GlassCatalog.Retired.Where(m => !state.Created.Contains(m.Id))) GlassFiles.DeleteModule(_own.Store.EngineData, retired);
+        foreach (var retired in GlassCatalog.Retired.Where(m => GlassCatalog.Modules.Any(now => now.Id == m.Id) || !state.Created.Contains(m.Id))) GlassFiles.DeleteModule(_own.Store.EngineData, retired);
         if (state.Host == GlassHostKind.Installed)
         {
             // Mudar este exigiria administrador: o próprio serviço dele já manteve o efeito.

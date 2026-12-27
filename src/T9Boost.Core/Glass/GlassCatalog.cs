@@ -40,12 +40,39 @@ public sealed record GlassModule(string Id, string Version, IReadOnlyList<string
     public Uri Address(bool arm64) => new($"https://mods.windhawk.net/mods/{Id}/{Version}_{(arm64 ? "arm64" : "64")}.dll");
     public string Sha256(bool arm64) => arm64 ? Sha256Arm64 : Sha256X64;
 
+    /// <summary>Ajuste do T9Boost sobre o arquivo original, feito só depois de conferi-lo.</summary>
+    public GlassModuleEdit? Edit { get; init; }
+
     /// <summary>Nome local, no formato do próprio Windhawk: identificação, versão e um número.</summary>
-    public string FileName => $"{Id}_{Version}{OwnSuffix}";
+    public string FileName => $"{Id}_{Version}{(Edit is null ? "" : "-t9")}{OwnSuffix}";
     private const string OwnSuffix = "_900001.dll";
 
     /// <summary>Se o usuário reinstalar o módulo pelo Windhawk, o nome do arquivo muda e ele passa a ser do usuário.</summary>
     public static bool IsOurs(string? fileName) => fileName?.EndsWith(OwnSuffix, StringComparison.OrdinalIgnoreCase) == true;
+}
+
+/// <summary>
+/// Troca a primeira letra de nomes que o módulo procura no Windows: ele deixa de encontrar aqueles elementos, e nada mais nele muda. O resultado
+/// também tem hash fixo.
+/// </summary>
+public sealed record GlassModuleEdit(IReadOnlyList<string> Unseen, string Sha256X64, string Sha256Arm64)
+{
+    public string Sha256(bool arm64) => arm64 ? Sha256Arm64 : Sha256X64;
+
+    /// <exception cref="InvalidOperationException">Um nome não aparece exatamente uma vez.</exception>
+    public byte[] Apply(byte[] original)
+    {
+        byte[] changed = [.. original];
+        foreach (var name in Unseen)
+        {
+            ReadOnlySpan<byte> text = System.Text.Encoding.Unicode.GetBytes(name);
+            var at = original.AsSpan().IndexOf(text);
+            if (at < 0 || original.AsSpan(at + 1).IndexOf(text) >= 0) throw new InvalidOperationException($"{name} não aparece uma única vez.");
+            changed[at] = (byte)'-';
+        }
+
+        return changed;
+    }
 }
 
 /// <summary>Tudo o que o Windows Glass pode baixar. Endereço, versão, tamanho e hash são fixos.</summary>
@@ -78,10 +105,14 @@ public static class GlassCatalog
 
     /// <summary>
     /// Aumenta os ícones da barra perto do ponteiro, em uma janela só de desenho por cima dos programas: nada é cortado no alto da barra, e os
-    /// botões de verdade não mudam de lugar. Sem ele, a barra continua igual, só que parada.
+    /// botões de verdade não mudam de lugar. Sem ele, a barra continua igual, só que parada. A previsão do tempo fica de fora: o módulo só
+    /// oferece todos os botões do Windows ou nenhum, e o Iniciar continua com o zoom.
     /// </summary>
     public static GlassModule TaskbarZoom { get; } = new("taskbar-icon-pop-up-animation", "1.1.0", ["explorer.exe"], [GlassPart.Taskbar],
-        "ED0AF8267D93EFA41494849FED7B61452F8E0523349A44C690426F4594ECD7F0", "451572789C29FBC18DCC1B32EDE8769873D235BC306F170343610887FFC0A3B5");
+        "ED0AF8267D93EFA41494849FED7B61452F8E0523349A44C690426F4594ECD7F0", "451572789C29FBC18DCC1B32EDE8769873D235BC306F170343610887FFC0A3B5")
+    {
+        Edit = new(["WidgetsButton", "AugmentedEntryPointButton"], "59E94C9C68FFE0F2602963BBBAE9248A228630625B44C980A70F222012769C3D", "5F591E5835E2573EFFC837D83555CF646870BB55472C606ADFBCC61412252A8F"),
+    };
 
     public static GlassModule StartMenu { get; } = new("windows-11-start-menu-styler", "1.8", ["StartMenuExperienceHost.exe", "SearchHost.exe", "SearchApp.exe"], [GlassPart.StartMenu],
         "3C4BDE0F0F13C1AC4D151AAC0E793016E0B7FF4A1B68C8C5D73AA33D1CAAF47A", "D888110C9979852B1EAD0ADF1FF61E7D0BA6107F6A97C6B1A2FAA2871490016B");
@@ -104,6 +135,7 @@ public static class GlassCatalog
     /// <summary>Módulos que versões anteriores colocaram. Nunca são baixados nem carregados: a lista só serve para retirá-los.</summary>
     public static IReadOnlyList<GlassModule> Retired { get; } =
     [
+        TaskbarZoom with { Edit = null },
         new("taskbar-dock-animation", "1.9.3", ["explorer.exe"], [GlassPart.Taskbar],
             "F98085AECA850771F54CA3B6734CBBBA06AE224C8E2733C08DF65A241A110C7B", "2AC503E00331943F81FBD2C52CF973614D3EF08339AC40ECB28BE7611855A301"),
     ];

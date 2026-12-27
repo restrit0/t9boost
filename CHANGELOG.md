@@ -2,6 +2,12 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.28
+
+**Previsão do tempo na barra**
+
+- A previsão **não tem mais nenhum efeito** ao passar o mouse. O zoom continua igual no Iniciar e nos programas.
+
 ## 0.1.0-beta.27
 
 **Zoom da barra refeito**

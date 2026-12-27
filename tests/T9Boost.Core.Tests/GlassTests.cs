@@ -480,4 +480,20 @@ public sealed class GlassTests
         Assert.Equal(TimeSpan.Zero, rule.Observe(false, Start.AddSeconds(85)));
         Assert.False(rule.IsSuspended);
     }
+
+    [Fact]
+    public void O_ajuste_de_um_modulo_so_troca_uma_letra_de_cada_nome()
+    {
+        var edit = GlassCatalog.TaskbarZoom.Edit!;
+        Assert.Equal(["WidgetsButton", "AugmentedEntryPointButton"], edit.Unseen); // Só a previsão do tempo.
+        var original = System.Text.Encoding.Unicode.GetBytes("StartButton WidgetsButton SearchButton AugmentedEntryPointButton");
+        Assert.Equal("StartButton -idgetsButton SearchButton -ugmentedEntryPointButton", System.Text.Encoding.Unicode.GetString(edit.Apply(original)));
+        Assert.Throws<InvalidOperationException>(() => edit.Apply(System.Text.Encoding.Unicode.GetBytes("WidgetsButton")));
+        Assert.Throws<InvalidOperationException>(() => edit.Apply([.. original, .. original]));
+
+        // O arquivo da versão anterior tem outro nome e é retirado, mesmo com o módulo ainda em uso.
+        var before = Assert.Single(GlassCatalog.Retired, m => m.Id == GlassCatalog.TaskbarZoom.Id);
+        Assert.NotEqual(before.FileName, GlassCatalog.TaskbarZoom.FileName);
+        Assert.Same(GlassCatalog.TaskbarZoom, GlassCatalog.Find(before.Id));
+    }
 }

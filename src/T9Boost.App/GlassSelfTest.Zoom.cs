@@ -71,8 +71,17 @@ internal sealed partial class GlassSelfTest
             await StillAsync($"{name}: programa", rest, bar.Top, bar.Bottom).ConfigureAwait(false);
             foreach (var (id, area) in targets)
             {
+                await LeaveAsync().ConfigureAwait(false);
+                await Task.Delay(1200).ConfigureAwait(false);
+                var calm = Around(area, bar.Top, bar.Bottom);
                 await HoverAsync(area).ConfigureAwait(false);
                 Save(Around(area, bar.Top, bar.Bottom), $"{name}-{id}", 3);
+                // O nome do botão, que o Windows mostra, fica mais acima: nesta faixa só o zoom apareceria.
+                var hovered = Around(area, bar.Top, bar.Bottom);
+                var risenHere = calm.Changed(hovered, new((int)(area.Left + (area.Width / 2)) - hovered.Left - 10, hovered.Height - height - 5, 20, 5));
+                _measures[$"{name}_{id}"] = $"{risenHere} de 100 pontos logo acima da barra";
+                if (id == "WidgetsButton") Check(risenHere == 0, $"{name}: a previsão do tempo não salta da barra ({risenHere} pontos)");
+                else if (dock.Zoom == maximum) Check(risenHere > 60, $"{name}: o Iniciar continua com o zoom ({risenHere} pontos)");
                 await StillAsync($"{name}: {id}", area, bar.Top, bar.Bottom).ConfigureAwait(false);
             }
 

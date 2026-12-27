@@ -30,7 +30,8 @@ Os ícones crescem sob o ponteiro, e os vizinhos acompanham, como na Dock do Mac
 
 - Quem anima é o módulo Taskbar Icon Pop-Up Animation, dentro do próprio Explorador. O código-fonte da versão fixada foi lido por inteiro: ele não acessa a rede nem o registro, não grava nada e só lê, dos programas da barra, o ícone deles.
 - O ícone ampliado é desenhado em uma janela por cima dos programas, que não recebe cliques. Os botões de verdade não mudam de tamanho nem de lugar, e a barra não ocupa mais espaço da tela.
-- Os programas usam o desenho de 48 pixels deles. O botão Iniciar, a pesquisa e a previsão do tempo não têm outro tamanho e crescem a partir da imagem da barra.
+- Os programas usam o desenho de 48 pixels deles. O botão Iniciar e a pesquisa não têm outro tamanho e crescem a partir da imagem da barra.
+- A previsão do tempo fica parada. O módulo só oferece animar todos os botões do Windows ou nenhum; por isso, depois de conferir o arquivo original, o T9Boost troca nele a primeira letra dos dois nomes do botão da previsão, que o módulo deixa de encontrar. O arquivo ajustado também tem hash fixo.
 - A animação só roda com o ponteiro sobre a barra. Ao sair, tudo volta ao lugar e ela para.
 - Com ícones grandes e pouco espaço entre eles, o zoom para antes de um cobrir o vizinho, e a página avisa.
 - Até a beta 26 o módulo era o Taskbar Dock Animation, que desenhava dentro da barra e por isso cortava o ícone. Ele é retirado na atualização.

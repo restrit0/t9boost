@@ -15,7 +15,7 @@ public static class GlassPlan
     private const string Brush = "T9Glass";
 
     /// <summary>Aumente quando o mesmo pedido passar a gerar outra configuração: quem atualiza recebe a nova na próxima abertura.</summary>
-    public const int Revision = 3;
+    public const int Revision = 4;
 
     /// <summary>Fundo transparente para a cor da barra, aplicada por <see cref="FolderFill"/>. Sem o T9Boost aberto, fica o vidro escuro do módulo.</summary>
     private const string FollowingMaterial = "acrylicblur";
