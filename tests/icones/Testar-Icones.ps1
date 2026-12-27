@@ -83,25 +83,28 @@ if ($Mecanismos) {
         Remove-Item "$env:LOCALAPPDATA\IconCache.db", "$env:LOCALAPPDATA\Microsoft\Windows\Explorer\iconcache*" -Force -ErrorAction SilentlyContinue
         if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }; Start-Sleep 4
     }
-    # Só as pastas comuns, com a memória de ícones apagada a cada forma.
+    # Pastas comuns como o Explorador as mostra: a cor mais presente na foto da janela diz de onde veio o desenho.
     $maquina = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Shell Icons'
-    $itens | Where-Object { $_ -match '^(pasta|usuario|disco)' } | Set-Content "$pasta\lista.txt" -Encoding utf8
+    $vista = 'C:\t9-vista'; 1..6 | ForEach-Object { New-Item "$vista\Pasta $_" -ItemType Directory -Force | Out-Null }; 'a' | Set-Content "$vista\Pasta 1\a.txt"
+    Add-Type -AssemblyName System.Windows.Forms
+    function Fotografar($nome, $modo) {
+        $casca = New-Object -ComObject Shell.Application; $casca.Open($vista); Start-Sleep 3
+        $janela = $casca.Windows() | Where-Object { $_.LocationURL -like '*t9-vista*' } | Select-Object -First 1
+        if (-not $janela) { "  $nome : sem janela"; return }
+        $janela.Document.CurrentViewMode = $modo[0]; $janela.Document.IconSize = $modo[1]; Start-Sleep 3
+        $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $foto = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($foto); $g.CopyFromScreen(0, 0, 0, 0, $foto.Size); $g.Dispose()
+        $cores = @{ nova = 0; amarela = 0 }
+        for ($y = 0; $y -lt $b.Height; $y += 2) { for ($x = 0; $x -lt $b.Width; $x += 2) { $c = $foto.GetPixel($x, $y); if ($c.R -gt 235 -and $c.G -lt 40 -and $c.B -gt 200) { $cores.nova++ } elseif ($c.R -gt 240 -and $c.G -gt 180 -and $c.G -lt 235 -and $c.B -lt 160) { $cores.amarela++ } } }
+        "  $nome : nova $($cores.nova), amarela $($cores.amarela)"; $foto.Dispose(); $janela.Quit()
+    }
+    $rosa = "$pasta\rosa.ico"; CriarIcone $rosa ([Drawing.Color]::FromArgb(255, 255, 0, 220))
     $formas = [ordered]@{
-        'usuario Shell Icons' = { param($i) foreach ($v in '3', '4') { Gravar "$explorador\Shell Icons" $i $v } }
-        'usuario Classes Directory e Folder' = { param($i) foreach ($v in 'Directory', 'Folder') { Gravar "$classes\$v\DefaultIcon" $i } }
-        'usuario CLSID da pasta' = { param($i) foreach ($r in "$explorador\CLSID", "$classes\CLSID") { Gravar "$r\{F3364BA0-65B9-11CE-A9BA-00AA004AE837}\DefaultIcon" "$i,0" } }
-        'maquina Shell Icons' = { param($i) foreach ($v in '3', '4') { Gravar $maquina $i $v } }
-        'maquina Shell Icons com indice' = { param($i) foreach ($v in '3', '4') { Gravar $maquina "$i,0" $v } }
+        'original' = { }
+        'usuario Shell Icons' = { foreach ($v in '3', '4') { Gravar "$explorador\Shell Icons" $rosa $v } }
+        'maquina Shell Icons' = { Remove-Item "$explorador\Shell Icons" -Recurse; foreach ($v in '3', '4') { Gravar $maquina $rosa $v } }
+        'maquina retirada' = { Remove-Item $maquina -Recurse }
+        'usuario Classes Folder' = { Gravar "$classes\Folder\DefaultIcon" $rosa; Gravar "$classes\Directory\DefaultIcon" $rosa }
     }
-    Renovar; $antes = Ler
-    foreach ($forma in $formas.Keys) {
-        $n++; $cor = [Drawing.Color]::FromArgb(255, (13 * $n), 255, (250 - 13 * $n)); $icone = "$pasta\cor$n.ico"; CriarIcone $icone $cor
-        & $formas[$forma] $icone
-        $memoria = Ler; Renovar; $depois = Ler; $texto = '{0:X2}{1:X2}{2:X2}' -f $cor.R, $cor.G, $cor.B
-        "$forma ($texto)"
-        foreach ($k in $depois.Keys) { "  $k : $($antes[$k]) -> $($memoria[$k]) -> $($depois[$k])" }
-        $antes = $depois
-    }
-    foreach ($lado in 16, 32, 96, 256) { "tamanho $lado"; powershell -NoProfile -ExecutionPolicy Bypass -File "$pasta\ler.ps1" "$pasta\lista.txt" $lado }
+    foreach ($forma in $formas.Keys) { $forma; & $formas[$forma]; Renovar; Fotografar 'detalhes 16' @(4, 16); Fotografar 'medios 48' @(1, 48); Fotografar 'grandes 96' @(1, 96) }
     throw 'Mecanismos medidos. O ciclo do Windows Glass não precisa rodar nesta medição.'
 }
