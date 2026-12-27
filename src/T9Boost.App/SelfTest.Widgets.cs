@@ -69,8 +69,34 @@ internal sealed partial class SelfTest
         await Task.Delay(500);
         Expect(!Desk.IsOpen && Desk.Glass.IsEmpty, "Desligar os widgets deixou janelas ou imagens.");
         Desk.Save(_ => new());
+        await LocationAsync();
         app.ShowWindow();
         await Task.Delay(1000);
+    }
+
+    /// <summary>
+    /// A conversa de verdade com a localização do Windows. A máquina de testes quase sempre a tem desligada: o que se confere é que a resposta vem,
+    /// a interface não trava e nada muda sem uma posição.
+    /// </summary>
+    private async Task LocationAsync()
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var search = services.City.FindAsync();
+        var last = clock.Elapsed;
+        var slowest = TimeSpan.Zero;
+        while (!search.IsCompleted && clock.Elapsed < TimeSpan.FromSeconds(60))
+        {
+            await Task.Delay(50);
+            if (clock.Elapsed - last > slowest) slowest = clock.Elapsed - last;
+            last = clock.Elapsed;
+        }
+
+        _measures["localizacao_do_windows"] = $"{services.City.State} em {clock.ElapsedMilliseconds} ms, interface parada por até {slowest.TotalMilliseconds:0} ms";
+        Expect(slowest < TimeSpan.FromSeconds(3), $"Perguntar a localização travou a interface por {slowest.TotalMilliseconds:0} ms.");
+        Expect(services.City.State is CitySearch.Found == Desk.Options.City is not null, $"Com a localização em {services.City.State}, a cidade ficou {(Desk.Options.City is null ? "vazia" : "preenchida")}.");
+        CaptureScreen("widgets-9-localizacao");
+        Desk.Save(_ => new());
+        services.City.Show(CitySearch.Idle);
     }
 
     private void CheckDefaults()

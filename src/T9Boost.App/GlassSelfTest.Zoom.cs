@@ -16,7 +16,7 @@ namespace T9Boost.App;
 internal sealed partial class GlassSelfTest
 {
     /// <summary>Uma parte da tela, em 0xRRGGBB.</summary>
-    private sealed record Picture(int Left, int Top, int Width, int Height, uint[] Pixels)
+    internal sealed record Picture(int Left, int Top, int Width, int Height, uint[] Pixels)
     {
         public int Changed(Picture other, Int32Rect area)
         {
@@ -61,6 +61,7 @@ internal sealed partial class GlassSelfTest
             string scene, shown;
             Picture before, after;
             var measured = 0;
+            await SharpAsync(name, dock.Zoom > 0).ConfigureAwait(false);
             do
             {
                 // Um programa da máquina que abre ou fecha no meio da medida empurra os botões. Só então ela é refeita; com os mesmos botões, vale a primeira.
@@ -74,12 +75,15 @@ internal sealed partial class GlassSelfTest
                 scene = Scene(rest, bar.Top);
                 shown = Shown();
                 before = Around(rest, bar.Top, bar.Bottom);
+                var frames = Watch(() => Around(rest, bar.Top, bar.Bottom), TimeSpan.FromMilliseconds(700));
                 await HoverAsync(rest).ConfigureAwait(false);
+                (_, _measures[name + "_quadros_na_tela"]) = await frames.ConfigureAwait(false);
                 after = Around(rest, bar.Top, bar.Bottom);
                 held = Button();
             }
             while (Shown() != shown && ++measured < 5);
             Save(after, name, 3);
+            Save(before, name + "-repouso", 4);
             // Logo acima da barra, na largura do ícone: é onde ele era cortado.
             const int strip = 10;
             var over = new Int32Rect((before.Width / 2) - 14, before.Height - height - strip, 28, strip);
@@ -147,6 +151,43 @@ internal sealed partial class GlassSelfTest
 
         await _interface!.InvokeAsync(window.Close);
     }
+
+    /// <summary>Com o ponteiro longe, os ícones usam o desenho grande. O módulo informa quantos; desligado, ele não deixa nada para trás.</summary>
+    private async Task SharpAsync(string name, bool isOn)
+    {
+        const nint messageOnly = -3;
+        var text = "";
+        for (var i = 0; i < 20; i++)
+        {
+            var window = FindWindowEx(messageOnly, 0, "Windhawk_T9Nitidez", null);
+            var buffer = new char[40];
+            text = window == 0 ? "" : new string(buffer, 0, InternalGetWindowText(window, buffer, buffer.Length));
+            if (isOn ? text.Length > 0 && !text.StartsWith("0/", StringComparison.Ordinal) : window == 0) break;
+            await Task.Delay(500).ConfigureAwait(false);
+        }
+
+        _measures[name + "_nitidos_em_repouso"] = isOn ? text : text.Length == 0 ? "módulo fora" : $"sobrou: {text}";
+        Check(isOn ? text.Length > 0 && !text.StartsWith("0/", StringComparison.Ordinal) : text.Length == 0, $"{name}: ícones nítidos em repouso ({(text.Length == 0 ? "nenhum aviso do módulo" : text)})");
+    }
+
+    /// <summary>Fotografa um pedaço da tela sem parar e conta quantas imagens diferentes apareceram: é o que o usuário vê, e não o que o programa pediu.</summary>
+    internal static Task<(List<(double At, double Light)> Frames, string Text)> Watch(Func<Picture> look, TimeSpan time) => Task.Factory.StartNew(() =>
+    {
+        var clock = Stopwatch.StartNew();
+        var frames = new List<(double At, double Light)>();
+        uint[]? last = null;
+        var taken = 0;
+        while (clock.Elapsed < time)
+        {
+            var pixels = look().Pixels;
+            taken++;
+            if (last is not null && last.AsSpan().SequenceEqual(pixels)) continue;
+            last = pixels;
+            frames.Add((clock.Elapsed.TotalMilliseconds, pixels.Average(p => ((p & 255) + ((p >> 8) & 255) + ((p >> 16) & 255)) / 3.0)));
+        }
+
+        return (frames, $"{frames.Count} imagens diferentes em {taken} fotos de {time.TotalMilliseconds:0} ms: {string.Join(" ", frames.Select(f => $"{f.At:0}"))}");
+    }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     /// <summary>Um programa que abre ou fecha empurra os outros: a medida só começa com a barra quieta por 2 segundos.</summary>
     private static async Task SettledAsync()
@@ -291,7 +332,7 @@ internal sealed partial class GlassSelfTest
     private static bool Differs(uint a, uint b) => Enumerable.Range(0, 3).Any(i => Math.Abs((int)((a >> (8 * i)) & 255) - (int)((b >> (8 * i)) & 255)) > 24);
 
     /// <summary>A tela como aparece para o usuário, com todas as janelas.</summary>
-    private static Picture Capture(int left, int top, int width, int height)
+    internal static Picture Capture(int left, int top, int width, int height)
     {
         const uint copy = 0x00CC0020;
         var screen = GetDC(0);
@@ -333,6 +374,9 @@ internal sealed partial class GlassSelfTest
 
     [LibraryImport("user32.dll")]
     private static partial int GetCursorPos(out ScreenPoint point);
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int InternalGetWindowText(nint window, [Out] char[] text, int size);
 
     [LibraryImport("gdi32.dll")]
     private static partial nint CreateCompatibleDC(nint screen);

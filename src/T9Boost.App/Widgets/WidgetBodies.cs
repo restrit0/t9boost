@@ -263,7 +263,7 @@ internal sealed class WeatherBody : WidgetBody
         _panel.Children.Clear();
         if (feed.City is not { } city)
         {
-            Fill(_panel, Line("Previsão do tempo", 14, Ink, FontWeights.SemiBold), Line("Clique para escolher a sua cidade.", 12, Soft));
+            Fill(_panel, Line("Previsão do tempo", 14, Ink, FontWeights.SemiBold), Line("Clique para dizer a sua cidade.", 12, Soft));
             return;
         }
 

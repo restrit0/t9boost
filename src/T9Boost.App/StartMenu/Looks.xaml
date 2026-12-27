@@ -330,8 +330,8 @@
                             </StackPanel>
                             <ItemsControl x:Name="Hours" VerticalAlignment="Bottom" Margin="-4,126,-4,0" ItemsSource="{Binding Hours}" ItemTemplate="{StaticResource HourCell}" ItemsPanel="{StaticResource Five}" />
                             <StackPanel Margin="0,128,0,0" Visibility="{Binding NeedsCity, Converter={StaticResource Show}}">
-                                <TextBlock Style="{StaticResource Small}" FontSize="12" TextWrapping="Wrap" Text="Diga qual é a sua cidade para ver as próximas horas." />
-                                <Button Style="{StaticResource Tile}" HorizontalAlignment="Left" Margin="0,10,0,0" Padding="14,6" Content="Escolher cidade" Command="{Binding ChooseCityCommand}" />
+                                <TextBlock Style="{StaticResource Small}" FontSize="12" TextWrapping="Wrap" Text="{Binding CityHint}" />
+                                <Button Style="{StaticResource Tile}" HorizontalAlignment="Left" Margin="0,10,0,0" Padding="14,6" Content="{Binding CityAction}" Command="{Binding SolveCityCommand}" Visibility="{Binding CityAction, Converter={StaticResource Show}}" />
                             </StackPanel>
                         </Grid>
                     </Button>

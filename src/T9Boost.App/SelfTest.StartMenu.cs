@@ -42,6 +42,7 @@ internal sealed partial class SelfTest
                 await Task.Delay(500);
                 var clock = Stopwatch.StartNew();
                 var poses = Follow();
+                var frames = i == 2 ? Watch(style) : null;
                 Tap(WinKey);
                 while (Menu.Window is not { IsOpen: true } && clock.ElapsedMilliseconds < 3000) await Task.Delay(1);
                 opening.Add(clock.Elapsed.TotalMilliseconds);
@@ -53,6 +54,7 @@ internal sealed partial class SelfTest
                 }
                 await Task.Delay(900);
                 CheckMotion($"{style}: a abertura", poses(), 1);
+                if (frames is not null) CheckFrames(style, await frames);
                 Expect(Menu.Window.IsOpen && GetForegroundWindow() == Menu.Window.Handle, $"{style}: o menu não ficou na frente ({Front()}).");
                 if (i == 2) break;
                 poses = Follow();
@@ -161,6 +163,29 @@ internal sealed partial class SelfTest
         Expect(services.Settings.Current.StartMenu.AlwaysAnimated && page.MotionAction == "Abrir direto", "O botão da página não religou o movimento.");
     }
 
+    /// <summary>Um pedaço do meio do menu, fotografado durante a abertura e a troca da imagem pela janela de verdade.</summary>
+    private static Task<(List<(double At, double Light)> Frames, string Text)> Watch(StartStyle style)
+    {
+        var screen = Screens.All().First(s => s.IsPrimary);
+        var middle = (screen.Left + screen.Right) / 2;
+        return GlassSelfTest.Watch(() => GlassSelfTest.Capture(middle - 150, screen.Bottom - 420, 300, 200), TimeSpan.FromMilliseconds(850));
+    }
+
+    private void CheckFrames(StartStyle style, (List<(double At, double Light)> Frames, string Text) seen)
+    {
+        _measures[$"menu_{style}_na_tela"] = seen.Text;
+        _measures[$"menu_{style}_imagem_ms"] = Math.Round(Menu.Window!.LastFilm.TotalMilliseconds, 1);
+        Expect(Menu.Window.HasFilm, $"{style}: o movimento não ficou com o compositor do Windows.");
+        Expect(seen.Frames.Count >= 4, $"{style}: a abertura mostrou só {seen.Frames.Count} imagens.");
+        // Depois que o menu chega ao lugar, trocar a imagem pela janela de verdade não pode piscar.
+        if (seen.Frames.Count == 0) return;
+        var arrived = seen.Frames[0].At + 460;
+        var after = seen.Frames.Where(f => f.At > arrived).Select(f => f.Light).ToList();
+        if (after.Count < 2) return;
+        _measures[$"menu_{style}_troca"] = $"{after.Min():0.0} a {after.Max():0.0} de 255: {string.Join(" ", after.Select(l => $"{l:0.0}"))}";
+        Expect(after.Max() - after.Min() < 6, $"{style}: o menu piscou ao terminar de abrir ({after.Min():0.0} a {after.Max():0.0}).");
+    }
+
     /// <summary>Acompanha o tamanho e a opacidade do menu, quadro a quadro, até ser chamado de volta.</summary>
     private Func<List<(double Scale, double Opacity, double Drop)>> Follow()
     {
@@ -205,10 +230,30 @@ internal sealed partial class SelfTest
 var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b.BorderThickness.Left + b.BorderThickness.Right > 0 && b.BorderBrush is System.Windows.Media.SolidColorBrush { Color.A: > 0 }).Select(b => $"{b.ActualWidth:0}x{b.ActualHeight:0}").ToList();
         Expect(lines.Count <= 1, $"Painel: além do contorno do menu, há outros ({string.Join(", ", lines)}).");
 
+        await CityAsync(model);
         await SkiesAsync(model);
         await ArrangeAsync(model);
 
         Rect Part(string name) => StartMenuView.All<FrameworkElement>(view).FirstOrDefault(e => e.Name == name) is { } found ? found.TransformToAncestor(view).TransformBounds(new Rect(found.RenderSize)) : Rect.Empty;
+    }
+
+    /// <summary>Os avisos de quem ainda não tem cidade. Reconhecer de verdade depende da localização do Windows, que a máquina de testes não tem.</summary>
+    private async Task CityAsync(StartMenuModel model)
+    {
+        foreach (var (state, action) in new[] { (CitySearch.Looking, ""), (CitySearch.Denied, "Ligar localização"), (CitySearch.Unavailable, "Escolher cidade") })
+        {
+            services.City.Show(state);
+            await UntilAsync(() => model.CityAction == action, 5);
+            Expect(model.NeedsCity && model.CityAction == action && model.CityHint.Length > 0, $"Painel: com a cidade em {state}, o aviso foi \"{model.CityHint}\" e o botão, \"{model.CityAction}\".");
+            if (state == CitySearch.Denied)
+            {
+                await Task.Delay(300);
+                CaptureScreen("3-Panel-localizacao-desligada");
+            }
+        }
+
+        services.City.Show(CitySearch.Idle);
+        await Task.Delay(500);
     }
 
     /// <summary>A máquina de testes não tem previsão. Os céus e as horas abaixo servem só para conferir o desenho, e são retirados em seguida.</summary>

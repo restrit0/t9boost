@@ -86,29 +86,28 @@ internal sealed class GlassFiles(HttpClient http)
 
     private async Task PrepareAsync(GlassModule module, bool arm, string target, CancellationToken cancellation)
     {
-        if (module.Edit is not { } edit)
+        if (module.Build is null)
         {
             await DownloadAsync(module.Address(arm), module.Sha256(arm), target, 32_000_000, cancellation).ConfigureAwait(false);
             return;
         }
 
-        if (Matches(target, edit.Sha256(arm))) return;
-        var original = target + ".original";
+        if (Matches(target, module.Sha256(arm))) return;
         var pending = target + ".parte";
         try
         {
-            await DownloadAsync(module.Address(arm), module.Sha256(arm), original, 32_000_000, cancellation).ConfigureAwait(false);
-            await File.WriteAllBytesAsync(pending, edit.Apply(await File.ReadAllBytesAsync(original, cancellation).ConfigureAwait(false), arm), cancellation).ConfigureAwait(false);
-            if (!Matches(pending, edit.Sha256(arm))) throw new GlassException("O componente ajustado não é o esperado e foi descartado. Nada foi alterado.");
+            using (var source = typeof(GlassFiles).Assembly.GetManifestResourceStream($"Modulos/barra-{(arm ? "arm64" : "64")}.dll") ?? throw new GlassException("O componente do T9Boost não veio com o aplicativo. Nada foi alterado."))
+            await using (var file = File.Create(pending))
+                await source.CopyToAsync(file, cancellation).ConfigureAwait(false);
+            if (!Matches(pending, module.Sha256(arm))) throw new GlassException("O componente do T9Boost não é o esperado e foi descartado. Nada foi alterado.");
             File.Move(pending, target, overwrite: true);
         }
-        catch (InvalidOperationException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw new GlassException("O componente baixado não aceita o ajuste do T9Boost e foi descartado. Nada foi alterado.", e);
+            throw new GlassException("Não foi possível gravar o componente do T9Boost. Nada foi alterado.", e);
         }
         finally
         {
-            File.Delete(original);
             File.Delete(pending);
         }
     }

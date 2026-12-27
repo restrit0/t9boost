@@ -59,6 +59,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         (_services, _library, Style) = (services, library, style);
         UserName = StartActions.UserName();
         library.Changed += Fill;
+        services.City.Changed += OnCity;
         _clock.Tick += (_, _) => Tick();
         Fill();
         ShowTime();
@@ -144,6 +145,9 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _isAlert;
     [ObservableProperty] private IReadOnlyList<StartHour> _hours = [];
     [ObservableProperty] private bool _needsCity;
+
+    /// <summary>Por que ainda não há cidade, e o botão que resolve.</summary>
+    [ObservableProperty] private string _cityHint = "", _cityAction = "";
     [ObservableProperty] private WeatherSky _sky;
     [ObservableProperty] private bool _isDay = true;
     [ObservableProperty] private bool _hasWeather;
@@ -197,6 +201,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         Close();
         _stop.Cancel();
         _library.Changed -= Fill;
+        _services.City.Changed -= OnCity;
         if (_media is { } media) _ = Task.Run(media.Dispose);
     }
 
@@ -338,6 +343,13 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         else Leave(() => CityRequested?.Invoke(), here: true);
     }
 
+    [RelayCommand]
+    private void SolveCity()
+    {
+        if (_services.City.State == CitySearch.Denied) Leave(CityFinder.OpenWindowsSettings);
+        else ChooseCity();
+    }
+
     [RelayCommand] private void ChooseCity() => Leave(() => CityRequested?.Invoke(), here: true);
 
     [RelayCommand]
@@ -471,8 +483,8 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// A temperatura é a mesma da barra do Windows; sem ela, a da cidade escolhida. As próximas horas a barra não informa: só aparecem depois que
-    /// o usuário escolhe uma cidade.
+    /// A temperatura é a mesma da barra do Windows; sem ela, a da cidade. As próximas horas a barra não informa: vêm da cidade reconhecida pelo
+    /// Windows ou escolhida pelo usuário.
     /// </summary>
     private async Task ReadWeatherAsync()
     {
@@ -482,6 +494,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         {
             var (shown, alert) = await Task.Run(WindowsWeather.Read);
             _fromWindows = shown is not null;
+            _services.City.Retry();
             var city = _services.Settings.Current.Desktop.City;
             if (shown is not null) Show(shown, null, city, alert); // A consulta da cidade pode demorar.
             Show(shown, city is null ? null : await _services.Widgets.Weather.GetAsync(city, WeatherValidity, _stop.Token), city, alert);
@@ -496,11 +509,24 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>A cidade apareceu com o menu aberto: as horas entram na hora.</summary>
+    private void OnCity()
+    {
+        if (_open) _ = ReadWeatherAsync();
+        else _weatherAt = default;
+    }
+
     /// <summary>Usado só pelo autoteste, para fotografar um céu que a máquina de testes não tem.</summary>
     internal bool HoldsWeather { get; set; }
 
     internal void Show(TaskbarWeather? shown, WeatherReport? report, WeatherCity? city, string? alert)
     {
+        (CityHint, CityAction) = _services.City.State switch
+        {
+            CitySearch.Looking => ("Reconhecendo a sua cidade...", ""),
+            CitySearch.Denied => ("Ligue a localização do Windows e a sua cidade aparece sozinha.", "Ligar localização"),
+            _ => ("Diga qual é a sua cidade para ver as próximas horas.", "Escolher cidade"),
+        };
         (HasWeather, NeedsCity, City) = (shown is not null || report is not null, city is null, city?.Name ?? (shown is null ? "Previsão do tempo" : "Agora"));
         var now = report is null ? default : OpenMeteo.Describe(report.Code);
         Weather = shown?.Temperature ?? (report is null ? "" : $"{report.Temperature:0}°");

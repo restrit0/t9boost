@@ -48,6 +48,7 @@ public partial class App : Application
         _services.PanelGlass = new PanelGlass(_services.Glass, _services.Settings, _services.Guard);
         _services.Overlay = new OverlayController(_services);
         _services.Widgets = new Widgets.WidgetController(_services);
+        _services.City = new CityFinder(_services);
         _services.StartMenu = new StartMenu.StartMenuController(_services);
         _services.Widgets.SettingsRequested += kind =>
         {
@@ -103,6 +104,7 @@ public partial class App : Application
         _ = _folders.RefreshAsync();
         if (_services.Widgets.Start() is { } notice) Model.Notify(notice, NoticeKind.Warning);
         _services.StartMenu.Start();
+        _services.City.Start();
         _ = MaintainAsync(ApplyStartupDefault());
     }
 
@@ -131,6 +133,7 @@ public partial class App : Application
         _showRequests.Unregister(null);
         _quitRequests.Unregister(null);
         _folders?.Dispose();
+        _services.City.Dispose();
         _services.StartMenu.Dispose();
         _services.Widgets.Dispose();
         _services.Overlay.Dispose();

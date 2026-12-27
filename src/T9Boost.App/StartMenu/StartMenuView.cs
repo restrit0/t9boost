@@ -53,6 +53,9 @@ public sealed partial class StartMenuView : ContentControl
     /// <summary>Raio dos cantos do vidro. Zero nos estilos sem desfoque.</summary>
     public static double RadiusOf(StartStyle style) => style switch { StartStyle.Glass => 26, StartStyle.Columns => 20, StartStyle.Panel => 24, _ => 0 };
 
+    /// <summary>A tinta do fundo de cada estilo, por cima do desfoque.</summary>
+    public static string GlassOf(StartStyle style) => style switch { StartStyle.Glass => "MenuGlass", StartStyle.Panel => "MenuPanel", _ => "MenuDark" };
+
     internal TextBox? Search => Find<TextBox>(this, "Search");
 
     /// <summary>Volta ao começo de cada lista e deixa o cursor na pesquisa.</summary>

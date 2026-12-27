@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -6,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using T9Boost.App.Services;
 using T9Boost.App.Widgets;
@@ -21,12 +23,19 @@ namespace T9Boost.App.StartMenu;
 /// <summary>
 /// Janela do menu. Fica pronta e escondida entre uma abertura e outra, para aparecer na hora, sem ler nada enquanto está escondida.
 /// Abre subindo de trás da barra, a partir do botão Iniciar, e fecha descendo de volta, junto com o desfoque; sem as animações do Windows, só
-/// aparece e some.
+/// aparece e some. O movimento é do compositor do Windows, na taxa do monitor: ele recebe uma imagem do menu pronto e a move junto com o
+/// desfoque, sem redesenhar a janela a cada quadro. Onde isso não existe, a própria janela se move.
 /// </summary>
 internal sealed partial class StartMenuWindow : Window
 {
     private const int Gap = 12, BlurAmount = 30;
-    private const double OpenMs = 340, CloseMs = 190, Smallest = 0.86, SmallestFull = 0.92, Leaving = 0.95, Below = 190, BelowFull = 60;
+    private const double OpenMs = 340, CloseMs = 190, Smallest = 0.86, SmallestFull = 0.92, Leaving = 0.95, Below = 190, BelowFull = 60, Appearing = 0.6;
+    private static readonly string[] Glasses = ["MenuGlass", "MenuDark", "MenuPanel"];
+    private static readonly Curve Even = new(0, 0, 1, 1);
+
+    /// <summary>Não se vê, mas ainda recebe o clique: o Windows deixa passar o que cai em um ponto sem nada pintado.</summary>
+    private static readonly Brush Catcher = Frozen(Color.FromArgb(1, 0, 0, 0));
+
     private readonly StartMenuModel _model;
     private readonly StartMenuView _view;
     private readonly WallpaperGlass _wallpaper = new();
@@ -37,7 +46,12 @@ internal sealed partial class StartMenuWindow : Window
     private readonly Stopwatch _clock = new();
     private (double Scale, double Opacity, double Drop) _from, _to;
     private double _origin = double.NaN;
-    private bool _moving, _closing;
+    private (double Scale, double Opacity, double Drop) _at = (1, 0, 0);
+    private bool _moving, _closing, _filming, _hasFilm = true, _hasBlur;
+    private int _framesLeft;
+    private readonly DispatcherTimer _end = new(DispatcherPriority.Send);
+    private Brush? _behind, _groundOf;
+    private (int Width, int Height, double Radius) _groundSize;
     private BackdropWindow? _blur;
     private ScreenArea _screen = Screens.All()[0];
     private nint _handle;
@@ -46,8 +60,9 @@ internal sealed partial class StartMenuWindow : Window
     public StartMenuWindow(StartMenuModel model, bool hasEffects)
     {
         _model = model;
-        if (hasEffects && StartMenuView.RadiusOf(model.Style) > 0) _blur = BackdropWindow.TryCreate();
-        _view = new StartMenuView(model, _blur is not null) { LayoutTransform = _zoom };
+        _blur = BackdropWindow.TryCreate();
+        _hasBlur = _blur is not null && hasEffects && StartMenuView.RadiusOf(model.Style) > 0;
+        _view = new StartMenuView(model, _hasBlur) { LayoutTransform = _zoom };
         (Title, WindowStyle, ResizeMode, ShowInTaskbar, UseLayoutRounding) = ("Menu Iniciar do T9Boost", WindowStyle.None, ResizeMode.NoResize, false, true);
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
         (AllowsTransparency, Background) = (true, Brushes.Transparent);
@@ -58,6 +73,7 @@ internal sealed partial class StartMenuWindow : Window
         // A janela vai até a barra, com um vão transparente: descendo, o menu some atrás dela, e não no ar.
         if (!IsFull) _stage.Margin = new(0, 0, 0, Gap);
         Content = _stage;
+        _end.Tick += (_, _) => Settle();
         SourceInitialized += OnSourceInitialized;
         SizeChanged += (_, _) => Place();
         Deactivated += (_, _) => Dismiss();
@@ -69,10 +85,16 @@ internal sealed partial class StartMenuWindow : Window
     public bool IsOpen => _open;
 
     /// <summary>Quanto do menu já apareceu, de 0 a 1, e quanto falta subir.</summary>
-    internal (double Scale, double Opacity, double Drop) Pose => (_grow.ScaleX, _stage.Opacity, _rise.Y);
+    internal (double Scale, double Opacity, double Drop) Pose => _filming ? Along() : _at;
     internal nint Handle => _handle;
     internal StartMenuView View => _view;
-    internal bool HasBlur => _blur is not null;
+    internal bool HasBlur => _hasBlur;
+
+    /// <summary>O movimento é do compositor do Windows.</summary>
+    internal bool HasFilm => _hasFilm && _blur is not null;
+
+    /// <summary>Quanto demorou para entregar a imagem do menu à placa de vídeo, na última vez.</summary>
+    internal TimeSpan LastFilm { get; private set; }
     private double Lowest => IsFull ? BelowFull : Below;
     private bool IsFull => _model.Style == StartStyle.FullScreen;
 
@@ -92,7 +114,8 @@ internal sealed partial class StartMenuWindow : Window
         if (IsFull)
         {
             _wallpaper.Refresh();
-            _stage.Background = _wallpaper.Behind(screen, Screens.BoundsOf(screen.Id));
+            _behind = _wallpaper.Behind(screen, Screens.BoundsOf(screen.Id));
+            if (!_filming) _stage.Background = _behind;
         }
 
         Place(); // Primeiro no monitor certo: a escala dele define o tamanho.
@@ -112,6 +135,7 @@ internal sealed partial class StartMenuWindow : Window
         _view.Arrange(new Rect(size));
         _view.UpdateLayout();
         _model.Warm();
+        if (!HasFilm || !_blur!.PrepareFilm()) _hasFilm = false;
     }
 
     public void Dismiss()
@@ -139,6 +163,7 @@ internal sealed partial class StartMenuWindow : Window
     {
         if (_moving && _to == (scale, opacity, drop)) return;
         (_from, _to) = (Pose, (scale, opacity, drop));
+        if (_model.IsAnimated && _from != _to && StartFilm()) return;
         _clock.Reset(); // Só começa a contar no primeiro quadro: uma abertura demorada não corta o começo do movimento.
         if (_moving) return;
         if (!_model.IsAnimated || _from == _to)
@@ -164,15 +189,158 @@ internal sealed partial class StartMenuWindow : Window
             return;
         }
 
-        // Rápido no começo e cada vez mais devagar até parar. A imagem aparece antes de o tamanho terminar.
-        var moved = opening ? 1 - Math.Pow(1 - at, 4) : at * at;
-        var shown = opening ? 1 - Math.Pow(1 - Math.Min(1, at / 0.6), 2) : at;
-        Draw(_from.Scale + (_to.Scale - _from.Scale) * moved, _from.Opacity + (_to.Opacity - _from.Opacity) * shown, _from.Drop + (_to.Drop - _from.Drop) * moved);
+        var (scale, opacity, drop) = Between(at);
+        Draw(scale, opacity, drop);
+    }
+
+    /// <summary>Rápido no começo e cada vez mais devagar até parar. A imagem aparece antes de o tamanho terminar.</summary>
+    private (double Scale, double Opacity, double Drop) Between(double at)
+    {
+        var opening = _to.Opacity > 0;
+        var moved = (opening ? Curve.Arrive : Curve.Depart).At(at);
+        var shown = opening ? Curve.Appear.At(at / Appearing) : at;
+        return (_from.Scale + (_to.Scale - _from.Scale) * moved, _from.Opacity + (_to.Opacity - _from.Opacity) * shown, _from.Drop + (_to.Drop - _from.Drop) * moved);
+    }
+
+    private (double Scale, double Opacity, double Drop) Along() => Between(Math.Min(1, _clock.Elapsed.TotalMilliseconds / (_to.Opacity > 0 ? OpenMs : CloseMs)));
+
+    /// <summary>Entrega o movimento ao compositor. Falso quando ele não está disponível: a própria janela se move.</summary>
+    private bool StartFilm()
+    {
+        if (!HasFilm || _blur is null || (_moving && !_filming)) return false;
+        var started = Stopwatch.GetTimestamp();
+        try
+        {
+            if (!_filming)
+            {
+                if (!_blur.PrepareFilm()) throw new InvalidOperationException("sem placa de vídeo");
+                Expose();
+                Shoot();
+                PoseBlur();
+            }
+
+            var opening = _to.Opacity > 0;
+            var length = opening ? OpenMs : CloseMs;
+            _blur.Play(_to.Scale, _grow.CenterX * _screen.Scale, _grow.CenterY * _screen.Scale, _to.Opacity, _to.Drop * _screen.Scale, length, opening ? Curve.Arrive : Curve.Depart, opening ? Curve.Appear : Even, opening ? Appearing : 1);
+            (_filming, _moving) = (true, true);
+            _view.Opacity = 0;
+            _stage.Background = Catcher;
+            _clock.Restart();
+            _end.Interval = TimeSpan.FromMilliseconds(length + 20);
+            _end.Stop();
+            _end.Start();
+            LastFilm = Stopwatch.GetElapsedTime(started);
+            return true;
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException or ArgumentException or InvalidOperationException or OutOfMemoryException)
+        {
+            LocalLog.Warn($"O movimento do menu voltou para a própria janela: {e.Message}");
+            (_hasFilm, _filming, _moving) = (false, false, false);
+            _end.Stop();
+            Expose();
+            if (_hasBlur) foreach (var key in Glasses) _view.Resources.Remove(key);
+            try
+            {
+                _blur.DropFilm();
+            }
+            catch (COMException failed)
+            {
+                DropBlur(failed);
+            }
+
+            Draw(_from.Scale, _from.Opacity, _from.Drop);
+            return false;
+        }
+    }
+
+    /// <summary>A janela inteira, no lugar e no tamanho finais.</summary>
+    private void Expose()
+    {
+        Forget();
+        (_grow.ScaleX, _grow.ScaleY, _rise.Y) = (1, 1, 0);
+        (_stage.Opacity, _view.Opacity, _stage.Background) = (1, 1, _behind);
+    }
+
+    /// <summary>Uma imagem do menu como ele está agora, desenhada uma vez para o movimento inteiro.</summary>
+    private void Shoot()
+    {
+        _view.UpdateLayout();
+        var scale = _screen.Scale;
+        int width = Math.Max(1, (int)Math.Round(_view.ActualWidth * _zoom.ScaleX * scale)), height = Math.Max(1, (int)Math.Round(_view.ActualHeight * _zoom.ScaleY * scale));
+        var radius = StartMenuView.RadiusOf(_model.Style) * _zoom.ScaleX * scale;
+        // O fundo fica com o compositor também depois do movimento: a troca pela janela de verdade não escurece nada.
+        if (_hasBlur && !_blur!.HasGround) foreach (var key in Glasses) _view.Resources.Remove(key);
+        var ground = IsFull ? _behind : _hasBlur && !_blur!.HasGround ? (Brush)_view.FindResource(StartMenuView.GlassOf(_model.Style)) : _groundOf;
+        if (ground is not null && (!_blur!.HasGround || ground != _groundOf || _groundSize != (width, height, radius)))
+        {
+            var grow = IsFull ? 4 : 1; // O papel de parede já vem desfocado e reduzido.
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen()) dc.DrawRoundedRectangle(ground, null, new Rect(0, 0, (width + grow - 1) / grow, (height + grow - 1) / grow), radius, radius);
+            Render(visual, (width + grow - 1) / grow, (height + grow - 1) / grow, 96, (pixels, w, h) => _blur!.LoadGround(pixels, w, h, grow, still: IsFull));
+            (_groundOf, _groundSize) = (ground, (width, height, radius));
+            if (_hasBlur) foreach (var key in Glasses) _view.Resources[key] = Catcher;
+            _view.UpdateLayout();
+        }
+
+        Render(_view, width, height, 96 * scale, _blur!.Load);
+    }
+
+    private static void Render(Visual visual, int width, int height, double dpi, Action<byte[], int, int> use)
+    {
+        var picture = new RenderTargetBitmap(width, height, dpi, dpi, PixelFormats.Pbgra32);
+        picture.Render(visual);
+        var pixels = ArrayPool<byte>.Shared.Rent(width * height * 4);
+        try
+        {
+            picture.CopyPixels(pixels, width * 4, 0);
+            use(pixels, width, height);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(pixels);
+        }
+    }
+
+    /// <summary>
+    /// A janela de verdade volta a aparecer, igual e no mesmo lugar da imagem. A imagem só sai depois que a janela já está na tela: nunca há
+    /// um instante sem nenhuma das duas.
+    /// </summary>
+    private void EndFilm()
+    {
+        _end.Stop();
+        _filming = false;
+        Expose();
+        _framesLeft = 3;
+        CompositionTarget.Rendering += OnSwap;
+    }
+
+    private void OnSwap(object? sender, EventArgs e)
+    {
+        if (--_framesLeft > 0) return;
+        Forget();
+        try
+        {
+            _blur?.Unload();
+        }
+        catch (COMException failed)
+        {
+            DropBlur(failed);
+        }
+    }
+
+    private void Forget()
+    {
+        _framesLeft = 0;
+        CompositionTarget.Rendering -= OnSwap;
     }
 
     private void Settle()
     {
+        var filmed = _filming;
         Rest();
+        // Fechando, a janela de verdade continua invisível: ela só volta a aparecer na próxima abertura.
+        if (filmed && _to.Opacity > 0) EndFilm();
+        else if (_to.Opacity > 0) Expose();
         Draw(_to.Scale, _to.Opacity, _to.Drop);
         if (_to.Opacity > 0)
         {
@@ -192,13 +360,15 @@ internal sealed partial class StartMenuWindow : Window
     private void Rest()
     {
         if (!_moving) return;
-        _moving = false;
+        _moving = _filming = false;
+        _end.Stop();
         CompositionTarget.Rendering -= OnFrame;
         Grower.CacheMode = null;
     }
 
     private void Draw(double scale, double opacity, double drop)
     {
+        _at = (scale, opacity, drop);
         _grow.ScaleX = _grow.ScaleY = scale;
         _rise.Y = drop;
         _stage.Opacity = opacity;
@@ -231,6 +401,7 @@ internal sealed partial class StartMenuWindow : Window
     {
         base.OnClosed(e);
         Rest();
+        Forget();
         _model.Leaving -= Leave;
         _model.CloseRequested -= Dismiss;
         _view.Release();
@@ -246,7 +417,9 @@ internal sealed partial class StartMenuWindow : Window
         HwndSource.FromHwnd(_handle)!.AddHook(Hook); // Escondida, a janela ainda não tem o conteúdo ligado a ela.
         SetWindowLongPtr(_handle, ExtendedStyle, GetWindowLongPtr(_handle, ExtendedStyle) | (nint)ToolWindow);
         if (IsFull) _ = SetProp(_handle, "NonRudeHWND", 1); // Documentado: cobre o monitor sem esconder a barra de tarefas.
-        if (_blur is not null) _blur.Amount = BlurAmount;
+        if (_blur is null) return;
+        if (_hasBlur) _blur.Amount = BlurAmount;
+        if (IsFull) _ = SetProp(_blur.Handle, "NonRudeHWND", 1);
     }
 
     private void ComeForward()
@@ -271,6 +444,7 @@ internal sealed partial class StartMenuWindow : Window
             if (all.Width <= 0) all = new() { Left = area.Left, Top = area.Top, Right = area.Right, Bottom = area.Bottom };
             SetWindowPos(_handle, 0, all.Left, all.Top, all.Width, all.Height, KeepOrder | WithoutActivating);
             Aim(all.Left, all.Width, all.Height, _screen.Bottom - all.Top);
+            FollowBlur();
             return;
         }
 
@@ -323,10 +497,10 @@ internal sealed partial class StartMenuWindow : Window
 
     private void PoseBlur()
     {
-        if (_blur is null || _handle == 0) return;
+        if (_blur is null || _handle == 0 || _filming) return;
         try
         {
-            _blur.Pose(_grow.ScaleX, _grow.CenterX * _screen.Scale, _grow.CenterY * _screen.Scale, _stage.Opacity, _rise.Y * _screen.Scale);
+            _blur.Pose(_at.Scale, _grow.CenterX * _screen.Scale, _grow.CenterY * _screen.Scale, _at.Opacity, _at.Drop * _screen.Scale);
         }
         catch (Exception e) when (e is COMException or InvalidCastException or ArgumentException)
         {
@@ -339,7 +513,23 @@ internal sealed partial class StartMenuWindow : Window
         LocalLog.Warn($"O desfoque do menu Iniciar parou: {e.Message}");
         _blur?.Dispose();
         _blur = null;
-        foreach (var key in new[] { "MenuGlass", "MenuDark", "MenuPanel" }) _view.Resources[key] = _view.FindResource("MenuPlain");
+        if (_filming) // Sem a imagem, o menu aparece direto no lugar.
+        {
+            Rest();
+            Expose();
+            Draw(_to.Scale, _to.Opacity, _to.Drop);
+        }
+
+        if (!_hasBlur) return;
+        _hasBlur = false;
+        foreach (var key in Glasses) _view.Resources[key] = _view.FindResource("MenuPlain");
+    }
+
+    private static SolidColorBrush Frozen(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private nint Hook(nint window, int message, nint w, nint l, ref bool handled)

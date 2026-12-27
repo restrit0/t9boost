@@ -244,8 +244,8 @@
                             <ItemsControl ItemsSource="{Binding Cities}" Focusable="False">
                                 <ItemsControl.ItemTemplate><DataTemplate><Button Style="{StaticResource Link}" HorizontalAlignment="Left" Command="{Binding DataContext.ChooseCityCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"><TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Region, Mode=OneWay}" /></TextBlock></Button></DataTemplate></ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <WrapPanel Margin="0,4,0,0"><Button Style="{StaticResource Link}" Content="Esquecer a cidade" Command="{Binding ForgetCityCommand}" /><Button Style="{StaticResource Link}" Content="Dados: Open-Meteo.com (CC BY 4.0)" Command="{Binding OpenWeatherSourceCommand}" /></WrapPanel>
-                            <TextBlock Style="{StaticResource Caption}" Margin="2,4,0,0" Text="Só o nome buscado e as coordenadas da cidade são enviados ao serviço." />
+                            <WrapPanel Margin="0,4,0,0"><Button Style="{StaticResource Link}" Content="Reconhecer sozinho" Command="{Binding FindCityCommand}" /><Button Style="{StaticResource Link}" Content="Esquecer a cidade" Command="{Binding ForgetCityCommand}" /><Button Style="{StaticResource Link}" Content="Dados: Open-Meteo.com (CC BY 4.0)" Command="{Binding OpenWeatherSourceCommand}" /></WrapPanel>
+                            <TextBlock Style="{StaticResource Caption}" Margin="2,4,0,0" TextWrapping="Wrap" Text="Só o nome buscado e as coordenadas da cidade são enviados ao serviço. A sua posição exata nunca sai do computador." />
                         </StackPanel>
                                         <Grid Margin="0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                             <TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" VerticalAlignment="Center" Text="Monitor" />

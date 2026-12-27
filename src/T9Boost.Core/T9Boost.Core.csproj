@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Updates\sigstore-trusted-root.json" LogicalName="sigstore-trusted-root.json" />
+    <EmbeddedResource Include="Widgets\Dados\cidades.gz" LogicalName="cidades.gz" />
     <InternalsVisibleTo Include="T9Boost.Core.Tests" />
   </ItemGroup>
 </Project>

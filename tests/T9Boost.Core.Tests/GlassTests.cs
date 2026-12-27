@@ -486,34 +486,24 @@ public sealed class GlassTests
     }
 
     [Fact]
-    public void O_ajuste_de_um_modulo_so_troca_uma_letra_de_cada_nome()
+    public void O_modulo_da_barra_que_vem_no_aplicativo_e_o_do_catalogo()
     {
-        var edit = GlassCatalog.TaskbarZoom.Edit!;
-        Assert.Equal(["WidgetsButton", "AugmentedEntryPointButton"], edit.Unseen); // Só a previsão do tempo.
-        var original = System.Text.Encoding.Unicode.GetBytes("StartButton WidgetsButton SearchButton AugmentedEntryPointButton");
-        Assert.Equal("StartButton -idgetsButton SearchButton -ugmentedEntryPointButton", System.Text.Encoding.Unicode.GetString((edit with { Patches = [] }).Apply(original, false)));
-        Assert.Throws<InvalidOperationException>(() => edit.Apply(System.Text.Encoding.Unicode.GetBytes("WidgetsButton"), false));
-        Assert.Throws<InvalidOperationException>(() => edit.Apply([.. original, .. original], false));
+        var module = GlassCatalog.TaskbarZoom;
+        var folder = Path.Combine(Root(), "src", "T9Boost.Windows", "Glass", "Modulos");
+        foreach (var arm in new[] { false, true })
+            Assert.Equal(module.Sha256(arm), Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(folder, arm ? "barra-arm64.dll" : "barra-64.dll")))));
 
         // Os arquivos das versões anteriores têm outro nome e são retirados, mesmo com o módulo ainda em uso.
-        var before = GlassCatalog.Retired.Where(m => m.Id == GlassCatalog.TaskbarZoom.Id).ToList();
-        Assert.Equal(3, before.Append(GlassCatalog.TaskbarZoom).Select(m => m.FileName).Distinct().Count());
-        Assert.Same(GlassCatalog.TaskbarZoom, GlassCatalog.Find(before[0].Id));
-    }
+        var before = GlassCatalog.Retired.Where(m => m.Id == module.Id).ToList();
+        Assert.Equal(4, before.Append(module).Select(m => m.FileName).Distinct().Count());
+        Assert.Same(module, GlassCatalog.Find(before[0].Id));
+        Assert.Single(GlassCatalog.Modules, m => m.Build is not null);
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void A_correcao_de_um_modulo_so_muda_o_trecho_do_proprio_processador(bool arm64)
-    {
-        var edit = GlassCatalog.TaskbarZoom.Edit! with { Unseen = [] };
-        var original = new byte[400_000];
-        var changed = edit.Apply(original, arm64);
-        var expected = new byte[original.Length];
-        foreach (var patch in edit.Patches.Where(p => p.Arm64 == arm64)) Convert.FromHexString(patch.Bytes).CopyTo(expected, patch.Offset);
-        Assert.Equal(expected, changed);
-        Assert.NotEqual(original, changed);
-        Assert.NotEqual(edit.Apply(original, !arm64), changed);
-        Assert.Throws<InvalidOperationException>(() => edit.Apply(new byte[100], arm64));
+        static string Root()
+        {
+            var folder = new DirectoryInfo(AppContext.BaseDirectory);
+            while (!File.Exists(Path.Combine(folder!.FullName, "T9Boost.slnx"))) folder = folder.Parent;
+            return folder.FullName;
+        }
     }
 }

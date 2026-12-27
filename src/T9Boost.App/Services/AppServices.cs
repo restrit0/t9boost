@@ -123,6 +123,9 @@ public sealed class AppServices : IDisposable
 
     /// <summary>Menus Iniciar do T9Boost. Criados junto com a interface.</summary>
     public StartMenu.StartMenuController StartMenu { get; internal set; } = null!;
+
+    /// <summary>Reconhece a cidade da previsão do tempo. Criado junto com a interface.</summary>
+    public CityFinder City { get; internal set; } = null!;
     public UpdateService Updates => _updates.Value;
     public UpdateMarker UpdateMarker { get; }
 

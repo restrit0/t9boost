@@ -18,13 +18,13 @@ public sealed unsafe partial class BackdropWindow : IDisposable
     // Identificadores e posições dos métodos conferidos nos metadados e cabeçalhos do SDK do Windows 10.0.22621.
     private static readonly Guid Compositor = new("b403ca50-7f8c-4e83-985f-cc45060036d8"), Compositor2 = new("735081dc-5e24-45da-a38f-e32cc349a9a0"), Compositor7 = new("d3483fad-9a12-53ba-bfc8-88b7ff7977c6"),
         DesktopInterop = new("29e691fa-4567-4dca-b319-d0f207eb6807"), Target = new("a1bea8ba-d726-4663-8129-6b5e7927ffa6"), VisualId = new("117e202d-a859-4c89-873b-c2aa566788e3"),
-        SpriteId = new("08e05581-1ad1-4f97-9757-402d76e4233b"), Brush = new("ab0d7608-30c0-40e9-b568-b60a6bd1fb46"), Clip = new("1ccd2a52-cfc7-4ace-9983-146bb8eb6a3c"), Closable = new("30d5a829-7fa4-4026-83bb-d75bae4ea99e"),
+        ContainerId = new("02f6bc74-ed20-4773-afe6-d49b4a93db32"), SpriteId = new("08e05581-1ad1-4f97-9757-402d76e4233b"), Brush = new("ab0d7608-30c0-40e9-b568-b60a6bd1fb46"), Clip = new("1ccd2a52-cfc7-4ace-9983-146bb8eb6a3c"), Closable = new("30d5a829-7fa4-4026-83bb-d75bae4ea99e"),
         EffectBrush = new("bf7f795e-83cc-44bf-a447-3e3c071789ec"), SourceParameters = new("b3d9f276-aba3-4724-acf3-d0397464db1c"), EffectSource = new("2d8f9ddc-4339-4eb9-9216-f9deb75658a2");
 
     /// <summary>Exigida pelo compositor nesta linha. Fica até o fim do aplicativo.</summary>
     [ThreadStatic] private static nint _queue;
 
-    private nint _window, _compositor, _target, _visual;
+    private nint _window, _compositor, _target, _root, _moving, _visual;
     private (int Width, int Height, float Radius, float Scale) _shape;
     private (float Scale, float X, float Y, float Opacity, float Drop) _pose = (1, 0, 0, 1, 0);
     private float _amount = -1;
@@ -84,22 +84,22 @@ public sealed unsafe partial class BackdropWindow : IDisposable
     public void Pose(double scale, double x, double y, double opacity, double drop = 0)
     {
         var pose = ((float)scale, (float)x, (float)y, (float)opacity, (float)drop);
-        if (_visual == 0 || _pose == pose) return;
+        if (_visual == 0 || (_pose == pose && !_playing)) return;
+        Rest();
         _pose = pose;
-        ApplyPose();
-        Check(((delegate* unmanaged[Stdcall]<nint, float, int>)Method(_visual, 23))(_visual, _pose.Opacity));
-    }
-
-    private void ApplyPose()
-    {
-        var (scale, x, y, _, drop) = _pose;
-        Check(((delegate* unmanaged[Stdcall]<nint, Vector3, int>)Method(_visual, 34))(_visual, new(_shape.Scale * scale, _shape.Scale * scale, 1)));
-        Check(((delegate* unmanaged[Stdcall]<nint, Vector3, int>)Method(_visual, 21))(_visual, new(x * (1 - scale), (y * (1 - scale)) + drop, 0)));
+        var (size, left, top, shade, below) = _pose;
+        Check(((delegate* unmanaged[Stdcall]<nint, Vector3, int>)Method(_moving, 34))(_moving, new(size, size, 1)));
+        Check(((delegate* unmanaged[Stdcall]<nint, Vector3, int>)Method(_moving, 21))(_moving, new(left * (1 - size), (top * (1 - size)) + below, 0)));
+        // Em cada parte, e não no conjunto: dentro de um conjunto translúcido o desfoque não enxerga o que está atrás da janela.
+        SetOpacity(_visual, shade);
+        if (_film.Shown) SetOpacity(_film.Sprite, shade);
+        if (_ground.Shown) SetOpacity(_ground.Sprite, shade);
     }
 
     public void Dispose()
     {
-        foreach (var item in new[] { _target, _visual, _compositor })
+        DropFilm();
+        foreach (var item in new[] { _target, _visual, _moving, _root, _compositor })
         {
             if (item == 0) continue;
             if (Marshal.QueryInterface(item, in Closable, out var closable) >= 0)
@@ -111,7 +111,7 @@ public sealed unsafe partial class BackdropWindow : IDisposable
             Marshal.Release(item);
         }
 
-        _target = _visual = _compositor = 0;
+        _target = _visual = _moving = _root = _compositor = 0;
         if (_window != 0) _ = DestroyWindow(_window);
         _window = 0;
     }
@@ -151,19 +151,11 @@ public sealed unsafe partial class BackdropWindow : IDisposable
             Check(((delegate* unmanaged[Stdcall]<nint, nint, int, nint*, int>)Method(interop, 3))(interop, _window, 0, &created));
             _target = created;
         });
-        nint sprite;
-        Check(((delegate* unmanaged[Stdcall]<nint, nint*, int>)Method(_compositor, 22))(_compositor, &sprite));
-        try
-        {
-            _visual = Query(sprite, VisualId);
-        }
-        finally
-        {
-            Marshal.Release(sprite);
-        }
-
+        _root = AddContainer(0);
+        _moving = AddContainer(_root);
+        _visual = AddSprite(_moving, below: false);
         Check(((delegate* unmanaged[Stdcall]<nint, int, int>)Method(_visual, 11))(_visual, 1)); // Bordas suaves nos cantos.
-        Use(_target, Target, target => Check(((delegate* unmanaged[Stdcall]<nint, nint, int>)Method(target, 7))(target, _visual)));
+        Use(_target, Target, target => Check(((delegate* unmanaged[Stdcall]<nint, nint, int>)Method(target, 7))(target, _root)));
     }
 
     /// <summary>Pinta com o que está atrás da janela, passado pelo desfoque pedido.</summary>
@@ -227,8 +219,8 @@ public sealed unsafe partial class BackdropWindow : IDisposable
                 Marshal.Release(rounded);
             }
         });
+        Check(((delegate* unmanaged[Stdcall]<nint, Vector3, int>)Method(_visual, 34))(_visual, new(scale, scale, 1)));
         _shape = (pixelWidth, pixelHeight, pixelRadius, scale);
-        ApplyPose();
     }
 
     /// <summary>Dois números de ponto flutuante em oito bytes, como o Windows recebe um Vector2.</summary>

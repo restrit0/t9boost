@@ -134,7 +134,7 @@ public sealed partial class WidgetRow(WidgetKind kind) : ObservableObject
 
     public string Note { get; } = kind switch
     {
-        WidgetKind.Weather => "Pela cidade que você escolher, com dados do Open-Meteo.",
+        WidgetKind.Weather => "Da sua cidade, reconhecida pelo Windows, com dados do Open-Meteo.",
         WidgetKind.Notes => "Escreva direto na área de trabalho. Fica guardado só neste computador.",
         WidgetKind.CpuTemperature or WidgetKind.Fans => "Usa a mesma leitura do painel flutuante.",
         WidgetKind.Gpu => "Uso e temperatura.",
@@ -315,7 +315,7 @@ public sealed partial class WidgetsViewModel : PageViewModel
     private async Task ResetAll()
     {
         if (!await Ui.ConfirmAsync(new("Restaurar todos os widgets?", "Quais estão ligados, o lugar e a aparência voltam ao padrão. As anotações e a cidade são mantidas.", [], "Restaurar"))) return;
-        Services.Widgets.Save(d => new DesktopSettings { Enabled = d.Enabled, City = d.City });
+        Services.Widgets.Save(d => new DesktopSettings { Enabled = d.Enabled, City = d.City, FindsCity = d.FindsCity, IsCityFound = d.IsCityFound });
         // As janelas mudam de tamanho antes de ganharem o novo lugar.
         await _dispatcher.InvokeAsync(Services.Widgets.Arrange, DispatcherPriority.ApplicationIdle);
         Refresh();
@@ -346,7 +346,7 @@ public sealed partial class WidgetsViewModel : PageViewModel
     [RelayCommand]
     private void ChooseCity(WeatherCity city)
     {
-        Services.Widgets.Save(d => d with { City = city });
+        Services.Widgets.Save(d => d.Choose(city));
         (Cities, CityText) = ([], "");
         ShowCity();
     }
@@ -354,8 +354,23 @@ public sealed partial class WidgetsViewModel : PageViewModel
     [RelayCommand]
     private void ForgetCity()
     {
-        Services.Widgets.Save(d => d with { City = null });
+        Services.Widgets.Save(d => d.Choose(null));
         ShowCity();
+    }
+
+    /// <summary>Volta a reconhecer a cidade sozinho, no lugar da que foi escolhida.</summary>
+    [RelayCommand]
+    private async Task FindCity()
+    {
+        var before = Options.City;
+        Services.Widgets.Save(d => d with { FindsCity = true, IsCityFound = true });
+        (Cities, CityText, CityNote) = ([], "", "Perguntando ao Windows...");
+        await Services.City.FindAsync();
+        if (Services.City.State != CitySearch.Found && before is not null) Services.Widgets.Save(d => d.Choose(before));
+        ShowCity();
+        if (Services.City.State == CitySearch.Denied) CityNote = "A localização do Windows está desligada. Ligue-a na janela que abriu, junto com a permissão para aplicativos da área de trabalho.";
+        if (Services.City.State == CitySearch.Denied) CityFinder.OpenWindowsSettings();
+        if (Services.City.State == CitySearch.Unavailable) CityNote = "O Windows não informou onde este computador está. Busque a cidade pelo nome.";
     }
 
     [RelayCommand] private void OpenWeatherSource() => _ = Shell.OpenTool("https://open-meteo.com/");
@@ -381,7 +396,7 @@ public sealed partial class WidgetsViewModel : PageViewModel
         Services.Widgets.Save(row.Kind, change);
     }
 
-    private void ShowCity() => CityNote = Options.City is { } city ? $"Cidade atual: {city.Name}{(city.Region.Length > 0 ? $", {city.Region}" : "")}" : "Nenhuma cidade escolhida.";
+    private void ShowCity() => CityNote = Options.City is { } city ? $"Cidade atual: {city.Name}{(city.Region.Length > 0 ? $", {city.Region}" : "")}{(Options.IsCityFound ? " (reconhecida pelo Windows)" : "")}" : "Nenhuma cidade escolhida.";
     private void OnChanged() => _dispatcher.BeginInvoke(Refresh);
     private void OnSettings(AppSettings settings) => _dispatcher.BeginInvoke(Refresh);
 

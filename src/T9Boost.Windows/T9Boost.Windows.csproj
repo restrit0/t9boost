@@ -14,6 +14,10 @@
     <ProjectReference Include="..\T9Boost.Core\T9Boost.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Compilados por src/T9Boost.Barra/compilar.sh; o hash de cada um está em GlassCatalog. -->
+    <EmbeddedResource Include="Glass\Modulos\*.dll" LogicalName="Modulos/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="T9Boost.Windows.Tests" />
   </ItemGroup>
 </Project>

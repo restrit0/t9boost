@@ -63,7 +63,7 @@ public sealed record WidgetSettings
     private static double Fraction(double value) => double.IsFinite(value) ? Math.Clamp(value, 0, 1) : 0;
 }
 
-/// <summary>Cidade escolhida pelo usuário na busca. As coordenadas são as únicas informações enviadas ao serviço de previsão.</summary>
+/// <summary>Cidade reconhecida pelo Windows ou escolhida na busca. As coordenadas dela são as únicas informações enviadas ao serviço de previsão.</summary>
 public sealed record WeatherCity(string Name, string Region, double Latitude, double Longitude);
 
 public sealed record DesktopSettings
@@ -77,6 +77,19 @@ public sealed record DesktopSettings
     /// <summary>Os widgets já foram distribuídos na tela deste computador.</summary>
     public bool Arranged { get; init; }
     public WeatherCity? City { get; init; }
+
+    /// <summary>A cidade é reconhecida sozinha, pela localização do Windows. Escolher ou esquecer uma cidade desliga.</summary>
+    public bool FindsCity { get; init; } = true;
+
+    /// <summary>A cidade atual foi reconhecida, e não escolhida: só ela pode ser trocada sozinha.</summary>
+    public bool IsCityFound { get; init; }
+
+    public DesktopSettings Choose(WeatherCity? city) => this with { City = city, FindsCity = false, IsCityFound = false };
+    public DesktopSettings Recognize(WeatherCity city) => WantsCity ? this with { City = city, IsCityFound = true } : this;
+
+    /// <summary>Uma cidade escolhida à mão, inclusive em versões anteriores, nunca é trocada.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool WantsCity => FindsCity && (City is null || IsCityFound);
 
     /// <summary>Por nome do widget, para uma versão antiga ignorar os que não conhece.</summary>
     public IReadOnlyDictionary<string, WidgetSettings> Items { get; init; } = Enum.GetValues<WidgetKind>().ToDictionary(k => k.ToString(), Default);

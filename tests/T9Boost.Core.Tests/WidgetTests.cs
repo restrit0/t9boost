@@ -1,3 +1,4 @@
+using T9Boost.Core.Common;
 using T9Boost.Core.Performance;
 using T9Boost.Core.Persistence;
 using T9Boost.Core.Widgets;
@@ -206,5 +207,52 @@ public sealed class WidgetTests
         Assert.True(guard.Begin());
         Assert.False(guard.Begin());
         Assert.True(guard.Begin());
+    }
+
+    [Theory]
+    [InlineData(-23.5614, -46.6559, "São Paulo", "São Paulo")] // Avenida Paulista
+    [InlineData(-23.4356, -46.4731, "Guarulhos", "São Paulo")] // Aeroporto de Guarulhos
+    [InlineData(-22.9519, -43.2105, "Rio de Janeiro", "Rio de Janeiro")] // Cristo Redentor
+    [InlineData(-3.1303, -60.0234, "Manaus", "Amazonas")] // Teatro Amazonas
+    public void O_ponto_vira_a_cidade_e_a_posicao_exata_fica_no_computador(double latitude, double longitude, string name, string region)
+    {
+        var city = CityIndex.Nearest(latitude, longitude);
+        Assert.Equal((name, region), (city.Name, city.Region));
+        Assert.NotEqual((latitude, longitude), (city.Latitude, city.Longitude));
+        Assert.Equal(city, CityIndex.Nearest(latitude + 0.0004, longitude)); // Andar um quarteirão não troca de cidade.
+    }
+
+    [Fact]
+    public void Longe_de_todas_as_cidades_nenhum_nome_e_inventado()
+    {
+        var sea = CityIndex.Nearest(-30.1234, -20.5678);
+        Assert.Equal(("Perto de você", "", -30.1, -20.6), (sea.Name, sea.Region, sea.Latitude, sea.Longitude));
+    }
+
+    [Fact]
+    public void Uma_cidade_escolhida_a_mao_nunca_e_trocada_sozinha()
+    {
+        WeatherCity chosen = new("Campinas", "São Paulo", -22.9, -47.06), found = new("Osasco", "São Paulo", -23.53, -46.79), next = new("Santos", "São Paulo", -23.96, -46.33);
+        var older = new DesktopSettings { City = chosen }; // Gravado por uma versão sem o reconhecimento.
+        Assert.Equal(chosen, older.Recognize(found).City);
+        var automatic = new DesktopSettings().Recognize(found);
+        Assert.Equal((found, true), (automatic.City, automatic.IsCityFound));
+        Assert.Equal(next, automatic.Recognize(next).City);
+        Assert.Equal(chosen, automatic.Choose(chosen).Recognize(next).City);
+        Assert.Null(automatic.Choose(null).Recognize(next).City); // Quem mandou esquecer não é localizado de novo.
+    }
+
+    [Fact]
+    public void A_curva_do_movimento_comeca_e_termina_no_lugar_e_nunca_volta()
+    {
+        foreach (var curve in new[] { Curve.Arrive, Curve.Appear, Curve.Depart, new Curve(0, 0, 1, 1) })
+        {
+            Assert.Equal((0.0, 1.0), (curve.At(0), curve.At(1)));
+            var path = Enumerable.Range(0, 101).Select(i => curve.At(i / 100.0)).ToList();
+            Assert.All(path.Zip(path.Skip(1)), p => Assert.True(p.Second >= p.First - 1e-6));
+        }
+
+        Assert.Equal(0.3, new Curve(0, 0, 1, 1).At(0.3), 3);
+        Assert.True(Curve.Arrive.At(0.3) > 0.8 && Curve.Depart.At(0.3) < 0.2);
     }
 }

@@ -37,13 +37,13 @@
     { "arquivos": ["src/T9Boost.App/StartMenu/Looks.xaml"], "nivel": "visual", "areas": ["menu"] },
 
     { "arquivos": ["src/T9Boost.Windows/StartMenu/StartActions.cs"], "nivel": "critico" },
-    { "arquivos": ["src/T9Boost.App/StartMenu/*", "src/T9Boost.Core/StartMenu/*", "src/T9Boost.Windows/StartMenu/*", "src/T9Boost.App/ViewModels/StartMenuViewModel.cs"], "nivel": "visual", "areas": ["menu"] },
+    { "arquivos": ["src/T9Boost.App/StartMenu/*", "src/T9Boost.Core/StartMenu/*", "src/T9Boost.Windows/StartMenu/*", "src/T9Boost.App/ViewModels/StartMenuViewModel.cs", "src/T9Boost.App/Services/CityFinder.cs"], "nivel": "visual", "areas": ["menu"] },
     { "arquivos": ["src/T9Boost.App/Widgets/*", "src/T9Boost.Core/Widgets/*", "src/T9Boost.Windows/Desktop/*", "src/T9Boost.App/Services/WeatherService.cs"], "nivel": "visual", "areas": ["personalizacao"] },
     { "arquivos": ["src/T9Boost.Core/Cursors/CursorArt.cs", "src/T9Boost.App/ViewModels/CursorViewModel.cs"], "nivel": "visual", "areas": ["personalizacao"] },
     { "arquivos": ["src/T9Boost.App/ViewModels/IconsViewModel.cs"], "nivel": "visual", "areas": ["personalizacao", "pastas"] },
     { "arquivos": ["src/T9Boost.App/OverlayWindow.xaml.cs", "src/T9Boost.App/ViewModels/OverlayViewModel.cs", "src/T9Boost.App/Services/OverlayController.cs", "src/T9Boost.App/Services/PanelGlass.cs", "src/T9Boost.Core/Performance/OverlaySettings.cs", "src/T9Boost.Core/Glass/PanelFill.cs", "src/T9Boost.Windows/Glass/BackdropWindow.cs", "src/T9Boost.Windows/Glass/BlurEffect.cs"], "nivel": "visual", "areas": ["painel", "vidro"] },
 
-    { "arquivos": ["src/T9Boost.Windows/Glass/OwnWindhawk.cs", "src/T9Boost.Windows/Glass/WindhawkLocator.cs", "src/T9Boost.Windows/Glass/ModuleStore.cs", "src/T9Boost.Windows/Glass/GlassFiles.cs", "src/T9Boost.Core/Glass/GlassCatalog.cs"], "nivel": "critico" },
+    { "arquivos": ["src/T9Boost.Windows/Glass/OwnWindhawk.cs", "src/T9Boost.Windows/Glass/WindhawkLocator.cs", "src/T9Boost.Windows/Glass/ModuleStore.cs", "src/T9Boost.Windows/Glass/GlassFiles.cs", "src/T9Boost.Core/Glass/GlassCatalog.cs", "src/T9Boost.Windows/Glass/Modulos/*", "src/T9Boost.Barra/*"], "nivel": "critico" },
     { "arquivos": ["src/T9Boost.Core/Glass/*", "src/T9Boost.Windows/Glass/*", "src/T9Boost.App/GlassCommands.cs", "src/T9Boost.App/Services/FolderGlass.cs", "src/T9Boost.App/Services/GlassService.cs", "src/T9Boost.App/ViewModels/GlassViewModel.cs"], "nivel": "visual", "areas": ["painel", "windows"] },
     { "arquivos": ["src/T9Boost.App/ViewModels/PersonalizationViewModel.cs", "src/T9Boost.App/Controls/GlassPreview.cs"], "nivel": "visual", "areas": ["personalizacao"] },
 
