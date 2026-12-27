@@ -11,7 +11,7 @@ Barra de tarefas flutuante, transparência e desfoque na interface do Windows 11
 | Menu Iniciar e pesquisa | Windows 11 Start Menu Styler 1.8 | `StartMenuExperienceHost.exe`, `SearchHost.exe`, `SearchApp.exe` |
 | Notificações e configurações rápidas | Windows 11 Notification Center Styler 1.8 | `ShellExperienceHost.exe`, `ShellHost.exe` |
 | Menus clássicos ("Mostrar mais opções") | Explorer Translucent Menus 1.4.1 | `explorer.exe` |
-| Pasta comum, só com os [ícones trocados](ICONES.md) | Resource Redirect 1.3 | `explorer.exe` |
+| Desenho das pastas, só com os [ícones trocados](ICONES.md) | Resource Redirect 1.3 | `explorer.exe` |
 
 Os estilos são do T9Boost. Fora da barra, eles só mudam fundos. O tema WindowGlass foi avaliado, mas altera também tamanhos, margens e botões de todos os componentes.
 

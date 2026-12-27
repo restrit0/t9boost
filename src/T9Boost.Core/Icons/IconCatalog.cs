@@ -29,11 +29,6 @@ public static class IconCatalog
         ("painel", ["{26EE0668-A00A-44D7-9371-BEB064C98683}", "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}"]),
         ("inicio", ["{f874310e-b6b7-47dc-bc84-b9e6b38f5903}"]),
         ("area-de-trabalho", ["{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}"]),
-        ("documentos", ["{d3162b92-9365-467a-956b-92703aca08af}"]),
-        ("downloads", ["{088e3905-0323-4b02-9826-5d99428e115f}"]),
-        ("imagens", ["{24ad3ad4-a569-4530-98e1-ab02f9417aa8}"]),
-        ("musicas", ["{3dfdf296-dbec-4fb4-81d1-6a3438bcf4de}"]),
-        ("videos", ["{f86fa3ab-70d2-4fc7-9c99-fcbf05467f3a}"]),
     ];
 
     public static IReadOnlyList<(string Icon, string[] Extensions)> Types { get; } =
@@ -56,8 +51,12 @@ public static class IconCatalog
         ("configuracao", "Configuração"), ("comandos", "Comandos"), ("sistema", "Sistema"), ("arquivo", "Outros arquivos"),
     ];
 
-    /// <summary>Números das pastas comuns, fechada e aberta, na biblioteca de ícones do Windows (imageres.dll).</summary>
-    public static IReadOnlyList<(int Number, string Icon)> FolderResources { get; } = [(3, "pasta"), (4, "pasta")];
+    /// <summary>
+    /// As pastas, pelos números que o Windows usa na biblioteca de ícones dele (imageres.dll). Não há valor do registro do usuário que as troque:
+    /// o desenho é entregue ao Explorador pelo Windows Glass.
+    /// </summary>
+    public static IReadOnlyList<(int Number, string Icon)> FolderResources { get; } =
+        [(3, "pasta"), (4, "pasta"), (108, "musicas"), (112, "documentos"), (113, "imagens"), (183, "area-de-trabalho"), (184, "downloads"), (189, "videos")];
 
     /// <summary>Tipos que o próprio Windows registra. Um arquivo que abre em outro programa mostra o ícone desse programa, e continua assim.</summary>
     public static bool IsWindowsType(string type, string? package) =>

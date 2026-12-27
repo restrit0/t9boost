@@ -18,7 +18,7 @@ public sealed partial class IconsViewModel(AppServices services, IUserInterface 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsOn)), NotifyPropertyChangedFor(nameof(HasOthers)), NotifyPropertyChangedFor(nameof(LacksFolders)), NotifyPropertyChangedFor(nameof(StatusText)), NotifyPropertyChangedFor(nameof(StatusColor))]
     private IconCondition _condition;
 
-    /// <summary>A pasta amarela comum depende do Windows Glass: a página diz quando ela ficou de fora.</summary>
+    /// <summary>As pastas dependem do Windows Glass: a página diz quando elas ficaram de fora.</summary>
     public bool LacksFolders => IsOn && !Services.IconSwitch.HasFolders;
 
     public string FoldersNote => Services.IconSwitch.FoldersNote;

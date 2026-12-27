@@ -8,7 +8,7 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 - Nova aba **Ícones** em Aparência: um clique troca, outro **devolve os originais**. São ícones inspirados no macOS, desenhados para o T9Boost.
 - Mudam **as pastas, Este Computador, discos, Lixeira, Downloads, Documentos, Imagens, Músicas, Vídeos** e os arquivos que abrem no próprio Windows. Os seus programas continuam com os ícones deles.
-- As **pastas amarelas comuns** mudam com o Windows Glass ligado.
+- As **pastas**, inclusive Documentos e Downloads, mudam com o Windows Glass ligado.
 - Ao trocar, a barra do Windows **some por alguns segundos e volta**. A troca continua depois de reiniciar o PC.
 
 **Zoom na barra de tarefas**

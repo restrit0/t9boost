@@ -33,7 +33,6 @@ internal sealed partial class SelfTest
         var places = new (string Name, string Path, string Icon)[]
         {
             ("Este Computador", "shell:::{20D04FE0-3AEA-1069-A2D8-08002B30309D}", "computador"), ("Lixeira", "shell:::" + IconCatalog.Trash, ""), ("disco do Windows", drive, "disco-sistema"),
-            ("Documentos", "shell:Personal", "documentos"), ("Downloads", "shell:Downloads", "downloads"), ("Imagens", "shell:My Pictures", "imagens"), ("Músicas", "shell:My Music", "musicas"), ("Vídeos", "shell:My Video", "videos"),
             ("texto", Path.Combine(folder, "nota.txt"), "texto"), ("configuração", Path.Combine(folder, "ajuste.ini"), "configuracao"), ("compactado", Path.Combine(folder, "pacote.zip"), "compactado"),
         };
         var before = await ShownAsync();

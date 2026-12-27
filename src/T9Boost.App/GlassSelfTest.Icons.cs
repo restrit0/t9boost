@@ -17,7 +17,16 @@ internal sealed partial class GlassSelfTest
         foreach (var i in Enumerable.Range(1, 6)) Directory.CreateDirectory(Path.Combine(folder, $"Pasta {i}"));
         await File.WriteAllTextAsync(Path.Combine(folder, "Pasta 1", "a.txt"), "x").ConfigureAwait(false);
         var icons = AppServices.CreateIcons(_paths, new ChangeStore(new Database(_paths.DatabaseFile)));
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        foreach (var (id, number) in new[] { ("{4BD8D571-6D19-48D3-BE97-422220080E43}", 108), ("{FDD39AD0-238F-46AF-ADB4-6C85480369C7}", 112), ("{33E28130-4E1E-4676-835A-98395C3BC3BB}", 113), ("{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}", 183), ("{374DE290-123F-4565-9164-39C4925E467B}", 184), ("{18989B1D-99B5-455B-841C-AB7C74E4DDFC}", 189) })
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\" + id);
+            Check((key?.GetValue("Icon") as string)?.EndsWith($"imageres.dll,-{number}", StringComparison.OrdinalIgnoreCase) == true, $"o Windows usa o ícone {number} em {key?.GetValue("Name")} ({key?.GetValue("Icon")})");
+        }
+
         var before = await FolderColorsAsync(folder).ConfigureAwait(false);
+        var ownBefore = await FolderColorsAsync(profile).ConfigureAwait(false);
+        await PhotoAsync("barra-pastas-pessoais-original").ConfigureAwait(false);
 
         icons.Apply();
         var reading = await _manager.ApplyAsync(_settings with { FolderIcons = true }, null, default).ConfigureAwait(false);
@@ -32,6 +41,9 @@ internal sealed partial class GlassSelfTest
         var changed = await FolderColorsAsync(folder).ConfigureAwait(false);
         Check(changed.Yellow < before.Yellow / 4 && changed.Blue > before.Blue + (before.Yellow / 3), $"a pasta comum é a do T9Boost ({before} para {changed})");
         await PhotoAsync("barra-icones-trocados").ConfigureAwait(false);
+        var ownChanged = await FolderColorsAsync(profile).ConfigureAwait(false);
+        await PhotoAsync("barra-pastas-pessoais-trocadas").ConfigureAwait(false);
+        Check(ownChanged.Yellow < ownBefore.Yellow / 4 && ownChanged.Blue > ownBefore.Blue + 8000, $"as pastas pessoais são as do T9Boost ({ownBefore} para {ownChanged})");
         ExpectActive(_manager.Read(_settings), "o Windows Glass continua depois de recarregar o Explorador");
 
         icons.Restore();
@@ -60,7 +72,7 @@ internal sealed partial class GlassSelfTest
         await Task.Delay(3500).ConfigureAwait(false);
         foreach (var window in shell.Windows())
         {
-            if (((string?)window.LocationURL)?.Contains("Pastas%20comuns", StringComparison.Ordinal) != true) continue;
+            if ((string?)window.LocationURL is not { Length: > 0 } address || !string.Equals(new Uri(address).LocalPath, folder, StringComparison.OrdinalIgnoreCase)) continue;
             window.Document.CurrentViewMode = 1;
             window.Document.IconSize = 96;
         }
