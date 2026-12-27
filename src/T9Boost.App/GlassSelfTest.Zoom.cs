@@ -89,14 +89,15 @@ internal sealed partial class GlassSelfTest
             foreach (var id in targets)
             {
                 Rect area;
+                string behind;
                 int risenHere;
                 var tries = 0;
                 do
                 {
-                    // Um programa da máquina que abre ou fecha recentraliza a barra: a medida só vale com o botão no mesmo lugar do começo ao fim.
+                    // Um programa da máquina que abre ou fecha recentraliza a barra ou cobre a janela de trás: a medida só vale com os dois iguais do começo ao fim.
                     await LeaveAsync().ConfigureAwait(false);
                     await Task.Delay(1200).ConfigureAwait(false);
-                    area = Place(id);
+                    (area, behind) = (Place(id), Behind(Place(id), bar.Top));
                     var calm = Around(area, bar.Top, bar.Bottom);
                     await HoverAsync(area).ConfigureAwait(false);
                     Save(Around(area, bar.Top, bar.Bottom), $"{name}-{id}", 3);
@@ -104,7 +105,7 @@ internal sealed partial class GlassSelfTest
                     var hovered = Around(area, bar.Top, bar.Bottom);
                     risenHere = calm.Changed(hovered, new((int)(area.Left + (area.Width / 2)) - hovered.Left - 10, hovered.Height - height - 5, 20, 5));
                 }
-                while (Place(id) != area && ++tries < 5);
+                while ((Place(id) != area || Behind(area, bar.Top) != behind) && ++tries < 5);
                 _measures[$"{name}_{id}"] = $"{risenHere} de 100 pontos logo acima da barra, botão {area}, {tries + 1} medida(s)";
                 if (id == "WidgetsButton") Check(risenHere == 0, $"{name}: a previsão do tempo não salta da barra ({risenHere} pontos)");
                 else if (dock.Zoom == maximum) Check(risenHere > 60, $"{name}: o Iniciar continua com o zoom ({risenHere} pontos)");
@@ -196,6 +197,9 @@ internal sealed partial class GlassSelfTest
     /// <summary>O que a barra mostra e as janelas logo acima dela. A janela do zoom não recebe cliques e por isso nunca aparece aqui: um resto dela não passa por mudança de cena.</summary>
     private static string Scene(Rect button, int top) => $"{Button()} {Shown()} "
         + string.Join(",", from x in Enumerable.Range(-4, 9) from y in new[] { 5, 30, 55 } select GetAncestor(WindowFromPoint(new() { X = Math.Max(0, (int)(button.Left + (button.Width / 2)) + (x * 30)), Y = top - y }), 2));
+
+    /// <summary>As janelas encostadas na barra, em cima do botão. O nome que o Windows mostra fica acima delas, e a janela do zoom não recebe cliques.</summary>
+    private static string Behind(Rect button, int top) => string.Join(",", Enumerable.Range(-1, 3).Select(x => GetAncestor(WindowFromPoint(new() { X = (int)(button.Left + (button.Width / 2)) + (x * 10), Y = top - 3 }), 2)));
 
     private static string Shown() => string.Join(",", Buttons().Order(StringComparer.Ordinal));
 

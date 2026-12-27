@@ -146,13 +146,22 @@ internal sealed partial class SelfTest
 
     private async Task ClickStartAsync(StartStyle style)
     {
-        foreach (var open in new[] { true, false })
+        var turns = 0;
+        for (var open = true; ; open = false)
         {
             Expect(await HoverStartAsync(), "O botão Iniciar não foi encontrado parado na barra.");
+            if (!open && Menu.Window is { IsOpen: false } && turns++ < 3)
+            {
+                // Um programa da própria máquina abriu por cima e o menu fechou, como deve: começa de novo pelo clique que abre.
+                _measures[$"menu_{style}_clique_interrompido_{turns}"] = Front();
+                open = true;
+            }
+
             mouse_event(0x0002, 0, 0, 0, 0);
             mouse_event(0x0004, 0, 0, 0, 0);
             await Task.Delay(900);
             Expect(Menu.Window is { } window && window.IsOpen == open && !IsOriginalInFront(), $"{style}: o clique em Iniciar não {(open ? "abriu" : "fechou")} o menu ({Front()}).");
+            if (!open) break;
         }
 
         SetCursorPos(300, 200);

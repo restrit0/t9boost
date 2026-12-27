@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using T9Boost.App.Controls;
+using T9Boost.App.Services;
 using T9Boost.Core.StartMenu;
 using T9Boost.Windows;
 using T9Boost.Windows.StartMenu;
@@ -18,7 +19,7 @@ public sealed class StartMenuView : ContentControl
     private StartEntry? _pressed;
     private ContextMenu? _menu;
     private ToolTip? _tip;
-    private Point _still;
+    private (int X, int Y) _still;
 
     /// <summary>O aviso de que um nome vai aparecer não sobe até o menu: ele é recebido no próprio quadro.</summary>
     static StartMenuView() => EventManager.RegisterClassHandler(typeof(Button), ToolTipService.ToolTipOpeningEvent, new ToolTipEventHandler((sender, e) =>
@@ -184,15 +185,18 @@ public sealed class StartMenuView : ContentControl
     /// <summary>O nome inteiro só aparece quando está cortado, e só depois que o mouse anda: o menu pode abrir ou mudar embaixo dele.</summary>
     private void OnTip(Button tile, ToolTip tip, ToolTipEventArgs e)
     {
-        if (Mouse.GetPosition(this) != _still && All<TextBlock>(tile).Any(IsCut)) _tip = tip;
+        if (Pointer() != _still && All<TextBlock>(tile).Any(IsCut)) _tip = tip;
         else e.Handled = true;
     }
 
     private void HideTip()
     {
         if (_tip is { } tip) tip.IsOpen = false;
-        (_tip, _still) = (null, Mouse.GetPosition(this));
+        (_tip, _still) = (null, Pointer());
     }
+
+    /// <summary>Lugar na tela: em relação ao menu, ele mudaria sozinho enquanto a janela é posicionada.</summary>
+    private static (int X, int Y) Pointer() => WindowInterop.GetCursorPos(out var at) ? (at.X, at.Y) : default;
 
     private static bool IsCut(TextBlock text)
     {
