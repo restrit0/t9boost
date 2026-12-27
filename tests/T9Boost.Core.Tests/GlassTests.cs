@@ -1,3 +1,4 @@
+using System.Globalization;
 using T9Boost.Core.Glass;
 using T9Boost.Core.Persistence;
 using Xunit;
@@ -66,7 +67,7 @@ public sealed class GlassTests
     [Fact]
     public void Cada_componente_tem_um_modulo_de_aparencia_e_so_a_barra_tem_o_de_altura()
     {
-        Assert.All(All, p => Assert.Single(GlassCatalog.Modules, m => m != GlassCatalog.TaskbarSize && m.Parts.Contains(p)));
+        Assert.All(All, p => Assert.Single(GlassCatalog.Modules, m => !GlassCatalog.IsOptional(m) && m.Parts.Contains(p)));
         Assert.Equal([GlassPart.Taskbar], GlassCatalog.TaskbarSize.Parts);
         Assert.Equal(GlassCatalog.Taskbar, GlassCatalog.For(GlassPart.Taskbar));
     }
@@ -209,7 +210,7 @@ public sealed class GlassTests
         var levels = Enum.GetValues<GlassLevel>().Select(GlassPlan.Strength).ToList();
         Assert.True(levels[0].Tint > levels[1].Tint && levels[1].Tint > levels[2].Tint);
         Assert.True(levels[0].Blur < levels[1].Blur && levels[1].Blur < levels[2].Blur);
-        var tint = GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true).Single().Settings.Single(s => s.Name == "styleConstants[0]").Value;
+        var tint = GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true).First().Settings.Single(s => s.Name == "styleConstants[0]").Value;
         Assert.Contains("TintOpacity=\"0.75\"", tint, StringComparison.Ordinal); // Ponto decimal, qualquer que seja o idioma.
     }
 
@@ -241,7 +242,7 @@ public sealed class GlassTests
     [Fact]
     public void Os_estilos_so_mudam_fundos_e_sao_numerados_em_sequencia()
     {
-        foreach (var plan in GlassPlan.Build(GlassLevel.Intense, All, true).Where(p => p.Module != GlassCatalog.Menus))
+        foreach (var plan in GlassPlan.Build(GlassLevel.Intense, All, true).Where(p => p.Module != GlassCatalog.Menus && !GlassCatalog.IsOptional(p.Module)))
         {
             var styles = plan.Settings.Where(s => s.Name.EndsWith(".styles[0]", StringComparison.Ordinal)).ToList();
             Assert.Equal(Enumerable.Range(0, styles.Count).Select(i => $"controlStyles[{i}].styles[0]"), styles.Select(s => s.Name));
@@ -255,7 +256,7 @@ public sealed class GlassTests
     {
         var tokens = GlassPlan.ToTokens(GlassLevel.Balanced, [GlassPart.Taskbar, GlassPart.Explorer], dark: false);
         Assert.Equal(["Balanced", "light", "Explorer", "Taskbar"], tokens);
-        Assert.Equal(["windows-11-file-explorer-styler", "windows-11-taskbar-styler"], GlassPlan.FromTokens(tokens)!.Select(p => p.Module.Id));
+        Assert.Equal(["windows-11-file-explorer-styler", "windows-11-taskbar-styler", "taskbar-dock-animation"], GlassPlan.FromTokens(tokens)!.Select(p => p.Module.Id));
         foreach (var invalid in new[] { "", "Balanced", "Balanced,light", "balanced,light,Taskbar", "1,light,Taskbar", "Balanced,azul,Taskbar", "Balanced,light,cs2.exe", "Balanced,light,0", @"Balanced,light,..\x", "Balanced,light,Taskbar,Taskbar" })
             Assert.Null(GlassPlan.FromTokens(invalid.Split(',')));
     }
@@ -263,22 +264,22 @@ public sealed class GlassTests
     [Fact]
     public void A_barra_flutuante_vai_e_volta_no_pedido_e_recusa_valores_fora_dos_limites()
     {
-        var dock = new DockSettings { Height = 60, IconSize = 32, Spacing = 20, Opacity = 30, Blur = 25, Radius = 24, Bottom = 12, TrayGap = 16, Side = 10, Padding = 6, Hidden = TaskbarItems.Search | TaskbarItems.Widgets, Tray = TrayPlacement.Beside };
+        var dock = new DockSettings { Height = 60, IconSize = 32, Spacing = 20, Opacity = 30, Blur = 25, Radius = 24, Bottom = 12, TrayGap = 16, Side = 10, Padding = 6, Zoom = 50, Hidden = TaskbarItems.Search | TaskbarItems.Widgets, Tray = TrayPlacement.Beside };
         var tokens = GlassPlan.ToTokens(GlassLevel.Light, [GlassPart.Taskbar], dark: true, dock);
-        Assert.Equal(["Light", "dark", "Taskbar", "dock-Dock-Beside-1-5-60-32-20-30-25-24-12-16-10-6"], tokens);
+        Assert.Equal(["Light", "dark", "Taskbar", "dock-Dock-Beside-1-5-60-32-20-30-25-24-12-16-10-6-50"], tokens);
         Assert.Equal(dock, DockSettings.FromToken(tokens[^1]));
-        Assert.Equal([GlassCatalog.Taskbar, GlassCatalog.TaskbarSize], GlassPlan.FromTokens(tokens)!.Select(p => p.Module));
-        Assert.Equal([GlassCatalog.Taskbar], GlassPlan.FromTokens([.. tokens, "original-height"])!.Select(p => p.Module));
-        Assert.Equal([GlassCatalog.Taskbar], GlassPlan.FromTokens(tokens, resized: false)!.Select(p => p.Module));
+        Assert.Equal([GlassCatalog.Taskbar, GlassCatalog.TaskbarSize, GlassCatalog.TaskbarZoom], GlassPlan.FromTokens(tokens)!.Select(p => p.Module));
+        Assert.Equal([GlassCatalog.Taskbar, GlassCatalog.TaskbarZoom], GlassPlan.FromTokens([.. tokens, "original-height"])!.Select(p => p.Module));
+        Assert.Equal([GlassCatalog.Taskbar, GlassCatalog.TaskbarZoom], GlassPlan.FromTokens(tokens, resized: false)!.Select(p => p.Module));
         var full = dock with { Mode = TaskbarMode.Transparent, Enabled = false };
         Assert.Equal(full, DockSettings.FromToken(GlassPlan.ToTokens(GlassLevel.Light, [GlassPart.Taskbar], true, full)[^1]));
-        Assert.Equal([GlassCatalog.Taskbar], GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, full).Select(p => p.Module));
+        Assert.Equal([GlassCatalog.Taskbar, GlassCatalog.TaskbarZoom], GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, full).Select(p => p.Module));
         Assert.Equal(["Light", "dark", "Explorer"], GlassPlan.ToTokens(GlassLevel.Light, [GlassPart.Explorer], true, dock));
         foreach (var invalid in new[]
         {
-            "dock-Beside-60-32-20-30-25-24-12-16", "dock-Dock-Beside-1-5-600-32-20-30-25-24-12-16-10-6", "dock-0-Beside-1-5-60-32-20-30-25-24-12-16-10-6", "dock-Dock-Beside-1-5-60-32-20-30-25-24-12-16-10-+6",
-            "dock-Dock-Beside-1-5-60-32-20-30-25-24-12-16-10-6-1", "dock-Dock-Beside-2-5-60-32-20-30-25-24-12-16-10-6", "dock-Dock-Beside-0-5-60-32-20-30-25-24-12-16-10-6", "dock-Dock-Beside-1-16-60-32-20-30-25-24-12-16-10-6",
-            "dock-Dock-Beside-1-5-40-40-20-30-25-20-12-16-10-6", "dock-Dock-Beside-1-05-60-32-20-30-25-24-12-16-10-6",
+            "dock-Beside-60-32-20-30-25-24-12-16", "dock-Dock-Beside-1-5-600-32-20-30-25-24-12-16-10-6-50", "dock-0-Beside-1-5-60-32-20-30-25-24-12-16-10-6-50", "dock-Dock-Beside-1-5-60-32-20-30-25-24-12-16-10-6-+50", "dock-Dock-Beside-1-5-60-32-20-30-25-24-12-16-10-6", "dock-Dock-Beside-1-5-60-32-20-30-25-24-12-16-10-6-90",
+            "dock-Dock-Beside-1-5-60-32-20-30-25-24-12-16-10-6-50-1", "dock-Dock-Beside-2-5-60-32-20-30-25-24-12-16-10-6-50", "dock-Dock-Beside-0-5-60-32-20-30-25-24-12-16-10-6-50", "dock-Dock-Beside-1-16-60-32-20-30-25-24-12-16-10-6-50",
+            "dock-Dock-Beside-1-5-40-40-20-30-25-20-12-16-10-6-50", "dock-Dock-Beside-1-05-60-32-20-30-25-24-12-16-10-6-50",
         })
             Assert.Null(GlassPlan.FromTokens(["Light", "dark", "Taskbar", invalid]));
         Assert.Null(GlassPlan.FromTokens(["Light", "dark", "Explorer", tokens[^1]]));
@@ -289,7 +290,7 @@ public sealed class GlassTests
     [Fact]
     public void A_barra_flutuante_ajusta_altura_icones_e_forma()
     {
-        var dock = new DockSettings { Height = 56, IconSize = 30, Spacing = 16, Bottom = 10, Radius = 20, Opacity = 35, Blur = 22 };
+        var dock = new DockSettings { Height = 56, IconSize = 30, Spacing = 16, Bottom = 10, Radius = 20, Opacity = 35, Blur = 22, Zoom = 30 };
         var plans = GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock);
         string Size(string name) => plans.Single(p => p.Module == GlassCatalog.TaskbarSize).Settings.Single(s => s.Name == name).Value;
         Assert.Equal(("70", "30", "46"), (Size("TaskbarHeight"), Size("IconSize"), Size("TaskbarButtonWidth")));
@@ -302,9 +303,31 @@ public sealed class GlassTests
         // De início só saem os fundos originais, substituídos pelo novo, e o botão de widgets do Windows, que abriria um vão na barra.
         Assert.Equal(["Rectangle#BackgroundFill", "Rectangle#BackgroundStroke", "Taskbar.AugmentedEntryPointButton#AugmentedEntryPointButton"], targets.Where(t => shape.Any(s => s.Name == t.Name.Replace(".target", ".styles[0]", StringComparison.Ordinal) && s.Value == "Visibility=Collapsed")).Select(t => t.Value.Split(" > ")[^1]).Order(StringComparer.Ordinal));
         // Sem o módulo de altura, cabe nos 48 pixels normais do Windows.
-        var original = GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock, resized: false).Single().Settings;
+        var original = GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock, resized: false).First().Settings;
         Assert.Contains(original, s => s.Value == "CornerRadius=20");
-        Assert.DoesNotContain(GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock with { Mode = TaskbarMode.Glass, Enabled = false }).Single().Settings, s => s.Name == "clickThroughTaskbar");
+        Assert.DoesNotContain(GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock with { Mode = TaskbarMode.Glass, Enabled = false }).First().Settings, s => s.Name == "clickThroughTaskbar");
+    }
+
+    [Theory]
+    [InlineData(52, 28, 40, 64, 140, 0)] // O padrão cabe na folga que a barra já tinha.
+    [InlineData(52, 28, 80, 80, 180, 16)]
+    [InlineData(44, 32, 40, 62, 140, 6)]
+    [InlineData(52, 28, 0, 64, 0, 0)]
+    public void O_zoom_nunca_corta_o_icone_no_alto_da_barra(int height, int icon, int zoom, int total, int scale, int extra)
+    {
+        var dock = new DockSettings { Height = height, IconSize = icon, Zoom = zoom };
+        var plans = GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock);
+        Assert.Equal(extra, DockStyles.ExtraAbove(dock));
+        Assert.Equal(total.ToString(CultureInfo.InvariantCulture), plans.Single(p => p.Module == GlassCatalog.TaskbarSize).Settings.Single(s => s.Name == "TaskbarHeight").Value);
+        var module = plans.SingleOrDefault(p => p.Module == GlassCatalog.TaskbarZoom);
+        Assert.Equal(zoom > 0, module is not null); // Desligado, o módulo nem é carregado.
+        if (module is null) return;
+        Assert.Equal(scale.ToString(CultureInfo.InvariantCulture), module.Settings.Single(s => s.Name == "MaxScale").Value);
+        Assert.Equal("1", module.Settings.Single(s => s.Name == "DisableBounce").Value);
+        Assert.True((height + icon) / 2.0 * scale / 100 <= total - dock.Bottom);
+        // Na altura do Windows não há folga a criar: o zoom é que diminui.
+        var original = int.Parse(GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock, resized: false).Single(p => p.Module == GlassCatalog.TaskbarZoom).Settings.Single(s => s.Name == "MaxScale").Value, CultureInfo.InvariantCulture);
+        Assert.InRange(original, 101, 135);
     }
 
     private static List<GlassSetting> Bar(DockSettings dock) => [.. GlassPlan.Build(GlassLevel.Balanced, [GlassPart.Taskbar], true, dock).First().Settings];

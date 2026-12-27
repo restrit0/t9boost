@@ -79,9 +79,11 @@ if ($Mecanismos) {
         'desktop.ini conhecidas' = { param($i) foreach ($c in $conhecidas.Keys) { $p = ($itens | Where-Object { $_ -like "$c|*" }) -replace '^[^|]*\|', ''; $a = "$p\desktop.ini"; "[.ShellClassInfo]`r`nIconResource=$i,0" | ForEach-Object { if (Test-Path -LiteralPath $a) { Remove-Item -LiteralPath $a -Force }; [IO.File]::WriteAllText($a, $_, [Text.Encoding]::Unicode) }; attrib +h +s $a; attrib +r $p } }
     }
     function Renovar {
-        Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 700
-        Remove-Item "$env:LOCALAPPDATA\IconCache.db", "$env:LOCALAPPDATA\Microsoft\Windows\Explorer\iconcache*" -Force -ErrorAction SilentlyContinue
-        if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }; Start-Sleep 4
+        $logon = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'; Set-ItemProperty $logon AutoRestartShell 0
+        Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+        Remove-Item "$env:LOCALAPPDATA\IconCache.db", "$env:LOCALAPPDATA\Microsoft\Windows\Explorer\iconcache*", "$env:LOCALAPPDATA\Microsoft\Windows\Explorer\thumbcache*" -Force -ErrorAction SilentlyContinue
+        "  sobrou da memoria: $((Get-ChildItem "$env:LOCALAPPDATA\Microsoft\Windows\Explorer" -Filter '*cache*' -Force -ErrorAction SilentlyContinue).Name -join ', ')"
+        Set-ItemProperty $logon AutoRestartShell 1; Start-Process explorer.exe; Start-Sleep 5
     }
     # Pastas comuns como o Explorador as mostra: a cor mais presente na foto da janela diz de onde veio o desenho.
     $maquina = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Shell Icons'
@@ -95,16 +97,16 @@ if ($Mecanismos) {
         $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $foto = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($foto); $g.CopyFromScreen(0, 0, 0, 0, $foto.Size); $g.Dispose()
         $cores = @{ nova = 0; amarela = 0 }
         for ($y = 0; $y -lt $b.Height; $y += 2) { for ($x = 0; $x -lt $b.Width; $x += 2) { $c = $foto.GetPixel($x, $y); if ($c.R -gt 235 -and $c.G -lt 40 -and $c.B -gt 200) { $cores.nova++ } elseif ($c.R -gt 240 -and $c.G -gt 180 -and $c.G -lt 235 -and $c.B -lt 160) { $cores.amarela++ } } }
-        "  $nome : nova $($cores.nova), amarela $($cores.amarela)"; $foto.Dispose(); $janela.Quit()
+        "  $nome : nova $($cores.nova), amarela $($cores.amarela)"
+        if ($modo[1] -eq 96) { $menor = New-Object Drawing.Bitmap $foto, 640, 480; $m = New-Object IO.MemoryStream; $menor.Save($m, [Drawing.Imaging.ImageFormat]::Jpeg); "FOTO $([Convert]::ToBase64String($m.ToArray()))"; $menor.Dispose() }
+        $foto.Dispose(); $janela.Quit(); Start-Sleep 1
     }
     $rosa = "$pasta\rosa.ico"; CriarIcone $rosa ([Drawing.Color]::FromArgb(255, 255, 0, 220))
     $formas = [ordered]@{
         'original' = { }
-        'usuario Shell Icons' = { foreach ($v in '3', '4') { Gravar "$explorador\Shell Icons" $rosa $v } }
-        'maquina Shell Icons' = { Remove-Item "$explorador\Shell Icons" -Recurse; foreach ($v in '3', '4') { Gravar $maquina $rosa $v } }
-        'maquina retirada' = { Remove-Item $maquina -Recurse }
-        'usuario Classes Folder' = { Gravar "$classes\Folder\DefaultIcon" $rosa; Gravar "$classes\Directory\DefaultIcon" $rosa }
+        'usuario Shell Icons' = { foreach ($v in '3', '4') { Gravar "$explorador\Shell Icons" "$rosa,0" $v } }
+        'maquina Shell Icons' = { Remove-Item "$explorador\Shell Icons" -Recurse; foreach ($v in '3', '4') { Gravar $maquina "$rosa,0" $v } }
     }
-    foreach ($forma in $formas.Keys) { $forma; & $formas[$forma]; Renovar; Fotografar 'detalhes 16' @(4, 16); Fotografar 'medios 48' @(1, 48); Fotografar 'grandes 96' @(1, 96) }
+    foreach ($forma in $formas.Keys) { $forma; & $formas[$forma]; Renovar; Fotografar 'detalhes 16' @(4, 16); Fotografar 'grandes 96' @(1, 96) }
     throw 'Mecanismos medidos. O ciclo do Windows Glass não precisa rodar nesta medição.'
 }
