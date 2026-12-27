@@ -98,7 +98,7 @@ internal sealed class GlassFiles(HttpClient http)
         try
         {
             await DownloadAsync(module.Address(arm), module.Sha256(arm), original, 32_000_000, cancellation).ConfigureAwait(false);
-            await File.WriteAllBytesAsync(pending, edit.Apply(await File.ReadAllBytesAsync(original, cancellation).ConfigureAwait(false)), cancellation).ConfigureAwait(false);
+            await File.WriteAllBytesAsync(pending, edit.Apply(await File.ReadAllBytesAsync(original, cancellation).ConfigureAwait(false), arm), cancellation).ConfigureAwait(false);
             if (!Matches(pending, edit.Sha256(arm))) throw new GlassException("O componente ajustado não é o esperado e foi descartado. Nada foi alterado.");
             File.Move(pending, target, overwrite: true);
         }

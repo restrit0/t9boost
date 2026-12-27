@@ -26,6 +26,16 @@ internal sealed partial class GlassSelfTest
                     if (Differs(Pixels[(y * Width) + x], other.Pixels[(y * Width) + x])) count++;
             return count;
         }
+
+        /// <summary>Diferença média de cor, para o que é sutil demais para <see cref="Changed"/>.</summary>
+        public double Drift(Picture other, Int32Rect area)
+        {
+            long sum = 0;
+            for (var y = area.Y; y < area.Y + area.Height; y++)
+                for (var x = area.X; x < area.X + area.Width; x++)
+                    for (var c = 0; c < 24; c += 8) sum += Math.Abs((int)((Pixels[(y * Width) + x] >> c) & 255) - (int)((other.Pixels[(y * Width) + x] >> c) & 255));
+            return Math.Round(sum / (3.0 * area.Width * area.Height), 1);
+        }
     }
 
     private async Task ZoomAsync()
@@ -84,6 +94,10 @@ internal sealed partial class GlassSelfTest
                 continue;
             }
 
+            // Entre um ícone e outro só haveria o quadro cinza do botão. No zoom máximo o próprio ícone chega ali.
+            var frame = Math.Max(before.Drift(after, new((before.Width / 2) - 20, before.Height - height + 6, 2, height - 12)), before.Drift(after, new((before.Width / 2) + 18, before.Height - height + 6, 2, height - 12)));
+            _measures[name + "_quadro"] = $"diferença média de {frame} em 255 ao lado do ícone";
+            if (dock.Zoom < maximum) Check(frame < 2, $"{name}: nenhum quadro aparece atrás do ícone ({frame})");
             if (dock.Zoom == maximum) Check(risen > 60, $"{name}: o ícone passa por cima da janela maximizada ({risen}% da faixa)");
             await StillAsync($"{name}: programa", Button, bar.Top, bar.Bottom).ConfigureAwait(false);
             foreach (var id in targets)

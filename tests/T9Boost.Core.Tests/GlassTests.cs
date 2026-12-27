@@ -246,7 +246,7 @@ public sealed class GlassTests
         {
             var styles = plan.Settings.Where(s => s.Name.EndsWith(".styles[0]", StringComparison.Ordinal)).ToList();
             Assert.Equal(Enumerable.Range(0, styles.Count).Select(i => $"controlStyles[{i}].styles[0]"), styles.Select(s => s.Name));
-            Assert.All(styles, s => Assert.Matches("^(Background|Fill|Visibility)(:)?=", s.Value));
+            Assert.All(styles, s => Assert.Matches("^((Background|Fill|Visibility)(:)?=|Opacity=0$)", s.Value));
             Assert.Equal("", plan.Settings.Single(s => s.Name == "theme").Value);
         }
     }
@@ -348,7 +348,11 @@ public sealed class GlassTests
         Assert.Equal(floating, bar.Any(s => s.Name == "clickThroughTaskbar"));
         // Miniaturas e excedentes continuam legíveis mesmo sem fundo na barra, e nada muda a opacidade dos ícones.
         Assert.DoesNotContain("Transparent", bar.Single(s => s.Value.StartsWith("T9Flyout=", StringComparison.Ordinal)).Value, StringComparison.Ordinal);
-        Assert.DoesNotContain(bar, s => s.Value.StartsWith("Opacity=", StringComparison.Ordinal));
+        // O quadro cinza atrás dos ícones some em todos os modos; o traço que mostra os programas abertos fica.
+        var hidden = Assert.Single(bar, s => s.Value.StartsWith("Opacity=", StringComparison.Ordinal));
+        Assert.Equal("Opacity=0", hidden.Value);
+        Assert.All(bar.Single(s => s.Name == hidden.Name.Replace("styles[0]", "target", StringComparison.Ordinal)).Value.Split(", "), t => Assert.EndsWith("> Border#BackgroundElement", t, StringComparison.Ordinal));
+        Assert.DoesNotContain(bar, s => s.Value.Contains("RunningIndicator", StringComparison.Ordinal));
         Assert.Equal(mode == TaskbarMode.DarkDock, bar.Any(s => s.Value == "RequestedTheme=2"));
     }
 
@@ -487,13 +491,29 @@ public sealed class GlassTests
         var edit = GlassCatalog.TaskbarZoom.Edit!;
         Assert.Equal(["WidgetsButton", "AugmentedEntryPointButton"], edit.Unseen); // Só a previsão do tempo.
         var original = System.Text.Encoding.Unicode.GetBytes("StartButton WidgetsButton SearchButton AugmentedEntryPointButton");
-        Assert.Equal("StartButton -idgetsButton SearchButton -ugmentedEntryPointButton", System.Text.Encoding.Unicode.GetString(edit.Apply(original)));
-        Assert.Throws<InvalidOperationException>(() => edit.Apply(System.Text.Encoding.Unicode.GetBytes("WidgetsButton")));
-        Assert.Throws<InvalidOperationException>(() => edit.Apply([.. original, .. original]));
+        Assert.Equal("StartButton -idgetsButton SearchButton -ugmentedEntryPointButton", System.Text.Encoding.Unicode.GetString((edit with { Patches = [] }).Apply(original, false)));
+        Assert.Throws<InvalidOperationException>(() => edit.Apply(System.Text.Encoding.Unicode.GetBytes("WidgetsButton"), false));
+        Assert.Throws<InvalidOperationException>(() => edit.Apply([.. original, .. original], false));
 
-        // O arquivo da versão anterior tem outro nome e é retirado, mesmo com o módulo ainda em uso.
-        var before = Assert.Single(GlassCatalog.Retired, m => m.Id == GlassCatalog.TaskbarZoom.Id);
-        Assert.NotEqual(before.FileName, GlassCatalog.TaskbarZoom.FileName);
-        Assert.Same(GlassCatalog.TaskbarZoom, GlassCatalog.Find(before.Id));
+        // Os arquivos das versões anteriores têm outro nome e são retirados, mesmo com o módulo ainda em uso.
+        var before = GlassCatalog.Retired.Where(m => m.Id == GlassCatalog.TaskbarZoom.Id).ToList();
+        Assert.Equal(3, before.Append(GlassCatalog.TaskbarZoom).Select(m => m.FileName).Distinct().Count());
+        Assert.Same(GlassCatalog.TaskbarZoom, GlassCatalog.Find(before[0].Id));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_correcao_de_um_modulo_so_muda_o_trecho_do_proprio_processador(bool arm64)
+    {
+        var edit = GlassCatalog.TaskbarZoom.Edit! with { Unseen = [] };
+        var original = new byte[400_000];
+        var changed = edit.Apply(original, arm64);
+        var expected = new byte[original.Length];
+        foreach (var patch in edit.Patches.Where(p => p.Arm64 == arm64)) Convert.FromHexString(patch.Bytes).CopyTo(expected, patch.Offset);
+        Assert.Equal(expected, changed);
+        Assert.NotEqual(original, changed);
+        Assert.NotEqual(edit.Apply(original, !arm64), changed);
+        Assert.Throws<InvalidOperationException>(() => edit.Apply(new byte[100], arm64));
     }
 }

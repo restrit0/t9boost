@@ -44,23 +44,28 @@ public sealed record GlassModule(string Id, string Version, IReadOnlyList<string
     public GlassModuleEdit? Edit { get; init; }
 
     /// <summary>Nome local, no formato do próprio Windhawk: identificação, versão e um número.</summary>
-    public string FileName => $"{Id}_{Version}{(Edit is null ? "" : "-t9")}{OwnSuffix}";
+    public string FileName => $"{Id}_{Version}{(Edit is null ? "" : "-" + Edit.Name)}{OwnSuffix}";
     private const string OwnSuffix = "_900001.dll";
 
     /// <summary>Se o usuário reinstalar o módulo pelo Windhawk, o nome do arquivo muda e ele passa a ser do usuário.</summary>
     public static bool IsOurs(string? fileName) => fileName?.EndsWith(OwnSuffix, StringComparison.OrdinalIgnoreCase) == true;
 }
 
+/// <summary>Bytes trocados em um lugar fixo do arquivo de um dos processadores.</summary>
+public sealed record GlassModulePatch(bool Arm64, int Offset, string Bytes);
+
 /// <summary>
-/// Troca a primeira letra de nomes que o módulo procura no Windows: ele deixa de encontrar aqueles elementos, e nada mais nele muda. O resultado
-/// também tem hash fixo.
+/// Troca a primeira letra de nomes que o módulo procura no Windows, e ele deixa de encontrar aqueles elementos; em <see cref="Patches"/>, corrige
+/// um trecho dele. O resultado também tem hash fixo: qualquer outro é descartado.
 /// </summary>
-public sealed record GlassModuleEdit(IReadOnlyList<string> Unseen, string Sha256X64, string Sha256Arm64)
+/// <param name="Name">Entra no nome do arquivo: cada edição tem o seu.</param>
+public sealed record GlassModuleEdit(string Name, IReadOnlyList<string> Unseen, string Sha256X64, string Sha256Arm64)
 {
+    public IReadOnlyList<GlassModulePatch> Patches { get; init; } = [];
     public string Sha256(bool arm64) => arm64 ? Sha256Arm64 : Sha256X64;
 
-    /// <exception cref="InvalidOperationException">Um nome não aparece exatamente uma vez.</exception>
-    public byte[] Apply(byte[] original)
+    /// <exception cref="InvalidOperationException">Um nome não aparece exatamente uma vez, ou o trecho a corrigir não existe.</exception>
+    public byte[] Apply(byte[] original, bool arm64)
     {
         byte[] changed = [.. original];
         foreach (var name in Unseen)
@@ -69,6 +74,13 @@ public sealed record GlassModuleEdit(IReadOnlyList<string> Unseen, string Sha256
             var at = original.AsSpan().IndexOf(text);
             if (at < 0 || original.AsSpan(at + 1).IndexOf(text) >= 0) throw new InvalidOperationException($"{name} não aparece uma única vez.");
             changed[at] = (byte)'-';
+        }
+
+        foreach (var patch in Patches.Where(p => p.Arm64 == arm64))
+        {
+            var bytes = Convert.FromHexString(patch.Bytes);
+            if (patch.Offset + bytes.Length > changed.Length) throw new InvalidOperationException("O trecho a corrigir não existe.");
+            bytes.CopyTo(changed, patch.Offset);
         }
 
         return changed;
@@ -103,6 +115,8 @@ public static class GlassCatalog
     public static GlassModule TaskbarSize { get; } = new("taskbar-icon-size", "1.3.11", ["explorer.exe"], [GlassPart.Taskbar],
         "08465FDBA44F98D4DDAAA6FC02CCBB61A4D6AC29540DF051CFBB86B4081DD51A", "C69372338AC4270E3823595988F28180C16A61E294D9D9F9A92235E0CCF44DC3");
 
+    private static readonly string[] WeatherButtons = ["WidgetsButton", "AugmentedEntryPointButton"];
+
     /// <summary>
     /// Aumenta os ícones da barra perto do ponteiro, em uma janela só de desenho por cima dos programas: nada é cortado no alto da barra, e os
     /// botões de verdade não mudam de lugar. Sem ele, a barra continua igual, só que parada. A previsão do tempo fica de fora: o módulo só
@@ -111,7 +125,17 @@ public static class GlassCatalog
     public static GlassModule TaskbarZoom { get; } = new("taskbar-icon-pop-up-animation", "1.1.0", ["explorer.exe"], [GlassPart.Taskbar],
         "ED0AF8267D93EFA41494849FED7B61452F8E0523349A44C690426F4594ECD7F0", "451572789C29FBC18DCC1B32EDE8769873D235BC306F170343610887FFC0A3B5")
     {
-        Edit = new(["WidgetsButton", "AugmentedEntryPointButton"], "59E94C9C68FFE0F2602963BBBAE9248A228630625B44C980A70F222012769C3D", "5F591E5835E2573EFFC837D83555CF646870BB55472C606ADFBCC61412252A8F"),
+        Edit = new("t9b", WeatherButtons, "E59C32F1032371683F65B255754C80F1BAF7030AFFE3E4269792107EE2CEC688", "521680BA0CA35BAD416C0B53005730D172DF5E9130C9BCE0B76E431727F32395")
+        {
+            // O Windows entrega o ícone com a cor inteira nos pontos quase transparentes, e o módulo só a aparava: sobrava um contorno claro. O
+            // trecho novo multiplica a cor pela transparência, como a tela espera, e não mexe em um ícone que já venha assim.
+            Patches =
+            [
+            new(false, 0xFF32, "31C041B8FF0000008A4C0603380C067718384C06017712384C0602770C83C0043D0024000072E1EB034531C031C00FB64C060380F98183DFFF4409C10FB614060FAFD181C2FF000000883406FFC08D5001F6C20375E6FFC03D0024000072CFEB07CCCCCCCCCCCCCC"),
+            new(true, 0xE9FC, "051E0014"),
+            new(true, 0x16210, "E8031F2A05E4004F06E4040FB0E6026FEA0313AA0F1280524001DF4C0064216E0064226E0034236EA51CA04EEF05007141FFFF54A5A8306EA504014EA558206E0F2480526002400C6434262E8438300E8B2C020E08010B4B641CA50E00C0242E21C0242E42C0242E0040300E2140300E4240300E60029F0CEF05007141FEFF54FFE1FF17"),
+            ],
+        },
     };
 
     public static GlassModule StartMenu { get; } = new("windows-11-start-menu-styler", "1.8", ["StartMenuExperienceHost.exe", "SearchHost.exe", "SearchApp.exe"], [GlassPart.StartMenu],
@@ -136,6 +160,7 @@ public static class GlassCatalog
     public static IReadOnlyList<GlassModule> Retired { get; } =
     [
         TaskbarZoom with { Edit = null },
+        TaskbarZoom with { Edit = new("t9", WeatherButtons, "59E94C9C68FFE0F2602963BBBAE9248A228630625B44C980A70F222012769C3D", "5F591E5835E2573EFFC837D83555CF646870BB55472C606ADFBCC61412252A8F") },
         new("taskbar-dock-animation", "1.9.3", ["explorer.exe"], [GlassPart.Taskbar],
             "F98085AECA850771F54CA3B6734CBBBA06AE224C8E2733C08DF65A241A110C7B", "2AC503E00331943F81FBD2C52CF973614D3EF08339AC40ECB28BE7611855A301"),
     ];

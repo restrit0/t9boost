@@ -222,6 +222,9 @@ public static class DockStyles
         yield return ("Rectangle#BackgroundStroke", ["Visibility=Collapsed"]);
         yield return ("Taskbar.TaskbarBackground#HoverFlyoutBackgroundControl > Grid > Rectangle#BackgroundFill", ["Fill:=$T9Flyout"]);
         yield return ("Border#OverflowFlyoutBackgroundBorder", ["Background:=$T9Flyout"]);
+        // Sem o quadro cinza atrás do programa aberto ou sob o ponteiro: o traço embaixo do ícone já mostra quais estão abertos e pisca quando um
+        // deles chama. Invisível, e não retirado, para o botão inteiro continuar clicável.
+        yield return (ButtonBackground, ["Opacity=0"]);
         // Sobre o fundo escuro, textos e ícones do sistema usam as cores claras mesmo com o Windows no tema claro.
         if (dock.Mode == TaskbarMode.DarkDock) yield return ("Taskbar.TaskbarFrame > Grid#RootGrid, StackPanel#SystemTrayFrameGrid, Grid#SystemTrayFrameGrid", ["RequestedTheme=2"]);
         foreach (var (item, target) in Buttons)
@@ -234,6 +237,9 @@ public static class DockStyles
 
         foreach (var style in Shape(dock, resized)) yield return style;
     }
+
+    /// <summary>Quadro dos botões de programas e do Iniciar. A caixa de pesquisa tem o próprio e continua com ele.</summary>
+    private const string ButtonBackground = "Grid#IconPanel > Border#BackgroundElement, Taskbar.TaskListLabeledButtonPanel > Border#BackgroundElement, Taskbar.TaskListButtonPanel > Border#BackgroundElement, Taskbar.TaskListButtonPanel > Grid > Border#BackgroundElement";
 
     /// <summary>Os mesmos alvos que a documentação e os temas do módulo usam para esconder botões.</summary>
     private static readonly (TaskbarItems Item, string Target)[] Buttons =
