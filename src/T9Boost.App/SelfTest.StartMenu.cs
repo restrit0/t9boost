@@ -52,6 +52,7 @@ internal sealed partial class SelfTest
 
             await Task.Delay(1500);
             CaptureScreen($"{(int)style}-{style}");
+            Expect(!StartMenuView.All<System.Windows.Controls.Button>(Menu.Window.View).Any(b => b.ToolTip is System.Windows.Controls.ToolTip { IsOpen: true }), $"{style}: o nome de um programa apareceu com o mouse parado.");
             Expect(style == StartStyle.Games ? model.Games.Count >= 4 : model.Pins.Count >= 6, $"{style}: {model.Pins.Count} fixados e {model.Games.Count} jogos.");
             Expect(model.Pins.Take(6).All(p => p.Icon is not null), $"{style}: há fixados sem imagem.");
             if (style is StartStyle.Glass or StartStyle.Columns or StartStyle.Panel) Expect(Menu.Window.HasBlur, $"{style}: sem o desfoque do Windows.");

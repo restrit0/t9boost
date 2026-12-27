@@ -34,7 +34,6 @@
     </Style>
     <Style x:Key="Tile" TargetType="Button" BasedOn="{StaticResource Flat}">
         <Setter Property="Background" Value="{DynamicResource MenuTile}" /><Setter Property="BorderBrush" Value="{DynamicResource MenuLine}" />
-        <Style.Triggers><DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Accent}" /></DataTrigger></Style.Triggers>
     </Style>
     <Style x:Key="Round" TargetType="Button">
         <Setter Property="Width" Value="38" /><Setter Property="Height" Value="38" /><Setter Property="Background" Value="{DynamicResource MenuTile}" /><Setter Property="Foreground" Value="{DynamicResource MenuInk}" />

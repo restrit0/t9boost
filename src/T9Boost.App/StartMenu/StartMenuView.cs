@@ -20,6 +20,12 @@ public sealed class StartMenuView : ContentControl
     private ToolTip? _tip;
     private Point _still;
 
+    /// <summary>O aviso de que um nome vai aparecer não sobe até o menu: ele é recebido no próprio quadro.</summary>
+    static StartMenuView() => EventManager.RegisterClassHandler(typeof(Button), ToolTipService.ToolTipOpeningEvent, new ToolTipEventHandler((sender, e) =>
+    {
+        if (sender is Button { ToolTip: ToolTip tip, DataContext: StartEntry } tile && Above<StartMenuView>(tile) is { } view) view.OnTip(tile, tip, e);
+    }));
+
     /// <param name="hasBlur">Sem o desfoque do Windows, o fundo fica quase opaco para o texto continuar legível.</param>
     public StartMenuView(StartMenuModel model, bool hasBlur)
     {
@@ -32,7 +38,6 @@ public sealed class StartMenuView : ContentControl
         ContentTemplate = (DataTemplate)Resources[$"Style{model.Style}"];
         FontFamily = (FontFamily)Application.Current.Resources["UiFont"];
         AddHandler(Button.ClickEvent, new RoutedEventHandler(OnClick));
-        AddHandler(ToolTipService.ToolTipOpeningEvent, new ToolTipEventHandler(OnTip));
         model.PropertyChanged += OnModel;
     }
 
@@ -177,9 +182,8 @@ public sealed class StartMenuView : ContentControl
     }
 
     /// <summary>O nome inteiro só aparece quando está cortado, e só depois que o mouse anda: o menu pode abrir ou mudar embaixo dele.</summary>
-    private void OnTip(object sender, ToolTipEventArgs e)
+    private void OnTip(Button tile, ToolTip tip, ToolTipEventArgs e)
     {
-        if (e.OriginalSource is not Button { ToolTip: ToolTip tip, DataContext: StartEntry } tile) return;
         if (Mouse.GetPosition(this) != _still && All<TextBlock>(tile).Any(IsCut)) _tip = tip;
         else e.Handled = true;
     }
