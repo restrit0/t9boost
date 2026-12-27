@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -60,6 +61,9 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     }
 
     public StartStyle Style { get; }
+
+    /// <summary>Segue a opção "Efeitos de animação" do Windows, a menos que o usuário peça o movimento só nos menus.</summary>
+    public bool IsAnimated => _services.Settings.Current.StartMenu.AlwaysAnimated || SystemParameters.ClientAreaAnimation;
 
     /// <summary>Some da tela, ainda com o foco: só quem está na frente pode dar a frente ao programa que vai abrir.</summary>
     public event Action? Leaving;

@@ -20,7 +20,7 @@ namespace T9Boost.App.StartMenu;
 
 /// <summary>
 /// Janela do menu. Fica pronta e escondida entre uma abertura e outra, para aparecer na hora, sem ler nada enquanto está escondida.
-/// Abre crescendo a partir do botão Iniciar e fecha voltando para ele, junto com o desfoque; com as animações do Windows desligadas, só aparece e some.
+/// Abre crescendo a partir do botão Iniciar e fecha voltando para ele, junto com o desfoque; sem as animações do Windows, só aparece e some.
 /// </summary>
 internal sealed partial class StartMenuWindow : Window
 {
@@ -136,7 +136,7 @@ internal sealed partial class StartMenuWindow : Window
         (_from, _to) = (Pose, (scale, opacity));
         _clock.Reset(); // Só começa a contar no primeiro quadro: uma abertura demorada não corta o começo do movimento.
         if (_moving) return;
-        if (!SystemParameters.ClientAreaAnimation || _from == _to)
+        if (!_model.IsAnimated || _from == _to)
         {
             Settle();
             return;

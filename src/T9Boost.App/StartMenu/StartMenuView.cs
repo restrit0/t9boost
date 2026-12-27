@@ -35,7 +35,7 @@ public sealed class StartMenuView : ContentControl
     public StartMenuView(StartMenuModel model, bool hasBlur)
     {
         _model = model;
-        var moves = SystemParameters.ClientAreaAnimation; // Lido pelos quadros ao serem montados.
+        var moves = model.IsAnimated; // Lido pelos quadros ao serem montados.
         Application.Current.Resources["MenuIn"] = new Duration(TimeSpan.FromMilliseconds(moves ? 110 : 0));
         Application.Current.Resources["MenuOut"] = new Duration(TimeSpan.FromMilliseconds(moves ? 220 : 0));
         Resources.MergedDictionaries.Add(Load("Themes/Dark"));
@@ -236,7 +236,7 @@ public sealed class StartMenuView : ContentControl
     private static void OnAppear(object sender, DependencyPropertyChangedEventArgs e)
     {
         var area = (FrameworkElement)sender;
-        if (!area.IsVisible || Above<StartMenuView>(area) is not { IsCalm: true } || !SystemParameters.ClientAreaAnimation) return;
+        if (!area.IsVisible || Above<StartMenuView>(area) is not { IsCalm: true, _model.IsAnimated: true }) return;
         var time = new Duration(TimeSpan.FromMilliseconds(200));
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         var slide = new TranslateTransform();

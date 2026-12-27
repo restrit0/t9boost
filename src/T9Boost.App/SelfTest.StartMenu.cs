@@ -23,10 +23,9 @@ internal sealed partial class SelfTest
         var console = FindWindow("ConsoleWindowClass", null); // A janela da própria execução cobriria as fotos.
         if (console != 0) _ = ShowWindow(console, 6);
         SetCursorPos(300, 200);
-        // A máquina de testes vem com as animações do Windows desligadas; aqui elas são o que se quer conferir.
-        var animated = SystemParameters.ClientAreaAnimation;
-        SetAnimation(true);
-        await UntilAsync(() => SystemParameters.ClientAreaAnimation, 5);
+        // As máquinas de teste vêm com as animações do Windows desligadas; aqui o movimento é o que se quer conferir.
+        _measures["menu_animacoes_do_windows"] = SystemParameters.ClientAreaAnimation;
+        services.Settings.Update(s => s with { StartMenu = s.StartMenu with { AlwaysAnimated = true } });
         await OriginalAsync("antes de escolher um menu");
         Menu.Start();
         var opening = new List<double>();
@@ -116,14 +115,6 @@ internal sealed partial class SelfTest
             await ClickStartAsync(style);
         }
 
-        SetAnimation(false);
-        await UntilAsync(() => !SystemParameters.ClientAreaAnimation, 5);
-        Tap(WinKey);
-        await UntilAsync(() => Menu.Window is { IsOpen: true }, 3);
-        Expect(Menu.Window is { Pose: (1, 1) }, "Com as animações do Windows desligadas, o menu ainda se move.");
-        Tap(EscapeKey);
-        await Task.Delay(400);
-        SetAnimation(true);
         _measures["menu_abertura_ms"] = opening.Select(o => Math.Round(o)).ToArray();
         if (opening.Count == 0) return;
         opening.Sort();
@@ -149,7 +140,25 @@ internal sealed partial class SelfTest
         await UntilAsync(() => !Menu.IsListening, 10);
         Expect(!Menu.IsListening && Menu.Window is null, "Com o original escolhido, o T9Boost continuou observando a tecla.");
         await OriginalAsync("depois de restaurar");
-        SetAnimation(animated);
+    }
+
+    /// <summary>Respeita quem desligou as animações do Windows, e o botão da página liga o movimento só nos menus.</summary>
+    private async Task StillAsync(StartMenuViewModel page)
+    {
+        if (SystemParameters.ClientAreaAnimation) return;
+        Expect(page is { IsStill: true, MotionAction: "Abrir direto" }, "A página não avisou que as animações do Windows estão desligadas.");
+        page.ToggleMotionCommand.Execute(null);
+        await UntilAsync(() => Menu.Window is { IsOpen: false } window && !((StartMenuModel)window.View.DataContext).IsAnimated, 10);
+        await Task.Delay(1000);
+        var poses = Follow();
+        Tap(WinKey);
+        await Task.Delay(700);
+        Expect(Menu.Window is { IsOpen: true, Pose: (1, 1) } && !poses().Any(p => p.Opacity is > 0 and < 1), "Com as animações do Windows desligadas, o menu ainda se move.");
+        Tap(EscapeKey);
+        await Task.Delay(400);
+        Expect(Menu.Window is { IsOpen: false, IsVisible: false }, "Sem animação, o menu não fechou.");
+        page.ToggleMotionCommand.Execute(null);
+        Expect(services.Settings.Current.StartMenu.AlwaysAnimated && page.MotionAction == "Abrir direto", "O botão da página não religou o movimento.");
     }
 
     /// <summary>Acompanha o tamanho e a opacidade do menu, quadro a quadro, até ser chamado de volta.</summary>
@@ -199,8 +208,6 @@ internal sealed partial class SelfTest
         Rect Named(string name) => StartMenuView.All<System.Windows.Controls.Button>(view).FirstOrDefault(b => System.Windows.Automation.AutomationProperties.GetName(b) == name) is { } found ? Place(found) : Rect.Empty;
         Rect Place(FrameworkElement e) => e.TransformToAncestor(view).TransformBounds(new Rect(e.RenderSize));
     }
-
-    private static void SetAnimation(bool on) => SystemParametersInfo(0x1043, 0, on ? 1 : 0, 2);
 
     /// <summary>Dentro da área visível, sem cobrir a barra de tarefas.</summary>
     private void CheckPlace(StartStyle style)
@@ -352,6 +359,7 @@ internal sealed partial class SelfTest
         page.StartMenu.ChooseCommand.Execute(page.StartMenu.Cards[0]);
         await Task.Delay(500);
         Expect(services.Settings.Current.StartMenu.Style == StartStyle.Glass && page.StartMenu is { IsOn: true } && page.StartMenu.Cards[0].IsOn && page.IsAnyOn, "Um clique na página não trocou o menu.");
+        await StillAsync(page.StartMenu);
         page.StartMenu.ChooseCommand.Execute(page.StartMenu.Cards[^1]);
         await Task.Delay(300);
         Expect(!page.StartMenu.IsOn && page.StartMenu.Cards[^1].IsOn, "Um clique na página não devolveu o menu original.");
@@ -396,9 +404,6 @@ internal sealed partial class SelfTest
 
     [LibraryImport("user32.dll")]
     private static partial uint GetWindowThreadProcessId(nint window, out uint process);
-
-    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
-    private static partial int SystemParametersInfo(uint action, uint parameter, nint value, uint flags);
 
     [LibraryImport("user32.dll")]
     private static partial short GetAsyncKeyState(int key);

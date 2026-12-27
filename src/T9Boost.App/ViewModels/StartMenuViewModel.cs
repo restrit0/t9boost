@@ -45,6 +45,11 @@ public sealed partial class StartMenuViewModel : PageViewModel
     /// <summary>Quem mostra o menu é o T9Boost: para valer desde que o PC liga, ele precisa iniciar com o Windows.</summary>
     public bool NeedsStartup => IsOn && !Shell.StartsWithWindows;
 
+    /// <summary>As animações do Windows estão desligadas: o usuário decide se os menus se movem mesmo assim.</summary>
+    public bool IsStill => IsOn && !System.Windows.SystemParameters.ClientAreaAnimation;
+    public string MotionText => Services.Settings.Current.StartMenu.AlwaysAnimated ? "Os menus se movem mesmo com as animações do Windows desligadas." : "As animações do Windows estão desligadas, por isso o menu abre direto, sem movimento.";
+    public string MotionAction => Services.Settings.Current.StartMenu.AlwaysAnimated ? "Abrir direto" : "Animar os menus";
+
     public override void OnShown()
     {
         if (_shown) return;
@@ -65,7 +70,7 @@ public sealed partial class StartMenuViewModel : PageViewModel
     public void Refresh()
     {
         foreach (var card in Cards) card.IsOn = card.Style == Style;
-        foreach (var name in new[] { nameof(IsOn), nameof(StatusText), nameof(StatusColor), nameof(NeedsStartup) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(IsOn), nameof(StatusText), nameof(StatusColor), nameof(NeedsStartup), nameof(IsStill), nameof(MotionText), nameof(MotionAction) }) OnPropertyChanged(name);
     }
 
     [RelayCommand]
@@ -89,6 +94,13 @@ public sealed partial class StartMenuViewModel : PageViewModel
     {
         await Services.StartMenu.Library.ImportAgainAsync();
         Ui.Notify("Fixados iguais aos do menu original.", NoticeKind.Success);
+    }
+
+    [RelayCommand]
+    private void ToggleMotion()
+    {
+        Services.Settings.Update(s => s with { StartMenu = s.StartMenu with { AlwaysAnimated = !s.StartMenu.AlwaysAnimated } });
+        Refresh();
     }
 
     [RelayCommand]

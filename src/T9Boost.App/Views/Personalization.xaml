@@ -483,6 +483,10 @@
                     <TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" c:Tint.Foreground="Warn" Text="O T9Boost não inicia com o Windows: depois de ligar o PC, o menu será o original." />
                     <Button Style="{StaticResource Link}" Content="Iniciar com o Windows" Command="{Binding StartWithWindowsCommand}" />
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0" Visibility="{Binding IsStill, Converter={StaticResource Show}}">
+                    <TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding MotionText}" />
+                    <Button Style="{StaticResource Link}" Content="{Binding MotionAction}" Command="{Binding ToggleMotionCommand}" />
+                </StackPanel>
                 <ItemsControl Margin="-7,8,-7,0" ItemsSource="{Binding Cards}" Focusable="False">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>

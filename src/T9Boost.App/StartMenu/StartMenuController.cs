@@ -22,7 +22,7 @@ public sealed class StartMenuController : IDisposable
     private StartTrigger? _trigger;
     private StartMenuWindow? _window;
     private StartStyle _style;
-    private bool _held, _disposed;
+    private bool _held, _disposed, _animated;
 
     public StartMenuController(AppServices services)
     {
@@ -106,10 +106,10 @@ public sealed class StartMenuController : IDisposable
     internal void Follow()
     {
         if (_disposed) return;
-        var (style, held) = (Style, HasGame());
-        if (style == _style && held == _held) return;
-        if (style != _style) Discard();
-        (_style, _held) = (style, held);
+        var (style, held, animated) = (Style, HasGame(), _services.Settings.Current.StartMenu.AlwaysAnimated);
+        if (style == _style && held == _held && animated == _animated) return;
+        if (style != _style || animated != _animated) Discard();
+        (_style, _held, _animated) = (style, held, animated);
         if (style == StartStyle.Original)
         {
             Release();

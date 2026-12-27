@@ -25,6 +25,9 @@ public sealed record StartMenuSettings
 {
     public StartStyle Style { get; init; } = StartStyle.Original;
 
+    /// <summary>O usuário pediu os menus em movimento mesmo com as animações do Windows desligadas.</summary>
+    public bool AlwaysAnimated { get; init; }
+
     /// <summary>Aplicativos fixados, na ordem. Nulo enquanto os do Windows ainda não foram trazidos.</summary>
     public IReadOnlyList<string>? Pins { get; init; }
 }

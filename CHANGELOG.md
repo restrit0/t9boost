@@ -8,7 +8,7 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 - Os cinco menus agora **saem do botão Iniciar**: crescem e aparecem aos poucos, com o vidro acompanhando, e voltam para ele ao fechar.
 - Os quadros acendem e afundam de leve com o mouse, e a troca entre fixados, pesquisa e todos os apps também ficou suave.
-- Com as animações do Windows desligadas, os menus abrem direto.
+- Com as animações do Windows desligadas, os menus abrem direto. A página **Menu Iniciar** avisa e tem um botão para **animar só os menus**.
 
 **Painel**
 
