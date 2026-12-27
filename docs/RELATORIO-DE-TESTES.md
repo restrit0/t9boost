@@ -10,12 +10,20 @@ Novo processo de compilação, testes e publicação, em 27/12/2026. O aplicativ
 | Beta 30, processo anterior | 27 min 42 s |
 | Beta 31, Safe Build, com todos os testes | 13 min 00 s |
 
+Os outros dois modos foram medidos em mudanças pequenas de verdade, sem versão nova. É o tempo dos testes; a publicação leva cerca de mais um minuto.
+
+| Modo | Testes |
+| --- | --- |
+| Fast Build | 4 min 51 s |
+| Smart Build, mudança no menu Iniciar | 5 min 52 s |
+
 - **Mesmos testes, em menos tempo**: os registros dos dois processos, no mesmo código, foram comparados. As 101 verificações do Windows Glass em cada Windows, os 616 testes automatizados e as 57 medidas da interface continuam lá. Nenhum foi reprovado ou ignorado na versão publicada.
 - **Ensaios sem distribuir**: o primeiro passou em 14 min 55 s. O segundo reprovou por uma medição feita cedo demais, corrigida sem mudar o limite: o processador do Explorador era lido com o Windows ainda carregando. O terceiro passou em 11 min 18 s.
 - **O processo anterior continua funcionando**: rodou inteiro com o código novo. Uma parte reprovou, também por medir a altura da barra antes de o Explorador redimensioná-la. A medição foi corrigida e vale para os dois processos.
+- **Sem etapa manual**: o commit do Fast Build, com `[publicar]`, chegou sozinho à `main` depois de aprovado.
 - **Atualização automática**: a beta 30 encontrou, baixou e comprovou a beta 31 pelo link público.
 
-**Não verificado**: a volta ao processo anterior foi conferida em uma cópia, sem publicar uma versão por ela.
+**Não verificado**: a volta ao processo anterior foi conferida em uma cópia, sem publicar uma versão por ela. A beta 31 mudou os próprios workflows e por isso foi levada à `main` à mão; a primeira versão publicada sem nenhuma etapa manual será a próxima.
 
 ## 0.1.0-beta.23
 

@@ -105,7 +105,8 @@ def principal():
     a = p.parse_args()
     commit = git("rev-parse", a.commit).strip()
     versao = re.search(r"<Version>([^<]+)</Version>", git("show", f"{commit}:Directory.Build.props")).group(1)
-    publicar = "[publicar]" in git("log", "-1", "--format=%B", commit) or not a.esperar and git("branch", "-r", "--contains", commit).find("origin/main") >= 0
+    publicar = "[publicar]" in git("log", "-1", "--format=%B", commit) or git("branch", "-r", "--contains", commit).find("origin/main") >= 0
+    # Um commit que já está na main foi enviado à publicação, com ou sem a marca.
     limite, linhas, codigo = time.monotonic() + a.minutos * 60, [], 2
     while True:
         try:
