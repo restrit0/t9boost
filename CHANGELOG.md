@@ -12,8 +12,6 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - O Painel mostra **hora, previsão do tempo, calendário, música, CPU e RAM**. O Jogos coloca os seus **jogos instalados** na frente.
 - **Nada do Windows é alterado**: durante os jogos, ou se o T9Boost for fechado, o menu original volta sozinho. `Ctrl+Esc` sempre o abre.
 
-## 0.1.0-beta.28
-
 **Previsão do tempo na barra**
 
 - A previsão **não tem mais nenhum efeito** ao passar o mouse. O zoom continua igual no Iniciar e nos programas.

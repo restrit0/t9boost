@@ -85,7 +85,7 @@ internal sealed partial class GlassSelfTest
             }
 
             if (dock.Zoom == maximum) Check(risen > 60, $"{name}: o ícone passa por cima da janela maximizada ({risen}% da faixa)");
-            await StillAsync($"{name}: programa", rest, bar.Top, bar.Bottom).ConfigureAwait(false);
+            await StillAsync($"{name}: programa", Button, bar.Top, bar.Bottom).ConfigureAwait(false);
             foreach (var id in targets)
             {
                 Rect area;
@@ -108,7 +108,7 @@ internal sealed partial class GlassSelfTest
                 _measures[$"{name}_{id}"] = $"{risenHere} de 100 pontos logo acima da barra, botão {area}, {tries + 1} medida(s)";
                 if (id == "WidgetsButton") Check(risenHere == 0, $"{name}: a previsão do tempo não salta da barra ({risenHere} pontos)");
                 else if (dock.Zoom == maximum) Check(risenHere > 60, $"{name}: o Iniciar continua com o zoom ({risenHere} pontos)");
-                await StillAsync($"{name}: {id}", area, bar.Top, bar.Bottom).ConfigureAwait(false);
+                await StillAsync($"{name}: {id}", () => Place(id), bar.Top, bar.Bottom).ConfigureAwait(false);
             }
 
             await ConsumptionAsync(name, rest).ConfigureAwait(false);
@@ -148,20 +148,39 @@ internal sealed partial class GlassSelfTest
     }
 
     /// <summary>Com o ponteiro parado, a imagem também para: um tamanho que alimenta o outro faria o botão pulsar sem fim.</summary>
-    private async Task StillAsync(string name, Rect button, int top, int bottom)
+    private async Task StillAsync(string name, Func<Rect> find, int top, int bottom)
     {
-        await Task.Delay(1200).ConfigureAwait(false); // O nome do programa aparece neste intervalo.
-        var worst = 0;
-        var last = Around(button, top, bottom);
-        for (var i = 0; i < 6; i++)
+        int worst;
+        Rect button;
+        string shown;
+        var tries = 0;
+        do
         {
-            await Task.Delay(230).ConfigureAwait(false);
-            var now = Around(button, top, bottom);
-            // Só a faixa da barra: o nome do programa some sozinho acima dela.
-            worst = Math.Max(worst, last.Changed(now, new(0, now.Height - (bottom - top), now.Width, bottom - top)));
-            last = now;
-        }
+            // Como nas outras medidas: se um programa da máquina entrou na barra e a empurrou, ela é refeita. Com os mesmos botões, vale a primeira.
+            (button, shown) = (find(), Shown());
+            if (tries > 0)
+            {
+                await LeaveAsync().ConfigureAwait(false);
+                await SettledAsync().ConfigureAwait(false);
+                (button, shown) = (find(), Shown());
+                await HoverAsync(button).ConfigureAwait(false);
+            }
 
+            await Task.Delay(1200).ConfigureAwait(false); // O nome do programa aparece neste intervalo.
+            worst = 0;
+            var last = Around(button, top, bottom);
+            for (var i = 0; i < 6; i++)
+            {
+                await Task.Delay(230).ConfigureAwait(false);
+                var now = Around(button, top, bottom);
+                // Só a faixa da barra: o nome do programa some sozinho acima dela.
+                worst = Math.Max(worst, last.Changed(now, new(0, now.Height - (bottom - top), now.Width, bottom - top)));
+                last = now;
+            }
+        }
+        while (Shown() != shown && ++tries < 5);
+
+        if (tries > 0) _measures[$"{name}_parado"] = $"{tries + 1} medidas: a barra mudou no meio";
         Check(worst < 40, $"{name} fica parado com o ponteiro parado ({worst} pontos mudaram)");
     }
 
