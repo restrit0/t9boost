@@ -67,7 +67,7 @@ Leia antes de alterar qualquer coisa. Situação e próximas etapas em [ROADMAP.
 
 1. Atualize `<Version>` em `Directory.Build.props`, a única fonte da versão.
 2. Descreva a versão em `CHANGELOG.md`, com o título `## <versão>`.
-3. Com a CI aprovada, leve a mudança para a `main`. O workflow `versionar.yml` cria a tag `v<versão>` e o `release.yml` testa, assina, verifica e publica.
+3. Com a CI aprovada, leve a mudança para a `main`. O workflow `versionar.yml` cria a tag `v<versão>` e o `release.yml` assina, verifica e publica o instalador que a CI aprovou nesse mesmo commit. Sem uma CI aprovada do commit, ele roda todos os testes antes.
 4. Confirme que o instalador existe no release antes de dizer que a versão foi publicada.
 5. Não pergunte se pode publicar: o dono do projeto autorizou de forma permanente em 24/12/2026. Com os testes aprovados, publique, confira o instalador e só então avise que já dá para atualizar.
 

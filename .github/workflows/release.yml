@@ -18,20 +18,51 @@ env:
   DOTNET_NOLOGO: "1"
 
 jobs:
+  # O mesmo commit não repete testes que já passaram: usa o instalador que a CI gerou e aprovou. Sem uma execução assim, testa tudo aqui.
+  procurar:
+    name: Procurar testes aprovados deste commit
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read # Ler o resultado da CI.
+    outputs:
+      execucao: ${{ steps.busca.outputs.execucao }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - id: busca
+        run: |
+          # Só execuções de push neste repositório: as de pull request podem ter código de terceiros.
+          execucoes=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success&per_page=20" \
+            --jq '.workflow_runs[] | select(.head_repository.full_name == .repository.full_name and .conclusion == "success") | .id')
+          for execucao in $execucoes; do
+            instalador=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$execucao/artifacts?name=instalador" --jq '[.artifacts[] | select(.expired | not)] | length')
+            if [ "$instalador" -gt 0 ]; then
+              echo "execucao=$execucao" >> "$GITHUB_OUTPUT"
+              echo "Testes aprovados: https://github.com/$GITHUB_REPOSITORY/actions/runs/$execucao" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "Nenhuma execução aprovada deste commit. Os testes rodam agora." >> "$GITHUB_STEP_SUMMARY"
+
   validar:
     name: Validar
-    if: github.ref_type == 'tag'
+    needs: procurar
+    if: needs.procurar.outputs.execucao == ''
     uses: ./.github/workflows/build.yml
 
   publicar:
     name: Assinar e publicar
-    needs: validar
+    needs: [procurar, validar]
+    if: ${{ !cancelled() && needs.procurar.result == 'success' && (needs.validar.result == 'success' || (needs.validar.result == 'skipped' && needs.procurar.outputs.execucao != '')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write # Criar o release.
       id-token: write # Identidade de curta duração usada na assinatura; não existe chave privada guardada.
       attestations: write # Registrar a atestação no GitHub.
+      actions: read # Baixar o instalador aprovado pela CI.
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
@@ -54,6 +85,8 @@ jobs:
         with:
           name: instalador
           path: dist
+          run-id: ${{ needs.procurar.outputs.execucao || github.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Gerar manifesto
         run: dotnet "$RUNNER_TEMP/ferramenta/T9Boost.Release.dll" manifesto dist
