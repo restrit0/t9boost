@@ -105,21 +105,6 @@ New-Item -ItemType Directory -Force "$saida\Meus arquivos\Projetos", "$saida\Meu
 1..12 | ForEach-Object { Set-Content "$saida\Meus arquivos\arquivo $_.txt" ('x' * 900 * $_) }
 AbrirPasta; Foto 'original-explorador'
 
-# SONDA: recursos que não são ícones, e uma folha com os primeiros ícones da biblioteca.
-Add-Type @'
-using System; using System.Collections.Generic; using System.Runtime.InteropServices;
-public static class Rec { delegate bool T(IntPtr m, IntPtr t, IntPtr p); delegate bool N(IntPtr m, IntPtr t, IntPtr n, IntPtr p);
-  [DllImport("kernel32", CharSet=CharSet.Unicode, SetLastError=true)] static extern IntPtr LoadLibraryEx(string f, IntPtr r, uint x);
-  [DllImport("kernel32", CharSet=CharSet.Unicode)] static extern bool EnumResourceTypes(IntPtr m, T t, IntPtr p);
-  [DllImport("kernel32", CharSet=CharSet.Unicode)] static extern bool EnumResourceNames(IntPtr m, IntPtr t, N n, IntPtr p);
-  [DllImport("user32", CharSet=CharSet.Unicode)] public static extern int PrivateExtractIcons(string f, int i, int w, int h, IntPtr[] a, int[] b, int c, int d);
-  static string S(IntPtr p) { return ((ulong)p >> 16) == 0 ? ((int)p).ToString() : Marshal.PtrToStringUni(p); }
-  public static string Lista(string f) { var m = LoadLibraryEx(f, IntPtr.Zero, 0x22); var r = new List<string>(); EnumResourceTypes(m, (a, t, b) => { var n = new List<string>(); EnumResourceNames(m, t, (c, d, e, g) => { n.Add(S(e)); return true; }, IntPtr.Zero); r.Add(S(t) + " (" + n.Count + "): " + string.Join(",", n.Count > 70 ? n.GetRange(0, 70) : n)); return true; }, IntPtr.Zero); return f + "\n  " + string.Join("\n  ", r); } }
-'@
-foreach ($f in 'imageres.dll', 'shell32.dll', 'windows.storage.dll', 'thumbcache.dll') { foreach ($c in "$env:SystemRoot\System32\$f", "$env:SystemRoot\SystemResources\$f.mun") { if (Test-Path $c) { "REC " + ([Rec]::Lista($c) -replace "`n", "`nREC ") } } }
-$folha = New-Object Drawing.Bitmap 1000, 400; $g = [Drawing.Graphics]::FromImage($folha); $g.Clear([Drawing.Color]::Gray); $x = 0
-foreach ($n in 1, 3, 4, 5, 6, 7, 8, 9, 10, 162, 1022, 1023, 1024, 1025, 1026, 1027, 1028, 1029, 1030, 1031) { $a = New-Object IntPtr[] 1; $b = New-Object int[] 1; if ([Rec]::PrivateExtractIcons("$env:SystemRoot\System32\imageres.dll", -$n, 96, 96, $a, $b, 1, 0) -gt 0 -and $a[0] -ne [IntPtr]::Zero) { $i = [Drawing.Icon]::FromHandle($a[0]); $g.DrawIcon($i, 100 * ($x % 10), 200 * [Math]::Floor($x / 10)) }; $g.DrawString("$n", [Drawing.SystemFonts]::DefaultFont, [Drawing.Brushes]::White, 100 * ($x % 10) + 30, 200 * [Math]::Floor($x / 10) + 105); $x++ }
-$g.Dispose(); $folha.Save("$saida\folha.jpg", [Drawing.Imaging.ImageFormat]::Jpeg)
 # Primeiro e sozinha: é curta e recarrega o Explorador. Reprovada, não há por que esperar o ciclo inteiro.
 Etapa 'icones' 'C:\t9-glass-icones' 420
 if ($falhas) { Get-Content C:\t9-glass-*\logs\* -Tail 40 -ErrorAction SilentlyContinue; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object Message; MostrarFotos; throw 'Ícones das pastas reprovados.' }
