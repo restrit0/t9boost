@@ -154,4 +154,34 @@ public sealed class IconTests : IDisposable
             Assert.Equal(bytes.Length, BitConverter.ToInt32(bytes, last + 8) + BitConverter.ToInt32(bytes, last + 12));
         }
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_biblioteca_de_pastas_so_tem_icones_e_nenhum_codigo(bool arm64)
+    {
+        var folder = Path.Combine(Root(), "src", "T9Boost.App", "Assets", "Icones");
+        var source = File.ReadAllBytes(Path.Combine(folder, "pasta.ico"));
+        var library = IconLibrary.Build(new Dictionary<int, byte[]> { [3] = source, [4] = File.ReadAllBytes(Path.Combine(folder, "pasta-cheia.ico")) }, arm64);
+        using var reader = new System.Reflection.PortableExecutable.PEReader(new MemoryStream(library));
+        var headers = reader.PEHeaders;
+        Assert.True(headers.IsDll && headers.PEHeader!.AddressOfEntryPoint == 0 && headers.PEHeader.ImportTableDirectory.Size == 0);
+        Assert.Equal(".rsrc", Assert.Single(headers.SectionHeaders).Name);
+        Assert.Equal(arm64 ? System.Reflection.PortableExecutable.Machine.Arm64 : System.Reflection.PortableExecutable.Machine.Amd64, headers.CoffHeader.Machine);
+
+        var section = reader.GetSectionData(".rsrc").GetContent().ToArray();
+        var groups = Children(Children(0)[14]);
+        Assert.Equal([3, 4], groups.Keys);
+        var group = Data(Children(groups[3]).Single().Value);
+        var icons = Children(Children(0)[3]);
+        Assert.Equal(20, icons.Count);
+        for (var i = 0; i < 10; i++)
+        {
+            var (length, offset) = (BitConverter.ToInt32(source, 6 + (16 * i) + 8), BitConverter.ToInt32(source, 6 + (16 * i) + 12));
+            Assert.Equal(source.AsSpan(offset, length).ToArray(), Data(Children(icons[BitConverter.ToUInt16(group, 6 + (14 * i) + 12)]).Single().Value));
+        }
+
+        SortedDictionary<int, int> Children(int at) => new(Enumerable.Range(0, BitConverter.ToUInt16(section, (at & int.MaxValue) + 14)).ToDictionary(i => BitConverter.ToInt32(section, (at & int.MaxValue) + 16 + (8 * i)), i => BitConverter.ToInt32(section, (at & int.MaxValue) + 20 + (8 * i))));
+        byte[] Data(int at) => section.AsSpan(BitConverter.ToInt32(section, at) - headers.SectionHeaders[0].VirtualAddress, BitConverter.ToInt32(section, at + 4)).ToArray();
+    }
 }

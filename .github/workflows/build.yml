@@ -199,7 +199,7 @@ jobs:
         if: matrix.maquina == 'windows-2025'
         run: ./tests/icones/Testar-Icones.ps1
       - name: Ciclo completo do Windows Glass
-        run: ./tests/glass/Testar-WindowsGlass.ps1 -Publicado (Resolve-Path publish) -MostrarFotos:$${{ inputs.capturas }}
+        run: ./tests/glass/Testar-WindowsGlass.ps1 -Publicado (Resolve-Path publish) -MostrarFotos:$${{ inputs.capturas }} -SomenteZoom
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

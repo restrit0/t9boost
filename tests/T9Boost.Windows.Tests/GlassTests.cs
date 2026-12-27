@@ -197,7 +197,7 @@ public sealed class GlassTests : IDisposable
         return Convert.ToInt64(key.GetValue("SettingsChangeTime"));
     }
 
-    private static GlassModulePlan Plan(GlassPart part) => GlassPlan.Build(GlassLevel.Light, [part], dark: true).Single();
+    private static GlassModulePlan Plan(GlassPart part) => GlassPlan.Build(GlassLevel.Light, [part], dark: true).Single(p => p.Module == GlassCatalog.For(part));
 
     private sealed class Fixed(byte[]? content) : HttpMessageHandler
     {

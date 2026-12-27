@@ -2,7 +2,7 @@
 Ciclo real do Windows Glass: instala, liga, muda, suspende, derruba o Explorador, desfaz e remove, com o Windhawk verdadeiro.
 Altera a aparência e as configurações da máquina. Use somente em máquinas descartáveis, como as do GitHub Actions.
 #>
-param([Parameter(Mandatory)] [string] $Publicado, [switch] $MostrarFotos)
+param([Parameter(Mandatory)] [string] $Publicado, [switch] $MostrarFotos, [switch] $SomenteZoom)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if ($env:CI -ne 'true') { throw 'Execute somente em uma máquina descartável (CI=true).' }
@@ -77,6 +77,12 @@ function Etapa($etapa, $dados, $limite) {
     Relatorio $etapa
 }
 
+function MostrarFotos {
+    if ($MostrarFotos) {
+        foreach ($foto in Get-ChildItem "$saida\*.jpg") { "TELA $($foto.Name) INICIO"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($foto), 'InsertLineBreaks'); "TELA $($foto.Name) FIM" }
+    }
+}
+
 '== Preparação'
 Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' | Select-Object ProductName, DisplayVersion, CurrentBuild, UBR | Format-List
 try { Set-DisplayResolution -Width 1440 -Height 810 -Force | Out-Null } catch { "Resolução mantida: $_" }
@@ -97,6 +103,8 @@ New-Item -ItemType Directory -Force "$saida\Meus arquivos\Projetos", "$saida\Meu
 1..12 | ForEach-Object { Set-Content "$saida\Meus arquivos\arquivo $_.txt" ('x' * 900 * $_) }
 AbrirPasta; Foto 'original-explorador'
 
+# Atalho para acertar o zoom sem esperar o ciclo inteiro. A publicação não o usa.
+if ($SomenteZoom) { Etapa 'zoom' 'C:\t9-glass-dados' 420; MostrarFotos; throw 'Só o zoom foi conferido.' }
 Etapa 'completo' 'C:\t9-glass-dados' 1500
 
 '== Usuário comum'
@@ -154,9 +162,7 @@ if (@($sobras).Count -ne 1 -or (Test-Path 'HKLM:\SOFTWARE\T9Boost')) { $falhas +
 
 Get-Content C:\t9-glass-*\logs\* -Tail 60 -ErrorAction SilentlyContinue
 Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 10 -ErrorAction SilentlyContinue | ForEach-Object { ($_.Message -split "`n")[0..1] -join ' ' }
-if ($MostrarFotos) {
-    foreach ($foto in Get-ChildItem "$saida\*.jpg") { "TELA $($foto.Name) INICIO"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($foto), 'InsertLineBreaks'); "TELA $($foto.Name) FIM" }
-}
+MostrarFotos
 Start-Sleep 1
 if ($falhas) { throw "Windows Glass reprovado: $($falhas -join ', ')" }
 'Windows Glass aprovado.'

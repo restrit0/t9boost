@@ -18,22 +18,34 @@ public static class Recurso {
   [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern IntPtr BeginUpdateResource(string f, bool d);
   [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool UpdateResource(IntPtr h, IntPtr t, IntPtr n, ushort l, byte[] d, uint c);
   [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool EndUpdateResource(IntPtr h, bool d);
+  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] struct Info { public int Size; public IntPtr Icon; public int Image, Index; [MarshalAs(UnmanagedType.ByValTStr, SizeConst=260)] public string Path; }
+  [DllImport("shell32.dll", CharSet=CharSet.Unicode)] static extern int SHGetStockIconInfo(int id, uint flags, ref Info info);
+  [DllImport("shell32.dll", CharSet=CharSet.Unicode)] static extern int Shell_GetCachedImageIndexW(string p, int i, uint f);
+  [DllImport("shell32.dll", CharSet=CharSet.Unicode)] static extern void SHUpdateImageW(string p, int i, uint f, int image);
+  public static string Redesenhar() { var texto = ""; foreach (var id in new[] { 3, 4 }) { var n = new Info { Size = Marshal.SizeOf(typeof(Info)) }; SHGetStockIconInfo(id, 0x4000, ref n); var v = new Info { Size = n.Size }; SHGetStockIconInfo(id, 0, ref v);
+    int c = Shell_GetCachedImageIndexW(v.Path, v.Index, 0); SHUpdateImageW(v.Path, v.Index, 0, c); SHUpdateImageW(v.Path, v.Index, 2, c); texto += id + "=" + v.Path + "," + v.Index + " imagem " + c + "/" + n.Image + "; "; } return texto; }
+  [DllImport("shell32.dll", CharSet=CharSet.Unicode)] static extern void SHChangeNotify(int e, uint f, string a, IntPtr b);
+  public static void Item(string p) { foreach (var e in new[] { 0x2000, 0x1000, 0x800 }) SHChangeNotify(e, 0x1005, p, IntPtr.Zero); }
   [DllImport("shell32.dll")] public static extern void SHChangeNotify(int e, uint f, IntPtr a, IntPtr b);
-  static IntPtr h; public static void Abrir(string f) { h = BeginUpdateResource(f, true); if (h == IntPtr.Zero) throw new System.ComponentModel.Win32Exception(); }
+  public static byte[] Ico; static IntPtr h; public static void Abrir(string f) { h = BeginUpdateResource(f, true); if (h == IntPtr.Zero) throw new System.ComponentModel.Win32Exception(); }
   public static void Por(int tipo, int id, byte[] d) { if (!UpdateResource(h, (IntPtr)tipo, (IntPtr)id, 1033, d, (uint)d.Length)) throw new System.ComponentModel.Win32Exception(); }
   public static void Fechar() { if (!EndUpdateResource(h, false)) throw new System.ComponentModel.Win32Exception(); }
 }
 '@
-[Recurso]::Abrir($biblioteca); $id = 1
+[Recurso]::Abrir($biblioteca); $id = 1; $quadros = @()
 foreach ($grupo in @(3, [Drawing.Color]::FromArgb(255, 255, 0, 220)), @(4, [Drawing.Color]::FromArgb(255, 0, 255, 255))) {
     $m = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $m; $lados = 16, 20, 24, 32, 48, 256; $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$lados.Count)
     foreach ($lado in $lados) {
         $imagem = New-Object Drawing.Bitmap $lado, $lado; $g = [Drawing.Graphics]::FromImage($imagem); $g.Clear($grupo[1]); $g.Dispose(); $p = New-Object IO.MemoryStream; $imagem.Save($p, [Drawing.Imaging.ImageFormat]::Png); $imagem.Dispose()
-        [Recurso]::Por(3, $id, $p.ToArray()); $w.Write([byte]($lado % 256)); $w.Write([byte]($lado % 256)); $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]$p.Length); $w.Write([uint16]$id); $id++
+        [Recurso]::Por(3, $id, $p.ToArray()); if ($grupo[0] -eq 3) { $quadros += , @($lado, $p.ToArray()) }; $w.Write([byte]($lado % 256)); $w.Write([byte]($lado % 256)); $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]$p.Length); $w.Write([uint16]$id); $id++
     }
     [Recurso]::Por(14, $grupo[0], $m.ToArray())
 }
 [Recurso]::Fechar()
+$m = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $m; $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$quadros.Count); $posicao = 6 + 16 * $quadros.Count
+foreach ($q in $quadros) { $w.Write([byte]($q[0] % 256)); $w.Write([byte]($q[0] % 256)); $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]$q[1].Length); $w.Write([uint32]$posicao); $posicao += $q[1].Length }
+foreach ($q in $quadros) { $w.Write([byte[]]$q[1]) }
+[Recurso]::Ico = $m.ToArray()
 
 function Medir($nome) {
     $casca = New-Object -ComObject Shell.Application; $casca.MinimizeAll(); Start-Sleep 1; $casca.Open($vista); Start-Sleep 3
@@ -61,12 +73,20 @@ if ((Get-FileHash "$destino\$arquivo").Hash -ne '16C7AAA14837F0248CD86CB31B7313A
 $bin = "$raiz\Compiler\x86_64-w64-mingw32\bin"; Copy-Item "$bin\libc++.dll" "$destino\libc++.whl"; Copy-Item "$bin\libunwind.dll" "$destino\libunwind.whl"; Copy-Item "$bin\windhawk-mod-shim.dll" $destino
 [IO.File]::WriteAllText("$raiz\AppData\Engine\Mods\$modulo.ini", "[Mod]`r`nLibraryFileName=$arquivo`r`nDisabled=0`r`nInclude=explorer.exe`r`nArchitecture=x86-64`r`nVersion=1.3`r`nSettingsChangeTime=1`r`n[Settings]`r`niconTheme=`r`ndisableThumbnails=1`r`nallResourceRedirect=0`r`nredirectionResourcePaths[0].original=%SystemRoot%\System32\imageres.dll`r`nredirectionResourcePaths[0].redirect=$biblioteca`r`n", [Text.UnicodeEncoding]::new($false, $true))
 
-function Limpar { ie4uinit.exe -ClearIconCache; ie4uinit.exe -show; [Recurso]::SHChangeNotify(0x08000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 2 }
+function Avisar { [Recurso]::SHChangeNotify(0x08000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 1 }
+# Pastas pessoais, na janela da pasta do usuário: qual aviso faz o Explorador trocar o desenho sem reabrir.
+$pessoais = [ordered]@{ Desktop = 'B4BFCC3A-DB2C-424C-B029-7FE99A87C641'; Documents = 'd3162b92-9365-467a-956b-92703aca08af'; Downloads = '088e3905-0323-4b02-9826-5d99428e115f'; Music = '3dfdf296-dbec-4fb4-81d1-6a3438bcf4de'; Pictures = '24ad3ad4-a569-4530-98e1-ab02f9417aa8'; Videos = 'f86fa3ab-70d2-4fc7-9c99-fcbf05467f3a' }
+[IO.File]::WriteAllBytes("$pasta\rosa.ico", [Recurso]::Ico)
+$comuns = $vista; $vista = $env:USERPROFILE; foreach ($n in $pessoais.Keys) { New-Item "$vista\$n" -ItemType Directory -Force | Out-Null }
+Medir 'pessoais original'
+foreach ($g in $pessoais.Values) { $c = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\CLSID\{$g}\DefaultIcon"; New-Item $c -Force | Out-Null; Set-ItemProperty $c '(default)' "$pasta\rosa.ico,0" }
+Avisar; Medir 'pessoais avisado'
+foreach ($n in $pessoais.Keys) { [Recurso]::Item("$vista\$n") }; Start-Sleep 1; Medir 'pessoais avisadas uma a uma'
+$vista = $comuns
+$sacola = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\Bags\AllFolders\Shell'; New-Item $sacola -Force | Out-Null
 Medir 'original'
-Start-Process "$raiz\windhawk.exe" '-tray-only'; Start-Sleep 5; Medir 'ligado'
-[Recurso]::SHChangeNotify(0x08000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 2; Medir 'avisado'
-Limpar; Medir 'memoria renovada'
-Stop-Process -Name explorer -Force; Start-Sleep 1; Remove-Item "$env:LOCALAPPDATA\Microsoft\Windows\Explorer\iconcache*", "$env:LOCALAPPDATA\Microsoft\Windows\Explorer\thumbcache*" -Force -ErrorAction SilentlyContinue; Start-Sleep 4; Medir 'explorador reaberto'
-Start-Process "$raiz\windhawk.exe" '-exit -wait -timeout 20000' -Wait; Medir 'desligado'
-Limpar; Medir 'desligado e renovado'
+foreach ($logo in "$pasta\rosa.ico", "$pasta\rosa.ico,0", "$biblioteca,-3") { Set-ItemProperty $sacola Logo $logo; Avisar; Medir "logo $logo" }
+Remove-ItemProperty $sacola Logo; Avisar; Medir 'logo retirado'
+Start-Process "$raiz\windhawk.exe" '-tray-only'; Start-Sleep 4; [Recurso]::Redesenhar(); Start-Sleep 2; Medir 'modulo e imagens pedidas de novo'
+Start-Process "$raiz\windhawk.exe" '-exit -wait -timeout 20000' -Wait; [Recurso]::Redesenhar(); Start-Sleep 2; Medir 'desligado e pedidas de novo'
 throw 'Medido. O ciclo do Windows Glass roda na outra máquina.'

@@ -19,7 +19,7 @@ internal sealed partial class GlassSelfTest
             var reading = await _manager.ApplyAsync(_settings with { Dock = dock }, null, default).ConfigureAwait(false);
             ExpectActive(reading, name);
             Check(reading.Zoom == (dock.Zoom > 0 ? GlassPartStatus.Applied : GlassPartStatus.Off), $"{name}: situação real do zoom ({reading.Zoom})");
-            SetCursorPos(5, 5);
+            Point(5, 5);
             await Task.Delay(1500).ConfigureAwait(false);
             WindowInterop.GetWindowRect(FindWindow("Shell_TrayWnd", null), out var bar);
             var rest = Button();
@@ -27,8 +27,9 @@ internal sealed partial class GlassSelfTest
             await HoverAsync(rest).ConfigureAwait(false);
             var grown = Button();
             var after = Column(rest, bar.Top, bar.Bottom);
+            GetCursorPos(out var pointer);
             var changed = Enumerable.Range(0, before.Length).Where(i => Differs(before[i], after[i])).ToList();
-            _measures[name + "_zoom"] = $"parado {rest.Width:0}x{rest.Height:0}, sob o ponteiro {grown.Width:0}x{grown.Height:0}; barra {bar.Top}-{bar.Bottom}, desenho mudou em {(changed.Count == 0 ? "nada" : $"{bar.Top + changed[0]}-{bar.Top + changed[^1]}")}";
+            _measures[name + "_zoom"] = $"parado {rest.Width:0}x{rest.Height:0}, sob o ponteiro {grown.Width:0}x{grown.Height:0}; barra {bar.Top}-{bar.Bottom}, desenho mudou em {(changed.Count == 0 ? "nada" : $"{bar.Top + changed[0]}-{bar.Top + changed[^1]}")}; ponteiro {pointer.X},{pointer.Y} sobre {ProcessOf(WindowFromPoint(pointer))}, botão em {rest.Left:0},{rest.Top:0}";
             await PhotoAsync(name).ConfigureAwait(false);
             if (dock.Zoom > 0)
             {
@@ -40,7 +41,7 @@ internal sealed partial class GlassSelfTest
                 Check(Math.Abs(grown.Height - rest.Height) < 1, $"{name}: desligado, o ícone não cresce");
             }
 
-            SetCursorPos(5, 5);
+            Point(5, 5);
             await Task.Delay(1500).ConfigureAwait(false);
             var back = Button();
             Check(Math.Abs(back.Height - rest.Height) < 1 && Math.Abs(back.Left - rest.Left) < 2, $"{name}: volta ao tamanho de antes ({rest.Height:0} e {back.Height:0})");
@@ -54,12 +55,12 @@ internal sealed partial class GlassSelfTest
         var clock = Stopwatch.StartNew();
         for (var i = 0; clock.Elapsed < TimeSpan.FromSeconds(4); i++)
         {
-            SetCursorPos((int)(button.Left + (i * 6 % 260)), (int)(button.Top + (button.Height / 2)));
+            Point((int)(button.Left + (i * 6 % 260)), (int)(button.Top + (button.Height / 2)));
             await Task.Delay(16).ConfigureAwait(false);
         }
 
         var moving = ExplorerTime();
-        SetCursorPos(5, 5);
+        Point(5, 5);
         await Task.Delay(2000).ConfigureAwait(false);
         var left = ExplorerTime();
         await Task.Delay(5000).ConfigureAwait(false);
@@ -75,11 +76,18 @@ internal sealed partial class GlassSelfTest
     {
         for (var i = -4; i <= 0; i++)
         {
-            SetCursorPos((int)(button.Left + (button.Width / 2) + i), (int)(button.Top + (button.Height / 2)));
+            Point((int)(button.Left + (button.Width / 2) + i), (int)(button.Top + (button.Height / 2)));
             await Task.Delay(60).ConfigureAwait(false);
         }
 
         await Task.Delay(900).ConfigureAwait(false);
+    }
+
+    /// <summary>Leva o ponteiro e o mexe como um mouse: a barra só reage a movimento de verdade, e não a uma mudança de posição.</summary>
+    private static void Point(int x, int y)
+    {
+        SetCursorPos(x - 1, y);
+        mouse_event(0x0001, 1, 0, 0, 0);
     }
 
     /// <summary>O primeiro programa da barra.</summary>
@@ -100,4 +108,14 @@ internal sealed partial class GlassSelfTest
     }
 
     private static bool Differs(uint a, uint b) => Enumerable.Range(0, 3).Any(i => Math.Abs((int)((a >> (8 * i)) & 255) - (int)((b >> (8 * i)) & 255)) > 24);
+
+    private static string ProcessOf(nint window)
+    {
+        _ = GetWindowThreadProcessId(window, out var id);
+        using var process = Process.GetProcessById((int)id);
+        return process.ProcessName;
+    }
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    private static partial int GetCursorPos(out ScreenPoint point);
 }

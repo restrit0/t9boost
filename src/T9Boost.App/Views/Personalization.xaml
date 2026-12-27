@@ -457,7 +457,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </Border>
-                <TextBlock Style="{StaticResource Caption}" Margin="2,12,0,0" Text="Os ícones dos seus programas, e dos arquivos que abrem neles, continuam sendo os deles. Foram desenhados para o T9Boost: são só inspirados no macOS e não contêm arquivos da Apple." />
+                <TextBlock Style="{StaticResource Caption}" Margin="2,12,0,0" Text="Os ícones dos seus programas, e dos arquivos que abrem neles, continuam sendo os deles. Os desenhos foram feitos para o T9Boost, inspirados no macOS e sem nenhum arquivo da Apple." />
             </StackPanel>
     </DataTemplate>
 
