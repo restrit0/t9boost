@@ -3,7 +3,7 @@ name: Versionar
 # Leva à publicação sem ninguém precisar acompanhar:
 # - um commit com [publicar] na mensagem, aprovado pela CI, avança a main, ganha a tag da versão e segue para a publicação;
 # - uma versão nova que chega à main por outro caminho também ganha a tag.
-# Se a versão já tem tag, nada acontece. Nenhum código do commit é executado aqui.
+# Se a versão já tem tag, como em um commit só de documentação, nada é publicado. Nenhum código do commit é executado aqui.
 on:
   push:
     branches: [main]
@@ -46,8 +46,6 @@ jobs:
           versao=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
           [[ "$versao" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "Versão inválida: $versao"; exit 1; }
           tag="v$versao"
-          tags=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$tag")
-          if [ -n "$tags" ]; then echo "A versão $tag já existe. Nada a publicar."; exit 0; fi
           grep -qxF "## $versao" CHANGELOG.md || { echo "Falta a seção '## $versao' em CHANGELOG.md."; exit 1; }
           if [ "$APROVADO" = true ]; then
             # Só avança: se a main tiver algo que este commit não tem, a publicação para aqui.
@@ -57,6 +55,8 @@ jobs:
               exit 1
             }
           fi
+          tags=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$tag")
+          if [ -n "$tags" ]; then echo "A versão $tag já existe: nada a publicar." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$COMMIT" --silent
           gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
           echo "Publicação de $tag iniciada." >> "$GITHUB_STEP_SUMMARY"
