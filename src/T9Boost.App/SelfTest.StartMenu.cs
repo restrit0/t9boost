@@ -375,6 +375,7 @@ var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b
             await Task.Delay(30);
         }
 
+        await UntilAsync(() => Menu.Window!.View.IsDragging, 3); // Em uma máquina ocupada, o movimento chega à janela depois do teste.
         await Task.Delay(150);
         Expect(Menu.Window!.View is { IsDragging: true, Ghosts: 1 }, $"Painel: segurar e mover o mouse não começou a arrastar ({Menu.Window.View.Ghosts} imagens).");
         if (photo is not null) CaptureScreen(photo);
