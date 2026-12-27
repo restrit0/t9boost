@@ -710,6 +710,7 @@ struct SharpIcon {
   Media::ImageSource kept{nullptr};
   Writable replacement{nullptr};
   int swaps{};
+  ULONGLONG lastSwap{};
 };
 struct Sharpener {
   const DWORD thread = GetCurrentThreadId();
@@ -777,7 +778,8 @@ bool SharpenOne(Sharpener& s, const Button& b, ULONGLONG now) {
   }
   icon.replacement = nullptr;
   if (icon.id != id) { icon.id = id; icon.swaps = 0; icon.kept = nullptr; }
-  // An icon which keeps changing is drawn by the application.
+  // An icon which keeps changing is drawn by the application. A change now and then is only the shell drawing the button again.
+  if (now - icon.lastSwap > 10000) icon.swaps = 0;
   if (!source || source == icon.kept || icon.swaps >= 6) return false;
   auto bitmap = source.try_as<Media::Imaging::BitmapSource>();
   if (!bitmap || bitmap.PixelWidth() < 16 || bitmap.PixelWidth() >= IconPixels::side ||
@@ -801,6 +803,7 @@ bool SharpenOne(Sharpener& s, const Button& b, ULONGLONG now) {
   icon.original = source;
   icon.replacement = drawn;
   ++icon.swaps;
+  icon.lastSwap = now;
   s.applying = true;
   image.Source(drawn);
   s.applying = false;
@@ -872,10 +875,15 @@ void WatchIcons(FrameworkElement const& element) noexcept {
       auto fresh = std::make_unique<Sharpener>();
       fresh->window = CreateWindowExW(0, sharpClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, Module(), nullptr);
       if (!fresh->window) return;
-      std::lock_guard guard(sharpLock);
-      if (stopping) { DestroyWindow(fresh->window); return; }
-      s = fresh.release();
-      sharpeners.push_back(s);
+      {
+        std::lock_guard guard(sharpLock);
+        if (!stopping) {
+          s = fresh.release();
+          sharpeners.push_back(s);
+        }
+      }
+      // Never under the lock: the window procedure takes it.
+      if (!s) { DestroyWindow(fresh->window); return; }
     }
     if (std::none_of(s->roots.begin(), s->roots.end(), [&](auto& r) { return r.get() == root; })) s->roots.push_back(root);
     s->tries = 0;

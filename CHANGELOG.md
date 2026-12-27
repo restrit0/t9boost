@@ -2,6 +2,23 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.33
+
+**Tudo mais fluido**
+
+- O zoom dos ícones da barra e os cinco menus Iniciar agora se movem pela **placa de vídeo**, na **taxa do seu monitor**. Antes, o zoom mudava só umas 60 vezes por segundo, qualquer que fosse o monitor.
+- O zoom **segue o mouse na hora**, sem esperar o próximo passo.
+
+**Ícones perfeitos parados**
+
+- Os ícones dos programas na barra usam o **desenho grande também com o mouse longe**: bordas limpas parado e no zoom.
+
+**Sua cidade sozinha**
+
+- A previsão **reconhece a sua cidade** pela localização do Windows, sem você escolher nada. O Windows pode pedir a sua permissão uma vez.
+- Só as coordenadas da cidade vão para o serviço de previsão. A sua posição exata nunca sai do computador.
+- Prefere outra cidade? Escolha em **Aparência > Widgets > Previsão do tempo**, e ela não muda mais sozinha.
+
 ## 0.1.0-beta.32
 
 **Barra de tarefas**

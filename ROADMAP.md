@@ -6,7 +6,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 
 | Versão | Situação |
 | --- | --- |
-| 0.1 | `0.1.0-beta.32` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.32) em 27/12/2026; aguarda validação no computador do usuário |
+| 0.1 | `0.1.0-beta.33` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.33) em 27/12/2026; aguarda validação no computador do usuário |
 | 1.0 | Em andamento, por etapas |
 | 2.0 | Planejada |
 | 3.0 | Planejada |
@@ -34,6 +34,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Menus saindo do botão Iniciar, previsão igual à da barra do Windows e coluna de jogos no Painel (beta.30)
 - [x] Fast, Smart e Safe Build: testes conforme o risco, em paralelo, e publicação automática (beta.31, [detalhes](docs/PUBLICACAO.md))
 - [x] Painel organizado pelo usuário, com céu, próximas horas, GPU e temperaturas; barra sem quadros e com bordas limpas (beta.32)
+- [x] Zoom e menus na taxa do monitor, ícones da barra nítidos também parados e cidade reconhecida pelo Windows (beta.33)
 - [x] Janelas de pastas com a mesma opacidade, desfoque e estilo da barra; macOS Experience retirado a pedido do dono (beta.18; a beta.16 e a beta.17 foram reprovadas na publicação e não saíram; [detalhes](docs/WINDOWS-GLASS.md#janelas-de-pastas))
 
 ## 1.0: central de análise e otimização
@@ -98,7 +99,7 @@ Pedido de 24/12/2026, entregue por etapas. Cada etapa sai em uma versão testada
 | Windhawk baixado sob demanda, em modo portátil e com hashes fixos | GPL-3.0 sem redistribuição, sem serviço, sem administrador e sem aceitar um arquivo trocado |
 | Widgets nativos em vez do Rainmeter | Sem outro programa aberto e sem ler os sensores duas vezes |
 | Cursores desenhados no próprio projeto | Nenhuma licença de terceiros, e nada da Apple |
-| Open-Meteo para a previsão, só com cidade escolhida | Gratuito, sem chave e sem cadastro; pedido pelo dono do projeto |
+| Open-Meteo para a previsão, com a cidade reconhecida pelo Windows ou escolhida | Gratuito, sem chave e sem cadastro; pedido pelo dono do projeto |
 | Parar o motor do Windows Glass durante jogos | Nenhum código dele fica em execução ao lado do anticheat |
 | Caches de shaders fora do catálogo | Apagá-los causa travamentos em jogos até a reconstrução |
 | Prioridade de disco de fundo somente nas análises | Movimentos pedidos pelo usuário precisam terminar rápido |

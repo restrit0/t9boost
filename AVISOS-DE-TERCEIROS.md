@@ -21,8 +21,25 @@ O T9Boost não distribui estes programas. Ele os baixa sem modificações, do en
 | --- | --- | --- | --- |
 | Windhawk 1.7.3 | Michael Maltsev (ramensoftware) | GPL 3.0 | https://github.com/ramensoftware/windhawk |
 | Windows 11 File Explorer Styler, Taskbar Styler, Start Menu Styler, Notification Center Styler, Taskbar height and icon size e Resource Redirect | Michael Maltsev (m417z) | GPL 3.0 | https://github.com/ramensoftware/windhawk-mods |
-| Taskbar Icon Pop-Up Animation, derivado de Taskbar Dock Animation (Ph0en1x-dev) e Taskbar Dock Animation Plus (incconutwo) | VibeHurt; o T9Boost troca duas letras no arquivo baixado para a previsão do tempo ficar parada | MIT, a licença padrão do repositório | https://github.com/ramensoftware/windhawk-mods |
 | Explorer Translucent Menus | alkali210 | GPL 3.0 ou posterior | https://github.com/ramensoftware/windhawk-mods |
+
+## Dentro do aplicativo, para o Windows Glass
+
+O módulo do zoom da barra (`src/T9Boost.Barra`) é uma versão modificada pelo T9Boost do Taskbar Icon Pop-Up Animation 1.1.0, de VibeHurt, derivado de Taskbar Dock Animation (Ph0en1x-dev) e Taskbar Dock Animation Plus (incconutwo). A licença é a MIT, a padrão do repositório https://github.com/ramensoftware/windhawk-mods. O arquivo compilado também contém partes do C++/WinRT (Microsoft, MIT), da libc++ (LLVM, Apache 2.0 com exceção LLVM) e do mingw-w64 (ZPL 2.1 e domínio público).
+
+## Nomes e lugares das cidades
+
+`cidades.gz` reúne os municípios do Brasil do pacote [municipios-brasil](https://github.com/gusnips/municipios-brasil) (Gustavo Salomé, MIT, base IBGE) e as cidades do [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), pelo pacote [geonamescache](https://github.com/yaph/geonamescache) (Ramiro Gómez, MIT). Os dados foram reduzidos a país, estado, nome, coordenadas arredondadas e tamanho aproximado.
+
+## Licença MIT
+
+```
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
 
 ## Geração do instalador
 

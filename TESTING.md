@@ -52,9 +52,9 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Um programa que deixa de abrir com o Windows depois de reiniciar, e volta ao desfazer
 - [ ] Windows Glass: roteiro em [docs/WINDOWS-GLASS.md](docs/WINDOWS-GLASS.md#conferir-no-seu-computador)
 - [ ] Barra flutuante com os seus aplicativos, em mais de um monitor, e o custo dela na placa de vídeo
-- [ ] Widgets: música, previsão da sua cidade, mais de um monitor e volta depois de reiniciar ([roteiro](docs/WIDGETS.md#conferir-no-seu-computador))
+- [ ] Widgets: música, cidade reconhecida pela localização do Windows, previsão dela, mais de um monitor e volta depois de reiniciar ([roteiro](docs/WIDGETS.md#conferir-no-seu-computador))
 - [ ] Ícones com os seus programas e discos, e depois de reiniciar ([roteiro](docs/ICONES.md#conferir-no-seu-computador))
-- [ ] Menus Iniciar: música, seus jogos e os ícones deles, a previsão da sua cidade, as temperaturas, barra flutuante, mais de um monitor e depois de reiniciar ([roteiro](docs/MENU-INICIAR.md#conferir-no-seu-computador))
+- [ ] Menus Iniciar: música, seus jogos e os ícones deles, a previsão da sua cidade, as temperaturas, a fluidez no seu monitor, barra flutuante, mais de um monitor e depois de reiniciar ([roteiro](docs/MENU-INICIAR.md#conferir-no-seu-computador))
 - [ ] Zoom da barra: suavidade na sua tela de 180 Hz e custo na placa de vídeo
 - [ ] Cursor: tamanho visto na tela (na máquina de testes, o Windows aceitou a troca, mas continuou informando 32 pixels) e volta depois de reiniciar ([roteiro](docs/CURSOR.md#conferir-no-seu-computador))
 - [ ] Placa de vídeo: uso, temperatura, frequência, memória e consumo

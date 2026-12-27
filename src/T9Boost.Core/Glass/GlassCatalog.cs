@@ -85,7 +85,7 @@ public static class GlassCatalog
     /// igual, só que parada. É o módulo de VibeHurt com mudanças do T9Boost: código e compilação em src/T9Boost.Barra.
     /// </summary>
     public static GlassModule TaskbarZoom { get; } = new("taskbar-icon-pop-up-animation", "1.1.0", ["explorer.exe"], [GlassPart.Taskbar],
-        "4ACB32851D76D8C470810B376BF59DA452358357E2A8F4BA6ACCB282F46458F8", "7D79BD0DFD616D03E65C57809903944755AA1B530D6814969D549CE0CA4BD5B3") { Build = "t9c" };
+        "1CEAA37CF5BFD36867F2D4A2362F445D630631630ACA28A8303082BFCB8BEE81", "D896BEF6D37AE47358723C88967806D667AE8022AFE5E96C4E5FAEFEB1602740") { Build = "t9c" };
 
     public static GlassModule StartMenu { get; } = new("windows-11-start-menu-styler", "1.8", ["StartMenuExperienceHost.exe", "SearchHost.exe", "SearchApp.exe"], [GlassPart.StartMenu],
         "3C4BDE0F0F13C1AC4D151AAC0E793016E0B7FF4A1B68C8C5D73AA33D1CAAF47A", "D888110C9979852B1EAD0ADF1FF61E7D0BA6107F6A97C6B1A2FAA2871490016B");

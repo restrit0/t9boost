@@ -7,7 +7,7 @@ Barra de tarefas flutuante, transparência e desfoque na interface do Windows 11
 | Componente | Módulo do Windhawk | Processos |
 | --- | --- | --- |
 | Explorador de Arquivos | Windows 11 File Explorer Styler 1.7.2 | `explorer.exe` |
-| Barra de tarefas | Windows 11 Taskbar Styler 1.11.2; só com a barra flutuante, Taskbar height and icon size 1.3.11; só com zoom, Taskbar Icon Pop-Up Animation 1.1.0 | `explorer.exe` |
+| Barra de tarefas | Windows 11 Taskbar Styler 1.11.2; só com a barra flutuante, Taskbar height and icon size 1.3.11; só com zoom, a compilação do T9Boost do Taskbar Icon Pop-Up Animation 1.1.0 | `explorer.exe` |
 | Menu Iniciar e pesquisa | Windows 11 Start Menu Styler 1.8 | `StartMenuExperienceHost.exe`, `SearchHost.exe`, `SearchApp.exe` |
 | Notificações e configurações rápidas | Windows 11 Notification Center Styler 1.8 | `ShellExperienceHost.exe`, `ShellHost.exe` |
 | Menus clássicos ("Mostrar mais opções") | Explorer Translucent Menus 1.4.1 | `explorer.exe` |
@@ -28,14 +28,16 @@ Os estilos são do T9Boost. Fora da barra, eles só mudam fundos. O tema WindowG
 
 Os ícones crescem sob o ponteiro, e os vizinhos acompanham, como na Dock do Mac. Vem em 40%, vai até 80%, e 0 desliga. Vale para os seis modos, menos Original.
 
-- Quem anima é o módulo Taskbar Icon Pop-Up Animation, dentro do próprio Explorador. O código-fonte da versão fixada foi lido por inteiro: ele não acessa a rede nem o registro, não grava nada e só lê, dos programas da barra, o ícone deles.
+- Quem anima é um módulo dentro do próprio Explorador: o Taskbar Icon Pop-Up Animation 1.1.0, de VibeHurt, com mudanças do T9Boost. O código está em [`src/T9Boost.Barra`](../src/T9Boost.Barra), e o arquivo pronto vai dentro do aplicativo. `compilar.sh` refaz o mesmo arquivo, byte a byte, e o hash fixado é conferido antes de usar. Ele não acessa a rede nem o registro, não grava nada e só lê, dos programas da barra, o ícone deles.
 - O ícone ampliado é desenhado em uma janela por cima dos programas, que não recebe cliques. Os botões de verdade não mudam de tamanho nem de lugar, e a barra não ocupa mais espaço da tela.
-- Os programas usam o desenho de 48 pixels deles. O botão Iniciar e a pesquisa não têm outro tamanho e crescem a partir da imagem da barra.
-- A previsão do tempo fica parada. O módulo só oferece animar todos os botões do Windows ou nenhum; por isso, depois de conferir o arquivo original, o T9Boost troca nele a primeira letra dos dois nomes do botão da previsão, que o módulo deixa de encontrar. O arquivo ajustado também tem hash fixo.
-- As bordas dos ícones ficam limpas: o módulo recebia do Windows a cor sem a opacidade multiplicada e sobrava um contorno claro. O T9Boost corrige esse trecho no mesmo ajuste, um para cada processador, e o resultado foi conferido ponto a ponto contra uma conta independente.
+- **Movimento.** O módulo só diz para onde o ícone vai, a cada movimento do mouse. Quem faz o caminho é o compositor do Windows, na placa de vídeo e na taxa do monitor. O original movia o ícone em um relógio do Windows que anda, no máximo, umas 64 vezes por segundo.
+- **Nitidez.** Os programas usam o desenho de 48 pixels deles, no zoom e também parados. Sem isso, o Explorador reduz o ícone sem suavizar as bordas. O desenho só é trocado quando é o mesmo: um programa que muda o próprio ícone, como um contador, continua com o dele. Nada fica rodando para isso; a barra avisa quando um botão muda. O botão Iniciar e a pesquisa não têm outro tamanho e continuam com a imagem da barra.
+- A previsão do tempo fica parada.
+- As bordas dos ícones ficam limpas: o Windows entrega alguns sem a cor multiplicada pela opacidade, e sobrava um contorno claro.
 - Não há mais o quadro cinza atrás dos ícones, ao passar o mouse ou no programa aberto. O traço embaixo dos programas abertos continua.
 - A animação só roda com o ponteiro sobre a barra. Ao sair, tudo volta ao lugar e ela para.
 - Com ícones grandes e pouco espaço entre eles, o zoom para antes de um cobrir o vizinho, e a página avisa.
+- Mudar o módulo exige compilar de novo, trocar os dois hashes em `GlassCatalog.TaskbarZoom`, dar outro nome à compilação (`Build`) e passar o anterior para `Retired`.
 - Até a beta 26 o módulo era o Taskbar Dock Animation, que desenhava dentro da barra e por isso cortava o ícone. Ele é retirado na atualização.
 - Se este módulo não servir para a sua versão do Windows, a barra funciona do mesmo jeito, sem o zoom, e a página avisa.
 

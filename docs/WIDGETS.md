@@ -33,7 +33,14 @@ Nada é lido para um widget desligado, totalmente coberto por uma janela ou com 
 
 ## Previsão do tempo e privacidade
 
-O Open-Meteo é gratuito, sem cadastro nem chave, para uso não comercial, e os dados seguem a licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). O T9Boost só fala com ele depois que você busca uma cidade, e envia apenas o nome buscado e as coordenadas da cidade escolhida. Como em qualquer site, o serviço vê o seu endereço IP. A localização do computador não é usada.
+O Open-Meteo é gratuito, sem cadastro nem chave, para uso não comercial, e os dados seguem a licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). O T9Boost só fala com ele quando há uma cidade, e envia apenas as coordenadas dela, ou o nome que você buscar. Como em qualquer site, o serviço vê o seu endereço IP.
+
+A cidade é reconhecida sozinha (`CityFinder`), a pedido do dono, desde a beta 33:
+
+- Quem informa a posição é o Windows, e só com a sua permissão, que ele pede uma vez e guarda. O T9Boost não liga a localização nem insiste: com ela desligada, mostra o botão que abre a página certa das Configurações.
+- O nome vem de uma lista dentro do aplicativo, com os 5.571 municípios do Brasil e as cidades do mundo com mais de 15 mil habitantes. A posição exata não sai do computador, não é guardada e não vai para o registro. Longe de qualquer cidade, vale uma região de uns 10 km, sem nome.
+- Só acontece se um menu do T9Boost ou o widget de previsão estiver ligado, nunca durante um jogo, e no máximo a cada seis horas.
+- Uma cidade escolhida à mão nunca é trocada. **Esquecer a cidade** também desliga o reconhecimento, e **Reconhecer sozinho** liga de novo.
 
 As anotações ficam em `%LocalAppData%\T9Boost\anotacoes.txt` e não saem do computador.
 
@@ -54,7 +61,7 @@ Abrir e fechar todos os widgets 20 vezes não deixou memória nem objetos gráfi
 
 1. Em **Aparência > Widgets**, clique em **Ativar**. Arraste um widget, mude o tamanho pelo canto e reinicie o computador: tudo deve voltar no mesmo lugar.
 2. Abra um programa por cima e pressione `Win+D`.
-3. Em **Previsão do tempo > Personalizar**, busque a sua cidade.
+3. Em **Previsão do tempo > Personalizar**, confira a cidade reconhecida, ou busque outra.
 4. Toque uma música no Spotify ou no navegador e use os botões do widget.
 5. Abra o CS2 com o T9Boost na bandeja: os widgets somem em alguns segundos e voltam ao fechar o jogo.
 6. Com mais de um monitor ou escala diferente de 100%, mova um widget para o outro monitor.
