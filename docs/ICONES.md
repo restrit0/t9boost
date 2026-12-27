@@ -20,7 +20,7 @@ Os desenhos foram feitos para o T9Boost, em `assets/icones/gerar.js`. São só i
 - O T9Boost grava os valores em que o próprio Windows procura os ícones, só no registro do seu usuário (`HKCU`). Não precisa de administrador e nenhum arquivo do Windows é tocado.
 - Os desenhos ficam em `%LocalAppData%\T9Boost\Icones`. Depois da troca é o Windows que os mostra, inclusive ao reiniciar: nada fica aberto por causa deles.
 - As pastas usam o módulo **Resource Redirect 1.3** do Windhawk, que já roda com o Windows Glass. Ele recebe uma biblioteca só de ícones, sem nenhum código, montada no seu computador (`IconLibrary.cs`), e entra apenas em `explorer.exe`. A parte dele que baixa temas da internet fica desligada, sem tema escolhido.
-- Ao trocar e ao voltar, o T9Boost apaga a memória de ícones do Windows (`iconcache_*.db`), que ele refaz sozinho, e reinicia o Explorador. Com as pastas trocadas, apaga também as miniaturas (`thumbcache_*.db`), em que ficam as prévias das pastas com o desenho antigo. As de fotos e vídeos são refeitas conforme você abre as pastas, e nenhum arquivo seu é tocado.
+- Ao trocar e ao voltar, o T9Boost apaga a memória de ícones do Windows (`iconcache_*.db`) e a de miniaturas (`thumbcache_*.db`), em que ficam as pastas com o desenho antigo, e reinicia o Explorador. O Windows refaz as duas sozinho. As de fotos e vídeos são refeitas conforme você abre as pastas, e nenhum arquivo seu é tocado.
 - O valor de antes é guardado antes de cada mudança, e a troca é lida de volta. Se o Windows não confirmar, tudo volta ao que era.
 - Com os ícones trocados, um disco novo recebe o dele quando o T9Boost abre.
 

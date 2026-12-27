@@ -37,7 +37,7 @@ internal sealed partial class GlassSelfTest
         ExpectActive(reading, "ícones das pastas");
         Check(reading.Folders == GlassPartStatus.Applied && File.Exists(_manager.FolderLibrary), $"ícones das pastas: entregues ao Explorador ({reading.Folders})");
         var clock = Stopwatch.StartNew();
-        var back = await ExplorerReload.RunAsync(folderPreviews: true).ConfigureAwait(false);
+        var back = await ExplorerReload.RunAsync().ConfigureAwait(false);
         _measures["explorador_recarregado_s"] = Math.Round(clock.Elapsed.TotalSeconds, 1);
         Check(back && clock.Elapsed < TimeSpan.FromSeconds(10), $"a barra volta logo depois de recarregar ({clock.Elapsed.TotalSeconds:0.0} s)");
         await Task.Delay(3000).ConfigureAwait(false);
@@ -52,7 +52,7 @@ internal sealed partial class GlassSelfTest
         icons.Restore();
         reading = await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false);
         Check(reading.Folders == GlassPartStatus.Off, "ícones das pastas: módulo retirado");
-        Check(await ExplorerReload.RunAsync(folderPreviews: false).ConfigureAwait(false), "a barra volta depois de devolver os originais");
+        Check(await ExplorerReload.RunAsync().ConfigureAwait(false), "a barra volta depois de devolver os originais");
         await Task.Delay(3000).ConfigureAwait(false);
         bool Original((int Yellow, int Blue) now) => now.Yellow > before.Yellow * 3 / 4 && now.Blue < before.Blue + (before.Yellow / 6);
         var original = await FolderColorsAsync(folder, "pastas-devolvidas", Original).ConfigureAwait(false);

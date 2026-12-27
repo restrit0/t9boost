@@ -15,10 +15,9 @@ public static partial class ExplorerReload
     /// <summary>Há arquivos sendo copiados, movidos ou apagados pelo Explorador agora?</summary>
     public static bool IsCopying => FindWindow("OperationStatusWindow", null) is not 0 and var window && IsWindowVisible(window) != 0;
 
-    /// <param name="folderPreviews">Esquece também as miniaturas, em que o Windows guarda a prévia das pastas com o desenho antigo.</param>
     /// <param name="reopen">Abre de novo as pastas que estavam abertas. Falso no desinstalador, que é administrativo.</param>
     /// <returns>Verdadeiro quando a barra de tarefas voltou.</returns>
-    public static async Task<bool> RunAsync(bool folderPreviews, bool reopen = true)
+    public static async Task<bool> RunAsync(bool reopen = true)
     {
         if (IsCopying) throw new InvalidOperationException("O Explorador está copiando arquivos. Espere terminar e tente de novo.");
         if (WindowsInterface.ExplorerProcess is not { } shell) return false;
@@ -36,7 +35,7 @@ public static partial class ExplorerReload
             LocalLog.Error("O Explorador não fechou.", e);
         }
 
-        await ForgetAsync(folderPreviews).ConfigureAwait(false);
+        await ForgetAsync().ConfigureAwait(false);
         var back = await BackAsync(shell, TimeSpan.FromSeconds(5)).ConfigureAwait(false);
         var alone = back;
         if (!back)
@@ -81,15 +80,18 @@ public static partial class ExplorerReload
         return current.SessionId;
     }
 
-    /// <summary>A memória de ícones e de miniaturas, que o Windows refaz sozinho conforme mostra os arquivos.</summary>
-    private static async Task ForgetAsync(bool folderPreviews)
+    /// <summary>
+    /// A memória de ícones e de miniaturas, que o Windows refaz sozinho conforme mostra os arquivos. A miniatura de uma pasta com algo dentro
+    /// guarda o desenho da pasta: sem esquecê-la, a troca não aparece, e a volta também não.
+    /// </summary>
+    private static async Task ForgetAsync()
     {
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Windows", "Explorer");
         var left = new List<string>();
         for (var i = 0; i < 15; i++)
         {
             left.Clear();
-            foreach (var file in Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "iconcache_*.db").Concat(folderPreviews ? Directory.EnumerateFiles(folder, "thumbcache_*.db") : []).ToList() : [])
+            foreach (var file in Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "iconcache_*.db").Concat(Directory.EnumerateFiles(folder, "thumbcache_*.db")).ToList() : [])
             {
                 try
                 {

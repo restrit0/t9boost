@@ -80,7 +80,7 @@ public static partial class Program
             // Do desinstalador: os ícones do Windows não podem apontar para arquivos de um programa que saiu.
             try
             {
-                if (AppServices.CreateIcons(AppPaths.Default, new(new Core.Persistence.Database(AppPaths.Default.DatabaseFile))).Restore()) T9Boost.Windows.Icons.ExplorerReload.RunAsync(folderPreviews: false, reopen: false).GetAwaiter().GetResult();
+                if (AppServices.CreateIcons(AppPaths.Default, new(new Core.Persistence.Database(AppPaths.Default.DatabaseFile))).Restore()) T9Boost.Windows.Icons.ExplorerReload.RunAsync(reopen: false).GetAwaiter().GetResult();
                 return 0;
             }
             catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
