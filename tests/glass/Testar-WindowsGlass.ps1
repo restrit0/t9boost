@@ -1,9 +1,12 @@
 <#
 Ciclo real do Windows Glass: instala, liga, muda, suspende, derruba o Explorador, desfaz e remove, com o Windhawk verdadeiro.
 Altera a aparência e as configurações da máquina. Use somente em máquinas descartáveis, como as do GitHub Actions.
+As etapas podem ser divididas entre máquinas. Sem escolher nenhuma, todas rodam nesta, em sequência.
 #>
-param([Parameter(Mandatory)] [string] $Publicado, [switch] $MostrarFotos)
+param([Parameter(Mandatory)] [string] $Publicado, [string[]] $Etapas = @('menu', 'icones', 'completo', 'existente'), [switch] $MostrarFotos)
 $ErrorActionPreference = 'Stop'
+$conhecidas = 'menu', 'icones', 'pastas', 'zoom', 'completo', 'aparencia', 'ciclo', 'existente'
+if (-not $Etapas -or ($Etapas | Where-Object { $_ -notin $conhecidas })) { throw "Etapas válidas: $($conhecidas -join ', ')." }
 $ProgressPreference = 'SilentlyContinue'
 if ($env:CI -ne 'true') { throw 'Execute somente em uma máquina descartável (CI=true).' }
 $saida = 'C:\t9-glass'; $programa = 'C:\t9-glass-app'
@@ -114,77 +117,81 @@ New-Item -ItemType Directory -Force "$saida\Meus arquivos\Projetos", "$saida\Meu
 AbrirPasta; Foto 'original-explorador'
 
 # Os menus Iniciar do T9Boost, com a tecla Windows e o botão de verdade, antes de qualquer módulo entrar no Explorador.
-$jogos = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\T9Teste"
-New-Item -ItemType Directory -Force $jogos | Out-Null
-foreach ($nome in 'VALORANT', 'Steam', 'FiveM', 'Roblox Player', 'Epic Games Launcher') { $atalho = (New-Object -ComObject WScript.Shell).CreateShortcut("$jogos\$nome.lnk"); $atalho.TargetPath = 'C:\Windows\System32\' + @{ VALORANT = 'charmap.exe'; Steam = 'msinfo32.exe'; FiveM = 'cleanmgr.exe'; 'Roblox Player' = 'dfrgui.exe'; 'Epic Games Launcher' = 'perfmon.exe' }[$nome]; $atalho.Save() }
-$env:T9BOOST_DATA = 'C:\t9-glass-menu'
-$menu = Start-Process "$programa\T9Boost.exe" -ArgumentList '--autoteste-menu', "$saida\menu" -PassThru; $null = $menu.Handle
-if (-not $menu.WaitForExit(600000)) { $menu.Kill(); 'O autoteste do menu não terminou.' }
-"== menu Iniciar, código $($menu.ExitCode)"
-# Um terminal que abra no meio mexe na barra. A origem dele fica no registro: não pode ser o T9Boost.
-"T9Boost do teste: $($menu.Id)"; Get-CimInstance Win32_Process | Where-Object Name -match '^(WindowsTerminal|OpenConsole|conhost|cmd|powershell|pwsh|wsl)' | Sort-Object CreationDate | ForEach-Object { "console: $($_.CreationDate.ToString('HH:mm:ss')) $($_.ProcessId) de $($_.ParentProcessId) $($_.CommandLine)" }
-Get-Content "$saida\menu\resultado.json" -ErrorAction SilentlyContinue
-if ($menu.ExitCode -ne 0) { $falhas += 'menu Iniciar'; Get-Content C:\t9-glass-menu\logs\* -Tail 60 -ErrorAction SilentlyContinue }
-Get-ChildItem "$saida\menu\*.jpg" -ErrorAction SilentlyContinue | ForEach-Object { Move-Item $_ "$saida\menu-$($_.Name)" -Force }
-Remove-Item $jogos -Recurse
-
-# Primeiro e sozinha: é curta e recarrega o Explorador. Reprovada, não há por que esperar o ciclo inteiro.
-Etapa 'icones' 'C:\t9-glass-icones' 720
-if ($falhas) { Get-Content C:\t9-glass-*\logs\* -Tail 40 -ErrorAction SilentlyContinue; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object Message; MostrarFotos; throw 'Ícones ou zoom da barra reprovados.' }
-Etapa 'completo' 'C:\t9-glass-dados' 1500
-
-'== Usuário comum'
-$nome = 't9glass'; $senha = ConvertTo-SecureString ([guid]::NewGuid().ToString('N') + 'aA1!') -AsPlainText -Force
-New-LocalUser $nome -Password $senha -AccountNeverExpires | Out-Null
-try {
-    Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $nome
-    New-Item 'C:\t9-glass-usuario' -ItemType Directory -Force | Out-Null
-    icacls 'C:\t9-glass-usuario' /grant "${nome}:(OI)(CI)M" /Q | Out-Null; icacls $saida /grant "${nome}:(OI)(CI)M" /Q | Out-Null
-    $processo = Start-Process cmd.exe -Credential ([pscredential]::new($nome, $senha)) -WorkingDirectory $programa -WindowStyle Hidden -PassThru -ArgumentList "/c set CI=true&& set T9BOOST_DATA=C:\t9-glass-usuario&& $programa\T9Boost.exe --autoteste-glass $saida usuario"
-    $null = $processo.Handle
-    if (-not $processo.WaitForExit(300000)) { 'A instalação pelo usuário comum não terminou.' }
-    Relatorio 'usuario'
-} finally { Remove-LocalUser $nome }
-
-$modulo = 'windows-11-taskbar-styler'; $versao = '1.11.2'; $biblioteca = "${modulo}_${versao}_345678.dll"
-$instalador = "$saida\windhawk_setup.exe"
-Invoke-WebRequest 'https://github.com/ramensoftware/windhawk/releases/download/v1.7.3/windhawk_setup.exe' -OutFile $instalador
-if ((Get-FileHash $instalador).Hash -ne '5116CC1703384AAC88B8D7A3B57F172AEA5DA32B6DF7355FB2F8247D23813C8F') { throw 'O Windhawk baixado não confere com o hash esperado.' }
-Invoke-WebRequest "https://mods.windhawk.net/mods/$modulo/${versao}_$pastaDeModulos.dll" -OutFile "$saida\modulo.dll"
-function ModuloDoUsuario($raiz, $dados) {
-    $destino = "$dados\Mods\$pastaDeModulos"; New-Item $destino -ItemType Directory -Force | Out-Null
-    $bin = "$raiz\Compiler\$(if ($arm) { 'aarch64' } else { 'x86_64' })-w64-mingw32\bin"
-    Copy-Item "$bin\libc++.dll" "$destino\libc++.whl"; Copy-Item "$bin\libunwind.dll" "$destino\libunwind.whl"; Copy-Item "$bin\windhawk-mod-shim.dll" $destino
-    Copy-Item "$saida\modulo.dll" "$destino\$biblioteca"
+if ('menu' -in $Etapas) {
+    $jogos = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\T9Teste"
+    New-Item -ItemType Directory -Force $jogos | Out-Null
+    foreach ($nome in 'VALORANT', 'Steam', 'FiveM', 'Roblox Player', 'Epic Games Launcher') { $atalho = (New-Object -ComObject WScript.Shell).CreateShortcut("$jogos\$nome.lnk"); $atalho.TargetPath = 'C:\Windows\System32\' + @{ VALORANT = 'charmap.exe'; Steam = 'msinfo32.exe'; FiveM = 'cleanmgr.exe'; 'Roblox Player' = 'dfrgui.exe'; 'Epic Games Launcher' = 'perfmon.exe' }[$nome]; $atalho.Save() }
+    $env:T9BOOST_DATA = 'C:\t9-glass-menu'
+    $menu = Start-Process "$programa\T9Boost.exe" -ArgumentList '--autoteste-menu', "$saida\menu" -PassThru; $null = $menu.Handle
+    if (-not $menu.WaitForExit(600000)) { $menu.Kill(); 'O autoteste do menu não terminou.' }
+    "== menu Iniciar, código $($menu.ExitCode)"
+    # Um terminal que abra no meio mexe na barra. A origem dele fica no registro: não pode ser o T9Boost.
+    "T9Boost do teste: $($menu.Id)"; Get-CimInstance Win32_Process | Where-Object Name -match '^(WindowsTerminal|OpenConsole|conhost|cmd|powershell|pwsh|wsl)' | Sort-Object CreationDate | ForEach-Object { "console: $($_.CreationDate.ToString('HH:mm:ss')) $($_.ProcessId) de $($_.ParentProcessId) $($_.CommandLine)" }
+    Get-Content "$saida\menu\resultado.json" -ErrorAction SilentlyContinue
+    if ($menu.ExitCode -ne 0) { $falhas += 'menu Iniciar'; Get-Content C:\t9-glass-menu\logs\* -Tail 60 -ErrorAction SilentlyContinue }
+    Get-ChildItem "$saida\menu\*.jpg" -ErrorAction SilentlyContinue | ForEach-Object { Move-Item $_ "$saida\menu-$($_.Name)" -Force }
+    Remove-Item $jogos -Recurse
 }
 
-'== Windhawk portátil do usuário'
-$portatil = 'C:\WindhawkDoUsuario'
-Start-Process $instalador -ArgumentList "/S /PORTABLE /LANG=1033 /D=$portatil" -Wait
-ModuloDoUsuario $portatil "$portatil\AppData\Engine"
-$ini = "$portatil\AppData\Engine\Mods\$modulo.ini"
-[IO.File]::WriteAllText($ini, "[Mod]`r`nLibraryFileName=$biblioteca`r`nDisabled=0`r`nInclude=explorer.exe`r`nArchitecture=x86-64`r`nVersion=$versao`r`nSettingsChangeTime=1`r`n[Settings]`r`ntheme=`r`n", [Text.UnicodeEncoding]::new($false, $true))
-$antes = (Get-FileHash $ini).Hash
-Start-Process "$portatil\windhawk.exe" '-tray-only'; Start-Sleep 5
-Etapa 'existente' 'C:\t9-glass-portatil' 240
-if ((Get-FileHash $ini).Hash -ne $antes) { 'O módulo do usuário foi alterado.'; $falhas += 'módulo portátil do usuário' }
-Get-ChildItem "$portatil\AppData\Engine\Mods" -Recurse -File | ForEach-Object Name
-Start-Process "$portatil\windhawk.exe" '-exit -wait -timeout 20000' -Wait
+# Antes do ciclo: são curtas e recarregam o Explorador. Reprovadas, não há por que esperar o ciclo inteiro.
+foreach ($etapa in 'icones', 'pastas', 'zoom') { if ($etapa -in $Etapas) { Etapa $etapa "C:\t9-glass-$etapa" 720 } }
+if ($falhas) { Get-Content C:\t9-glass-*\logs\* -Tail 40 -ErrorAction SilentlyContinue; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object Message; MostrarFotos; throw "Reprovado: $($falhas -join ', ')" }
+foreach ($etapa in 'completo', 'aparencia', 'ciclo') { if ($etapa -in $Etapas) { Etapa $etapa 'C:\t9-glass-dados' 1500 } }
 
-'== Windhawk instalado pelo usuário'
-Start-Process $instalador -ArgumentList '/S /LANG=1033' -Wait; Start-Sleep 5
-Get-Service Windhawk -ErrorAction SilentlyContinue | Format-Table Name, Status
-$servico = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Windhawk').ImagePath; $servico
-$raiz = Split-Path ($servico -replace '^"([^"]+)".*', '$1'); Get-Content "$raiz\windhawk.ini", "$raiz\Engine\1.7.3\engine.ini"
-ModuloDoUsuario $raiz "$env:ProgramData\Windhawk\Engine"
-$chave = "HKLM:\SOFTWARE\Windhawk\Engine\Mods\$modulo"; New-Item "$chave\Settings" -Force | Out-Null
-foreach ($par in @{ LibraryFileName = $biblioteca; Include = 'explorer.exe'; Architecture = 'x86-64'; Version = $versao }.GetEnumerator()) { New-ItemProperty $chave -Name $par.Key -Value $par.Value -Force | Out-Null }
-foreach ($par in @{ Disabled = 0; SettingsChangeTime = 1 }.GetEnumerator()) { New-ItemProperty $chave -Name $par.Key -Value $par.Value -PropertyType DWord -Force | Out-Null }
-Copy-Item "$saida\glass-existente.json" "$saida\glass-portatil.json"; Remove-Item "$saida\glass-existente.json"
-Etapa 'existente' 'C:\t9-glass-instalado' 240
-if ((Get-ItemProperty $chave).LibraryFileName -ne $biblioteca) { 'O módulo do usuário foi alterado.'; $falhas += 'módulo instalado do usuário' }
-$sobras = Get-ChildItem 'HKLM:\SOFTWARE\Windhawk\Engine\Mods' | ForEach-Object PSChildName; "Módulos restantes: $sobras"
-if (@($sobras).Count -ne 1 -or (Test-Path 'HKLM:\SOFTWARE\T9Boost')) { $falhas += 'restos no Windhawk instalado' }
+if ('existente' -in $Etapas) {
+    '== Usuário comum'
+    $nome = 't9glass'; $senha = ConvertTo-SecureString ([guid]::NewGuid().ToString('N') + 'aA1!') -AsPlainText -Force
+    New-LocalUser $nome -Password $senha -AccountNeverExpires | Out-Null
+    try {
+        Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $nome
+        New-Item 'C:\t9-glass-usuario' -ItemType Directory -Force | Out-Null
+        icacls 'C:\t9-glass-usuario' /grant "${nome}:(OI)(CI)M" /Q | Out-Null; icacls $saida /grant "${nome}:(OI)(CI)M" /Q | Out-Null
+        $processo = Start-Process cmd.exe -Credential ([pscredential]::new($nome, $senha)) -WorkingDirectory $programa -WindowStyle Hidden -PassThru -ArgumentList "/c set CI=true&& set T9BOOST_DATA=C:\t9-glass-usuario&& $programa\T9Boost.exe --autoteste-glass $saida usuario"
+        $null = $processo.Handle
+        if (-not $processo.WaitForExit(300000)) { 'A instalação pelo usuário comum não terminou.' }
+        Relatorio 'usuario'
+    } finally { Remove-LocalUser $nome }
+
+    $modulo = 'windows-11-taskbar-styler'; $versao = '1.11.2'; $biblioteca = "${modulo}_${versao}_345678.dll"
+    $instalador = "$saida\windhawk_setup.exe"
+    Invoke-WebRequest 'https://github.com/ramensoftware/windhawk/releases/download/v1.7.3/windhawk_setup.exe' -OutFile $instalador
+    if ((Get-FileHash $instalador).Hash -ne '5116CC1703384AAC88B8D7A3B57F172AEA5DA32B6DF7355FB2F8247D23813C8F') { throw 'O Windhawk baixado não confere com o hash esperado.' }
+    Invoke-WebRequest "https://mods.windhawk.net/mods/$modulo/${versao}_$pastaDeModulos.dll" -OutFile "$saida\modulo.dll"
+    function ModuloDoUsuario($raiz, $dados) {
+        $destino = "$dados\Mods\$pastaDeModulos"; New-Item $destino -ItemType Directory -Force | Out-Null
+        $bin = "$raiz\Compiler\$(if ($arm) { 'aarch64' } else { 'x86_64' })-w64-mingw32\bin"
+        Copy-Item "$bin\libc++.dll" "$destino\libc++.whl"; Copy-Item "$bin\libunwind.dll" "$destino\libunwind.whl"; Copy-Item "$bin\windhawk-mod-shim.dll" $destino
+        Copy-Item "$saida\modulo.dll" "$destino\$biblioteca"
+    }
+
+    '== Windhawk portátil do usuário'
+    $portatil = 'C:\WindhawkDoUsuario'
+    Start-Process $instalador -ArgumentList "/S /PORTABLE /LANG=1033 /D=$portatil" -Wait
+    ModuloDoUsuario $portatil "$portatil\AppData\Engine"
+    $ini = "$portatil\AppData\Engine\Mods\$modulo.ini"
+    [IO.File]::WriteAllText($ini, "[Mod]`r`nLibraryFileName=$biblioteca`r`nDisabled=0`r`nInclude=explorer.exe`r`nArchitecture=x86-64`r`nVersion=$versao`r`nSettingsChangeTime=1`r`n[Settings]`r`ntheme=`r`n", [Text.UnicodeEncoding]::new($false, $true))
+    $antes = (Get-FileHash $ini).Hash
+    Start-Process "$portatil\windhawk.exe" '-tray-only'; Start-Sleep 5
+    Etapa 'existente' 'C:\t9-glass-portatil' 240
+    if ((Get-FileHash $ini).Hash -ne $antes) { 'O módulo do usuário foi alterado.'; $falhas += 'módulo portátil do usuário' }
+    Get-ChildItem "$portatil\AppData\Engine\Mods" -Recurse -File | ForEach-Object Name
+    Start-Process "$portatil\windhawk.exe" '-exit -wait -timeout 20000' -Wait
+
+    '== Windhawk instalado pelo usuário'
+    Start-Process $instalador -ArgumentList '/S /LANG=1033' -Wait; Start-Sleep 5
+    Get-Service Windhawk -ErrorAction SilentlyContinue | Format-Table Name, Status
+    $servico = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Windhawk').ImagePath; $servico
+    $raiz = Split-Path ($servico -replace '^"([^"]+)".*', '$1'); Get-Content "$raiz\windhawk.ini", "$raiz\Engine\1.7.3\engine.ini"
+    ModuloDoUsuario $raiz "$env:ProgramData\Windhawk\Engine"
+    $chave = "HKLM:\SOFTWARE\Windhawk\Engine\Mods\$modulo"; New-Item "$chave\Settings" -Force | Out-Null
+    foreach ($par in @{ LibraryFileName = $biblioteca; Include = 'explorer.exe'; Architecture = 'x86-64'; Version = $versao }.GetEnumerator()) { New-ItemProperty $chave -Name $par.Key -Value $par.Value -Force | Out-Null }
+    foreach ($par in @{ Disabled = 0; SettingsChangeTime = 1 }.GetEnumerator()) { New-ItemProperty $chave -Name $par.Key -Value $par.Value -PropertyType DWord -Force | Out-Null }
+    Copy-Item "$saida\glass-existente.json" "$saida\glass-portatil.json"; Remove-Item "$saida\glass-existente.json"
+    Etapa 'existente' 'C:\t9-glass-instalado' 240
+    if ((Get-ItemProperty $chave).LibraryFileName -ne $biblioteca) { 'O módulo do usuário foi alterado.'; $falhas += 'módulo instalado do usuário' }
+    $sobras = Get-ChildItem 'HKLM:\SOFTWARE\Windhawk\Engine\Mods' | ForEach-Object PSChildName; "Módulos restantes: $sobras"
+    if (@($sobras).Count -ne 1 -or (Test-Path 'HKLM:\SOFTWARE\T9Boost')) { $falhas += 'restos no Windhawk instalado' }
+}
 
 Get-Content C:\t9-glass-*\logs\* -Tail 60 -ErrorAction SilentlyContinue
 Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 10 -ErrorAction SilentlyContinue | ForEach-Object { ($_.Message -split "`n")[0..1] -join ' ' }

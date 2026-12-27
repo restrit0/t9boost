@@ -153,14 +153,21 @@ public static partial class Program
         {
             if (new UpdateMarker(paths.UpdatesDirectory).RegisterStart(AppServices.Version) is { } broken && OfferRollback(paths, broken)) return 0;
             using var services = new AppServices(paths);
-            var app = new App(services, show, quit, startHidden: args is ["--bandeja" or "--segundo-plano"], startedByWindows: args is ["--bandeja"], selfTest: args is ["--autoteste" or "--autoteste-menu", var output] ? output : null) { TestsStartMenuOnly = args is ["--autoteste-menu", _] };
+            var (tests, group) = args switch
+            {
+                ["--autoteste", var all] => (all, null),
+                ["--autoteste", var some, var one] => (some, one),
+                ["--autoteste-menu", var menu] => (menu, "menu"),
+                _ => ((string?)null, (string?)null),
+            };
+            var app = new App(services, show, quit, startHidden: args is ["--bandeja" or "--segundo-plano"], startedByWindows: args is ["--bandeja"], selfTest: tests) { SelfTestGroup = group };
             app.InitializeComponent();
             return app.Run();
         }
         catch (Exception e)
         {
             LocalLog.Error("Falha ao abrir.", e);
-            if (args is not ["--autoteste" or "--autoteste-menu", _]) MessageBox(0, $"O T9Boost não conseguiu abrir.\n\n{e.Message}\n\nO registro está em {paths.LogDirectory}.", "T9Boost", 0x10);
+            if (args is not ["--autoteste" or "--autoteste-menu", ..]) MessageBox(0, $"O T9Boost não conseguiu abrir.\n\n{e.Message}\n\nO registro está em {paths.LogDirectory}.", "T9Boost", 0x10);
             return 1;
         }
         finally

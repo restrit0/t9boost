@@ -38,7 +38,30 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
         LocalLog.Info($"Autoteste, etapa: {name}");
     }
 
-    public async Task RunAsync(bool startMenuOnly)
+    /// <summary>
+    /// Tudo o que o autoteste confere, na ordem em que roda. O pipeline pode dividir os grupos entre máquinas; sem grupo, roda tudo. O consumo
+    /// é medido no fim de cada grupo, depois do uso.
+    /// </summary>
+    private (string Group, string Name, Func<Task> Run)[] Steps =>
+    [
+        ("paginas", "páginas", () => PagesAsync("escuro")), ("paginas", "análise", AnalysisAsync), ("paginas", "ciclo de arquivos", CycleAsync),
+        ("cpu", "CPU Boost", CpuBoostAsync), ("cs2", "CS2 Boost", Cs2BoostAsync), ("cpu", "Fan Boost", FanBoostAsync),
+        ("painel", "painel", OverlayAsync),
+        ("personalizacao", "widgets", WidgetsAsync), ("personalizacao", "cursor", CursorsAsync), ("personalizacao", "ícones", IconsAsync),
+        ("cpu", "leituras da CPU", CpuReadingsAsync), ("cpu", "leituras das ventoinhas", FanReadingsAsync), ("paginas", "tema claro", LightAsync),
+        ("", "consumo", MeasureAsync),
+    ];
+
+    private async Task LightAsync()
+    {
+        services.Settings.Update(s => s with { LightTheme = true });
+        Resize(app.Window!.MinWidth, app.Window.MinHeight);
+        await PagesAsync("claro");
+        services.Settings.Update(s => s with { LightTheme = false });
+    }
+
+    /// <param name="group">Um dos grupos de <see cref="Steps"/>, "menu" para o menu Iniciar ou nulo para tudo, menos o menu, que tem as próprias máquinas.</param>
+    public async Task RunAsync(string? group)
     {
         // Em outra linha de execução: funciona também com a interface travada.
         using var limit = new Timer(_ => GiveUp(), null, TimeSpan.FromMinutes(20), Timeout.InfiniteTimeSpan);
@@ -52,42 +75,22 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
             _measures["abertura_ms"] = await OpenAsync();
             Capture("00-boas-vindas");
             await PrepareAsync();
-            if (startMenuOnly)
+            if (group == "menu")
             {
                 Step("menu Iniciar");
                 await StartMenuAsync();
                 return;
             }
 
+            if (group is not null && Steps.All(s => s.Group != group)) throw new ArgumentException("Grupo de testes desconhecido: " + group);
             Resize(1440, 900);
-            Step("páginas");
-            await PagesAsync("escuro");
-            Step("análise");
-            await AnalysisAsync();
-            Step("ciclo de arquivos");
-            await CycleAsync();
-            Step("CPU Boost");
-            await CpuBoostAsync();
-            Step("CS2 Boost");
-            await Cs2BoostAsync();
-            Step("Fan Boost");
-            await FanBoostAsync();
-            Step("painel");
-            await OverlayAsync();
-            Step("widgets");
-            await WidgetsAsync();
-            Step("cursor");
-            await CursorsAsync();
-            Step("ícones");
-            await IconsAsync();
-            Step("leituras e tema claro");
-            await CpuReadingsAsync();
-            await FanReadingsAsync();
-            services.Settings.Update(s => s with { LightTheme = true });
-            Resize(app.Window!.MinWidth, app.Window.MinHeight);
-            await PagesAsync("claro");
-            services.Settings.Update(s => s with { LightTheme = false });
-            await MeasureAsync();
+            foreach (var step in Steps.Where(s => group is null || s.Group == group || s.Group.Length == 0))
+            {
+                Step(step.Name);
+                var clock = Stopwatch.StartNew();
+                await step.Run();
+                _measures[$"duracao_{step.Name.Replace(' ', '_')}_s"] = (int)clock.Elapsed.TotalSeconds;
+            }
         }
         catch (Exception e)
         {

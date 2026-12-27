@@ -40,11 +40,13 @@ internal sealed partial class GlassSelfTest(string output)
             _manager = Create();
             switch (stage)
             {
-                case "completo": await FullAsync().ConfigureAwait(false); break;
+                case "completo": await CycleAsync(looks: true, life: true).ConfigureAwait(false); break;
+                case "aparencia": await CycleAsync(looks: true, life: false).ConfigureAwait(false); break;
+                case "ciclo": await CycleAsync(looks: false, life: true).ConfigureAwait(false); break;
                 case "usuario": await PrepareAsync().ConfigureAwait(false); break;
-                case "icones":
-                    await FolderIconsAsync().ConfigureAwait(false);
-                    await ZoomAsync().ConfigureAwait(false);
+                case "icones" or "pastas" or "zoom":
+                    if (stage != "zoom") await TimedAsync("ícones das pastas", FolderIconsAsync).ConfigureAwait(false);
+                    if (stage != "pastas") await TimedAsync("zoom", ZoomAsync).ConfigureAwait(false);
                     await _manager.RemoveAsync().ConfigureAwait(false);
                     break;
                 case "existente": await ExistingAsync().ConfigureAwait(false); break;
@@ -71,15 +73,74 @@ internal sealed partial class GlassSelfTest(string output)
         Check(await _manager.RemoveAsync().ConfigureAwait(false), "usuário comum remove tudo");
     }
 
-    private async Task FullAsync()
+    /// <summary>Quanto cada parte demora, para dividir o ciclo entre as máquinas do pipeline com base no que foi medido.</summary>
+    private async Task TimedAsync(string name, Func<Task> part)
+    {
+        var clock = Stopwatch.StartNew();
+        await part().ConfigureAwait(false);
+        _measures[$"duracao_{name.Replace(' ', '_')}_s"] = (int)clock.Elapsed.TotalSeconds;
+    }
+
+    /// <summary>
+    /// Instala, usa, desliga e remove. As duas metades rodam juntas ou cada uma em uma máquina: <paramref name="looks"/> mede temas, formas da barra,
+    /// pastas e painel; <paramref name="life"/>, falhas de instalação, níveis, componentes, jogo, religação, quedas e incompatibilidade.
+    /// </summary>
+    private async Task CycleAsync(bool looks, bool life)
     {
         var original = WindowsInterface.Transparency;
         WindowsInterface.Transparency = 0;
         var explorer = WindowsInterface.ExplorerProcess;
         var height = TaskbarHeight();
         await CheckClickAsync("barra original").ConfigureAwait(false);
-        await MeasureAsync("windows_original").ConfigureAwait(false);
+        if (life) await TimedAsync("instalação que falha", FailedInstallAsync).ConfigureAwait(false);
 
+        var clock = Stopwatch.StartNew();
+        var reading = await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false);
+        _measures["primeira_ativacao_s"] = Math.Round(clock.Elapsed.TotalSeconds, 1);
+        ExpectActive(reading, "primeira instalação no nível Leve");
+        Check(WindowsInterface.ExplorerProcess == explorer, "o Explorador não foi reiniciado");
+        Check(WindowsInterface.Transparency == 1 && WindowsInterface.StartsWithSession, "efeitos de transparência e religação registrados");
+        var size = Directory.EnumerateFiles(Path.Combine(_paths.DataDirectory, "Glass"), "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+        _measures["espaco_mb"] = Math.Round(size / 1048576.0, 1);
+        Check(size < 60_000_000, "ocupa menos de 60 MB");
+        CheckReach();
+        CheckDock(reading, _settings.Dock);
+        await PhotoAsync("leve").ConfigureAwait(false);
+        if (life) await TimedAsync("níveis", LevelsAsync).ConfigureAwait(false);
+        if (looks)
+        {
+            await TimedAsync("tema", ThemeAsync).ConfigureAwait(false);
+            await TimedAsync("formas da barra", DockAsync).ConfigureAwait(false);
+            await TimedAsync("janelas de pastas", FoldersAsync).ConfigureAwait(false);
+            await TimedAsync("desfoque do painel", PanelBlurAsync).ConfigureAwait(false);
+            await TimedAsync("painel igual à barra", PanelMatchAsync).ConfigureAwait(false);
+        }
+
+        if (life) await TimedAsync("uso e recuperação", LifeAsync).ConfigureAwait(false);
+
+        await _manager.DisableAsync().ConfigureAwait(false);
+        ExpectOriginal("desativar");
+        await Task.Delay(1500).ConfigureAwait(false);
+        Check(TaskbarHeight() == height, $"a barra volta à altura original: {TaskbarHeight()} de {height}");
+        await PhotoAsync("desativado").ConfigureAwait(false);
+        if (looks)
+        {
+            await FollowAsync(_settings).ConfigureAwait(false);
+            var folder = await ViewAsync("pastas_desativado").ConfigureAwait(false);
+            Check(folder.Through < 0.05 && FolderWindows.Marked().Count == 0, $"as pastas voltam ao fundo do Windows ({folder})");
+        }
+
+        if (life) await TimedAsync("ligar e desligar", RepeatAsync).ConfigureAwait(false);
+        var clean = await _manager.RemoveAsync().ConfigureAwait(false);
+        Check(!_manager.HasOwnComponents && !IsEngineRunning(), clean ? "remove os componentes" : "remove os componentes, com restos em uso para depois");
+        _measures["restos_em_uso"] = !clean;
+        WindowsInterface.Transparency = original;
+    }
+
+    /// <summary>Sem internet e cancelada no meio, a instalação não deixa nada para trás.</summary>
+    private async Task FailedInstallAsync()
+    {
+        await MeasureAsync("windows_original").ConfigureAwait(false);
         using (var offline = new HttpClient(new Offline()))
         {
             await ExpectFailureAsync(Create(offline), _settings, "falha de conexão").ConfigureAwait(false);
@@ -98,36 +159,25 @@ internal sealed partial class GlassSelfTest(string output)
                 Check(!_manager.HasOwnComponents && _manager.State is { Active: false, Changing: false } && Directory.GetDirectories(Path.Combine(_paths.DataDirectory, "Glass")).Length == 0, "instalação cancelada não deixa restos");
             }
         }
+    }
 
-        var clock = Stopwatch.StartNew();
-        var reading = await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false);
-        _measures["primeira_ativacao_s"] = Math.Round(clock.Elapsed.TotalSeconds, 1);
-        ExpectActive(reading, "primeira instalação no nível Leve");
-        Check(WindowsInterface.ExplorerProcess == explorer, "o Explorador não foi reiniciado");
-        Check(WindowsInterface.Transparency == 1 && WindowsInterface.StartsWithSession, "efeitos de transparência e religação registrados");
-        var size = Directory.EnumerateFiles(Path.Combine(_paths.DataDirectory, "Glass"), "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
-        _measures["espaco_mb"] = Math.Round(size / 1048576.0, 1);
-        Check(size < 60_000_000, "ocupa menos de 60 MB");
-        CheckReach();
-        CheckDock(reading, _settings.Dock);
-        await PhotoAsync("leve").ConfigureAwait(false);
+    private async Task LevelsAsync()
+    {
         await MeasureAsync("glass_leve").ConfigureAwait(false);
-
         foreach (var level in new[] { GlassLevel.Balanced, GlassLevel.Intense })
         {
             ExpectActive(await _manager.ApplyAsync(_settings with { Level = level }, null, default).ConfigureAwait(false), $"nível {level}");
             await PhotoAsync(level == GlassLevel.Balanced ? "equilibrado" : "intenso").ConfigureAwait(false);
             await MeasureAsync(level == GlassLevel.Balanced ? "glass_equilibrado" : "glass_intenso").ConfigureAwait(false);
         }
+    }
 
-        await ThemeAsync().ConfigureAwait(false);
-        await DockAsync().ConfigureAwait(false);
-        await FoldersAsync().ConfigureAwait(false);
-        await PanelBlurAsync().ConfigureAwait(false);
-        await PanelMatchAsync().ConfigureAwait(false);
+    /// <summary>Um componente por vez, a pausa para o jogo, a religação ao entrar no Windows e a queda do Explorador.</summary>
+    private async Task LifeAsync()
+    {
         foreach (var part in Enum.GetValues<GlassPart>())
         {
-            reading = await _manager.ApplyAsync(_settings with { Parts = [part] }, null, default).ConfigureAwait(false);
+            var reading = await _manager.ApplyAsync(_settings with { Parts = [part] }, null, default).ConfigureAwait(false);
             Check(reading.Parts.All(p => p.Key == part ? p.Value is GlassPartStatus.Applied or GlassPartStatus.WhenOpened : p.Value == GlassPartStatus.Off), $"componente sozinho: {part} ({reading.Parts[part]})");
             Check(LoadedModules() <= (part == GlassPart.Taskbar ? 3 : 1), $"só o necessário carregado com {part}");
         }
@@ -152,17 +202,12 @@ internal sealed partial class GlassSelfTest(string output)
         Check(!Directory.Exists(Path.Combine(_paths.DataDirectory, "Glass", "instalando")), "remove restos de instalação interrompida");
 
         await CrashAsync().ConfigureAwait(false);
+    }
 
-        await _manager.DisableAsync().ConfigureAwait(false);
-        ExpectOriginal("desativar");
-        await Task.Delay(1500).ConfigureAwait(false);
-        Check(TaskbarHeight() == height, $"a barra volta à altura original: {TaskbarHeight()} de {height}");
-        await PhotoAsync("desativado").ConfigureAwait(false);
-        await FollowAsync(_settings).ConfigureAwait(false);
-        var folder = await ViewAsync("pastas_desativado").ConfigureAwait(false);
-        Check(folder.Through < 0.05 && FolderWindows.Marked().Count == 0, $"as pastas voltam ao fundo do Windows ({folder})");
+    private async Task RepeatAsync()
+    {
         await MeasureAsync("glass_desativado").ConfigureAwait(false);
-        clock.Restart();
+        var clock = Stopwatch.StartNew();
         for (var i = 0; i < 3; i++)
         {
             ExpectActive(await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false), $"ativação consecutiva {i + 1}");
@@ -172,10 +217,6 @@ internal sealed partial class GlassSelfTest(string output)
 
         _measures["ciclo_ligar_desligar_s"] = Math.Round(clock.Elapsed.TotalSeconds / 3, 1);
         await IncompatibleAsync().ConfigureAwait(false);
-        var clean = await _manager.RemoveAsync().ConfigureAwait(false);
-        Check(!_manager.HasOwnComponents && !IsEngineRunning(), clean ? "remove os componentes" : "remove os componentes, com restos em uso para depois");
-        _measures["restos_em_uso"] = !clean;
-        WindowsInterface.Transparency = original;
     }
 
     /// <summary>A barra em outras medidas, com a bandeja ao lado, e de volta à forma inteira do Windows.</summary>

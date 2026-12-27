@@ -35,8 +35,8 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, e) => LocalLog.Error("Tarefa em segundo plano.", e.Exception);
     }
 
-    /// <summary>O autoteste curto do menu Iniciar, também feito no Windows 11 comum.</summary>
-    internal bool TestsStartMenuOnly { get; init; }
+    /// <summary>O grupo do autoteste a rodar, ou nulo para todos.</summary>
+    internal string? SelfTestGroup { get; init; }
 
     public MainViewModel Model => _main ??= CreateMain();
 
@@ -62,7 +62,7 @@ public partial class App : Application
         };
         if (_selfTest is not null)
         {
-            _ = new SelfTest(this, _services, _selfTest).RunAsync(TestsStartMenuOnly);
+            _ = new SelfTest(this, _services, _selfTest).RunAsync(SelfTestGroup);
             return;
         }
 
