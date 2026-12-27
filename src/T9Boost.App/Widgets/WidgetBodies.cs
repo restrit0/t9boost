@@ -303,16 +303,21 @@ internal sealed class WeatherBody : WidgetBody
 }
 
 /// <summary>Condição do tempo em traços simples, nas cores do widget.</summary>
-internal sealed class WeatherIcon : FrameworkElement
+public sealed class WeatherIcon : FrameworkElement
 {
+    public static readonly DependencyProperty SkyProperty = Register<WeatherSky>(nameof(Sky), default), IsDayProperty = Register(nameof(IsDay), true),
+        InkProperty = Register<Brush>(nameof(Ink), Brushes.White), AccentProperty = Register<Brush>(nameof(Accent), Brushes.White);
+
     private static readonly Geometry Cloud = Frozen("M7,18 a4.2,4.2 0 0 1 -0.3,-8.4 a5.6,5.6 0 0 1 10.8,-1.4 a4.9,4.9 0 0 1 0.6,9.8 z");
     private static readonly Geometry Moon = Frozen("M15.5,14.8 a7,7 0 1 1 -6.3,-10.6 a5.8,5.8 0 0 0 6.3,10.6 z");
     private static readonly Geometry Bolt = Frozen("M12.6,15.5 l-2.4,4 h2 l-1,3.4 l3.6,-4.6 h-2 l1.4,-2.8 z");
 
-    public WeatherSky Sky { get; init; }
-    public bool IsDay { get; init; }
-    public Brush Ink { get; init; } = Brushes.White;
-    public Brush Accent { get; init; } = Brushes.White;
+    public WeatherSky Sky { get => (WeatherSky)GetValue(SkyProperty); set => SetValue(SkyProperty, value); }
+    public bool IsDay { get => (bool)GetValue(IsDayProperty); set => SetValue(IsDayProperty, value); }
+    public Brush Ink { get => (Brush)GetValue(InkProperty); set => SetValue(InkProperty, value); }
+    public Brush Accent { get => (Brush)GetValue(AccentProperty); set => SetValue(AccentProperty, value); }
+
+    private static DependencyProperty Register<T>(string name, T value) => DependencyProperty.Register(name, typeof(T), typeof(WeatherIcon), new FrameworkPropertyMetadata(value, FrameworkPropertyMetadataOptions.AffectsRender));
 
     protected override void OnRender(DrawingContext dc)
     {

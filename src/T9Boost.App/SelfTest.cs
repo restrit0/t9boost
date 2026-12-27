@@ -38,7 +38,7 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
         LocalLog.Info($"Autoteste, etapa: {name}");
     }
 
-    public async Task RunAsync()
+    public async Task RunAsync(bool startMenuOnly)
     {
         // Em outra linha de execução: funciona também com a interface travada.
         using var limit = new Timer(_ => GiveUp(), null, TimeSpan.FromMinutes(20), Timeout.InfiniteTimeSpan);
@@ -52,6 +52,13 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
             _measures["abertura_ms"] = await OpenAsync();
             Capture("00-boas-vindas");
             await PrepareAsync();
+            if (startMenuOnly)
+            {
+                Step("menu Iniciar");
+                await StartMenuAsync();
+                return;
+            }
+
             Resize(1440, 900);
             Step("páginas");
             await PagesAsync("escuro");
@@ -86,10 +93,12 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
         {
             _problems.Add(e.ToString());
         }
-
-        var result = JsonSerializer.Serialize(new { aprovado = _problems.Count == 0, problemas = _problems, medidas = _measures }, Indented);
-        await File.WriteAllTextAsync(Path.Combine(output, "resultado.json"), result);
-        app.Shutdown(_problems.Count == 0 ? 0 : 2);
+        finally
+        {
+            var result = JsonSerializer.Serialize(new { aprovado = _problems.Count == 0, problemas = _problems, medidas = _measures }, Indented);
+            await File.WriteAllTextAsync(Path.Combine(output, "resultado.json"), result);
+            app.Shutdown(_problems.Count == 0 ? 0 : 2);
+        }
     }
 
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };

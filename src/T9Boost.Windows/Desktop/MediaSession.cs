@@ -4,7 +4,8 @@ using static T9Boost.Windows.Desktop.WinRt;
 namespace T9Boost.Windows.Desktop;
 
 /// <param name="Cover">Capa informada pelo aplicativo, no formato original; nulo quando ele não informa.</param>
-public sealed record MediaReading(string Title, string Artist, bool IsPlaying, bool CanToggle, bool CanNext, bool CanPrevious, byte[]? Cover);
+/// <param name="Position">Momento da reprodução; nulo quando o aplicativo não informa.</param>
+public sealed record MediaReading(string Title, string Artist, bool IsPlaying, bool CanToggle, bool CanNext, bool CanPrevious, byte[]? Cover, TimeSpan? Position = null, TimeSpan? Duration = null);
 
 public enum MediaCommand
 {
@@ -33,7 +34,7 @@ public sealed unsafe partial class MediaSession : IDisposable
     {
         lock (_gate)
         {
-            void* session = Current(), properties = null, playback = null, controls = null;
+            void* session = Current(), properties = null, playback = null, controls = null, timeline = null;
             if (session is null) return null;
             try
             {
@@ -48,10 +49,13 @@ public sealed unsafe partial class MediaSession : IDisposable
                 // Alguns aplicativos informam a capa um pouco depois do título: tenta de novo enquanto não vier.
                 if (_cover.Key != key || _cover.Cover is null) _cover = (key, Cover(properties));
                 const int playing = 4;
-                return new(title, artist, status == playing, Flag(controls, 16), Flag(controls, 12), Flag(controls, 13), _cover.Cover);
+                _ = Get(session, 8, &timeline);
+                var (position, duration) = Timeline(timeline, status == playing);
+                return new(title, artist, status == playing, Flag(controls, 16), Flag(controls, 12), Flag(controls, 13), _cover.Cover, position, duration);
             }
             finally
             {
+                Release(timeline);
                 Release(controls);
                 Release(playback);
                 Release(properties);
@@ -113,6 +117,15 @@ public sealed unsafe partial class MediaSession : IDisposable
         {
             Release(factory);
         }
+    }
+
+    /// <summary>O aplicativo informa a posição de tempos em tempos: durante a reprodução, soma o que já passou desde o último aviso.</summary>
+    private static (TimeSpan? Position, TimeSpan? Duration) Timeline(void* timeline, bool playing)
+    {
+        long start = 0, end = 0, position = 0, updated = 0;
+        if (timeline is null || Get(timeline, 6, &start) < 0 || Get(timeline, 7, &end) < 0 || Get(timeline, 10, &position) < 0 || Get(timeline, 11, &updated) < 0 || end <= start) return (null, null);
+        var passed = playing && updated > 0 ? DateTime.UtcNow.ToFileTimeUtc() - updated : 0;
+        return (TimeSpan.FromTicks(Math.Clamp(position - start + (passed is > 0 and < TimeSpan.TicksPerDay ? passed : 0), 0, end - start)), TimeSpan.FromTicks(end - start));
     }
 
     private static byte[]? Cover(void* properties)

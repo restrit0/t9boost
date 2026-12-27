@@ -48,4 +48,27 @@
         <GradientStop Color="#3A4456" Offset="1" />
     </LinearGradientBrush>
     <SolidColorBrush x:Key="CursorTile" Color="#7D8798" />
+    <!-- Menus Iniciar: sempre escuros, sobre o desfoque do Windows. MenuPlain é o fundo quando não há desfoque. -->
+    <SolidColorBrush x:Key="MenuGlass" Color="#73171420" />
+    <SolidColorBrush x:Key="MenuDark" Color="#C7101218" />
+    <SolidColorBrush x:Key="MenuPanel" Color="#A6181C24" />
+    <SolidColorBrush x:Key="MenuGame" Color="#F50A0A0E" />
+    <SolidColorBrush x:Key="MenuPlain" Color="#F216181F" />
+    <SolidColorBrush x:Key="MenuShade" Color="#59000000" />
+    <SolidColorBrush x:Key="MenuRail" Color="#40000000" />
+    <SolidColorBrush x:Key="MenuField" Color="#66000000" />
+    <SolidColorBrush x:Key="MenuTile" Color="#12FFFFFF" />
+    <SolidColorBrush x:Key="MenuTileHover" Color="#2BFFFFFF" />
+    <SolidColorBrush x:Key="MenuLine" Color="#24FFFFFF" />
+    <SolidColorBrush x:Key="MenuEdge" Color="#66FFFFFF" />
+    <SolidColorBrush x:Key="MenuInk" Color="#F4F7FB" />
+    <SolidColorBrush x:Key="MenuSoft" Color="#C2C9D4" />
+    <LinearGradientBrush x:Key="MenuClock" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#2B8CFF" Offset="0" />
+        <GradientStop Color="#0F5FCC" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="MenuFade" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#00000000" Offset="0.35" />
+        <GradientStop Color="#D9000000" Offset="1" />
+    </LinearGradientBrush>
 </ResourceDictionary>

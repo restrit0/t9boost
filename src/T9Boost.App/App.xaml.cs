@@ -35,6 +35,9 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, e) => LocalLog.Error("Tarefa em segundo plano.", e.Exception);
     }
 
+    /// <summary>O autoteste curto do menu Iniciar, também feito no Windows 11 comum.</summary>
+    internal bool TestsStartMenuOnly { get; init; }
+
     public MainViewModel Model => _main ??= CreateMain();
 
     protected override void OnStartup(StartupEventArgs e)
@@ -45,6 +48,7 @@ public partial class App : Application
         _services.PanelGlass = new PanelGlass(_services.Glass, _services.Settings, _services.Guard);
         _services.Overlay = new OverlayController(_services);
         _services.Widgets = new Widgets.WidgetController(_services);
+        _services.StartMenu = new StartMenu.StartMenuController(_services);
         _services.Widgets.SettingsRequested += kind =>
         {
             ShowWindow();
@@ -58,7 +62,7 @@ public partial class App : Application
         };
         if (_selfTest is not null)
         {
-            _ = new SelfTest(this, _services, _selfTest).RunAsync();
+            _ = new SelfTest(this, _services, _selfTest).RunAsync(TestsStartMenuOnly);
             return;
         }
 
@@ -98,6 +102,7 @@ public partial class App : Application
         _services.Glass.Changed += () => Dispatcher.BeginInvoke(() => _ = _folders.RefreshAsync());
         _ = _folders.RefreshAsync();
         if (_services.Widgets.Start() is { } notice) Model.Notify(notice, NoticeKind.Warning);
+        _services.StartMenu.Start();
         _ = MaintainAsync(ApplyStartupDefault());
     }
 
@@ -126,6 +131,7 @@ public partial class App : Application
         _showRequests.Unregister(null);
         _quitRequests.Unregister(null);
         _folders?.Dispose();
+        _services.StartMenu.Dispose();
         _services.Widgets.Dispose();
         _services.Overlay.Dispose();
         _services.PanelGlass.Dispose();

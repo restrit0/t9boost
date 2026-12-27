@@ -120,6 +120,9 @@ public sealed class AppServices : IDisposable
 
     /// <summary>Widgets da área de trabalho. Criados junto com a interface.</summary>
     public Widgets.WidgetController Widgets { get; internal set; } = null!;
+
+    /// <summary>Menus Iniciar do T9Boost. Criados junto com a interface.</summary>
+    public StartMenu.StartMenuController StartMenu { get; internal set; } = null!;
     public UpdateService Updates => _updates.Value;
     public UpdateMarker UpdateMarker { get; }
 

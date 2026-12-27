@@ -44,4 +44,13 @@ internal static partial class WindowInterop
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetForegroundWindow(nint window);
+
+    /// <summary>Janelas principais deste tipo, como as barras de tarefas de cada monitor.</summary>
+    public static IEnumerable<nint> WindowsOf(string type)
+    {
+        for (nint at = 0; (at = FindWindowEx(0, at, type, null)) != 0;) yield return at;
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindowEx(nint parent, nint after, string type, string? title);
 }

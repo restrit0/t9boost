@@ -29,6 +29,14 @@ public sealed class ShowConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
+/// <summary>Altura de uma imagem 16:9 pela largura que ela recebeu.</summary>
+public sealed class Aspect : IValueConverter
+{
+    public static readonly Aspect Wide = new();
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is double width ? width * 9 / 16 : 0.0;
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
 /// <summary>Aplica uma cor do tema pelo nome da situação (Good, Warn, Bad, Accent), acompanhando a troca de tema.</summary>
 public static class Tint
 {

@@ -1,0 +1,210 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using T9Boost.App.Controls;
+using T9Boost.Core.StartMenu;
+using T9Boost.Windows;
+using T9Boost.Windows.StartMenu;
+
+namespace T9Boost.App.StartMenu;
+
+/// <summary>O desenho de um dos menus. Digitar sempre pesquisa, as setas andam, Enter abre e o botão direito fixa, desafixa e reordena.</summary>
+public sealed class StartMenuView : ContentControl
+{
+    private const int GridColumns = 7;
+    private readonly StartMenuModel _model;
+    private StartEntry? _pressed;
+    private ContextMenu? _menu;
+
+    /// <param name="hasBlur">Sem o desfoque do Windows, o fundo fica quase opaco para o texto continuar legível.</param>
+    public StartMenuView(StartMenuModel model, bool hasBlur)
+    {
+        _model = model;
+        Resources.MergedDictionaries.Add(Load("Themes/Dark"));
+        Resources.MergedDictionaries.Add(Load("StartMenu/Looks"));
+        if (!hasBlur) foreach (var key in new[] { "MenuGlass", "MenuDark", "MenuPanel" }) Resources[key] = Resources["MenuPlain"];
+        (DataContext, Content, Focusable) = (model, model, false);
+        (HorizontalContentAlignment, VerticalContentAlignment) = (HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        ContentTemplate = (DataTemplate)Resources[$"Style{model.Style}"];
+        FontFamily = (FontFamily)Application.Current.Resources["UiFont"];
+        AddHandler(Button.ClickEvent, new RoutedEventHandler(OnClick));
+        model.PropertyChanged += OnModel;
+    }
+
+    /// <summary>Raio dos cantos do vidro. Zero nos estilos sem desfoque.</summary>
+    public static double RadiusOf(StartStyle style) => style switch { StartStyle.Glass => 26, StartStyle.Columns => 20, StartStyle.Panel => 24, _ => 0 };
+
+    internal TextBox? Search => Find<TextBox>(this, "Search");
+
+    /// <summary>Volta ao começo de cada lista e deixa o cursor na pesquisa.</summary>
+    public void Start()
+    {
+        foreach (var area in All<ScrollViewer>(this)) area.ScrollToHome();
+        Find<ScrollViewer>(this, "Cards")?.ScrollToLeftEnd();
+        FocusSearch();
+    }
+
+    public void FocusSearch()
+    {
+        if (Search is not { } search) return;
+        search.Focus();
+        Keyboard.Focus(search);
+        search.CaretIndex = search.Text.Length;
+    }
+
+    public void CloseMenu()
+    {
+        if (_menu is { } menu) menu.IsOpen = false;
+        _menu = null;
+    }
+
+    public void Release() => _model.PropertyChanged -= OnModel;
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        var typing = Keyboard.FocusedElement is TextBox;
+        var step = e.Key switch
+        {
+            Key.Down => _model.Style == StartStyle.FullScreen ? GridColumns : 1, Key.Up => _model.Style == StartStyle.FullScreen ? -GridColumns : -1,
+            Key.Right when _model.Style == StartStyle.FullScreen && AtEnd() => 1, Key.Left when _model.Style == StartStyle.FullScreen && AtEnd() => -1, _ => 0,
+        };
+        if (step != 0 && typing)
+        {
+            if (_model.IsListing) _model.Move(step);
+            else if (e.Key == Key.Down) FirstTile()?.Focus();
+            else return;
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && typing && _model.Selected is { } selected)
+        {
+            e.Handled = true;
+            _model.LaunchCommand.Execute(selected);
+        }
+
+        base.OnPreviewKeyDown(e);
+
+        bool AtEnd() => Keyboard.FocusedElement is TextBox box && box.CaretIndex == box.Text.Length;
+    }
+
+    /// <summary>Digitar com o foco em um quadro continua na pesquisa.</summary>
+    protected override void OnPreviewTextInput(TextCompositionEventArgs e)
+    {
+        base.OnPreviewTextInput(e);
+        if (Keyboard.FocusedElement is TextBox || e.Text.Length == 0 || char.IsControl(e.Text[0]) || e.Text == " ") return;
+        e.Handled = true;
+        _model.Query += e.Text;
+        FocusSearch();
+    }
+
+    protected override void OnPreviewMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseLeftButtonDown(e);
+        _pressed = RowAt(e.OriginalSource);
+    }
+
+    protected override void OnPreviewMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseLeftButtonUp(e);
+        if (_pressed is not { } pressed || RowAt(e.OriginalSource) != pressed) return;
+        _pressed = null;
+        e.Handled = true;
+        Mouse.Capture(null);
+        _model.LaunchCommand.Execute(pressed);
+    }
+
+    /// <summary>Os cartões de jogos ficam lado a lado: a roda do mouse anda na horizontal.</summary>
+    protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnPreviewMouseWheel(e);
+        if (Find<ScrollViewer>(this, "Cards") is not { IsMouseOver: true } cards) return;
+        cards.ScrollToHorizontalOffset(cards.HorizontalOffset - e.Delta);
+        e.Handled = true;
+    }
+
+    protected override void OnPreviewMouseRightButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseRightButtonUp(e);
+        if ((e.OriginalSource as FrameworkElement)?.DataContext is not StartItem item) return;
+        e.Handled = true;
+        var menu = NewMenu();
+        if (_model.IsPinned(item))
+        {
+            Add(menu, "Mover para o início", () => _model.PinFirst(item));
+            Add(menu, "Desafixar", () => _model.Unpin(item));
+        }
+        else
+        {
+            Add(menu, "Fixar", () => _model.Pin(item));
+        }
+
+        if (item.App.Target is { } target && System.IO.File.Exists(target)) Add(menu, "Abrir local do arquivo", () => _model.Leave(() => Shell.ShowInFolder(target)));
+        if (StartActions.CanElevate(item.App)) Add(menu, "Executar como administrador", () => _model.Leave(() => StartActions.OpenAsAdministrator(item.App)));
+        menu.IsOpen = true;
+    }
+
+    private void OnClick(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not Button { Name: "Power" } power) return;
+        var menu = NewMenu();
+        (menu.PlacementTarget, menu.Placement) = (power, System.Windows.Controls.Primitives.PlacementMode.Top);
+        Add(menu, "Bloquear", () => _model.Power(PowerChoice.Lock));
+        Add(menu, "Suspender", () => _model.Power(PowerChoice.Sleep));
+        Add(menu, "Reiniciar", () => _model.Power(PowerChoice.Restart));
+        Add(menu, "Desligar", () => _model.Power(PowerChoice.ShutDown));
+        Add(menu, "Sair da conta", () => _model.Power(PowerChoice.SignOut));
+        menu.IsOpen = true;
+    }
+
+    private ContextMenu NewMenu()
+    {
+        var menu = new ContextMenu { PlacementTarget = this };
+        menu.Resources.MergedDictionaries.Add(Load("Themes/Dark"));
+        menu.Closed += (_, _) => FocusSearch();
+        return _menu = menu;
+    }
+
+    private static void Add(ContextMenu menu, string text, Action action)
+    {
+        var item = new MenuItem { Header = text };
+        item.Click += (_, _) => action();
+        menu.Items.Add(item);
+    }
+
+    private void OnModel(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(StartMenuModel.ShowsAll)) FocusSearch();
+        if (e.PropertyName is not nameof(StartMenuModel.Selected) || _model.Selected is not { } selected) return;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+        {
+            foreach (var list in All<ItemsControl>(this).Where(l => l.IsVisible && ReferenceEquals(l.ItemsSource, _model.Rows)))
+            {
+                if (list is ListBox box) box.ScrollIntoView(selected);
+                else (list.ItemContainerGenerator.ContainerFromItem(selected) as FrameworkElement)?.BringIntoView();
+            }
+        });
+    }
+
+    private Button? FirstTile() => All<Button>(this).FirstOrDefault(b => b is { IsVisible: true, IsEnabled: true } && b.DataContext is StartItem or StartGameCard);
+    private static StartEntry? RowAt(object source) => source is DependencyObject o && Above<ListBoxItem>(o) is { DataContext: StartEntry entry and not StartHeader } ? entry : null;
+    private static ResourceDictionary Load(string name) => new() { Source = new Uri($"pack://application:,,,/{name}.xaml") };
+
+    private static T? Above<T>(DependencyObject? from) where T : DependencyObject
+    {
+        for (var at = from; at is not null; at = at is Visual ? VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at)) if (at is T found) return found;
+        return null;
+    }
+
+    private static T? Find<T>(DependencyObject root, string name) where T : FrameworkElement => All<T>(root).FirstOrDefault(e => e.Name == name);
+
+    internal static IEnumerable<T> All<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T found) yield return found;
+            foreach (var inner in All<T>(child)) yield return inner;
+        }
+    }
+}

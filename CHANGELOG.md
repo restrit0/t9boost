@@ -2,6 +2,16 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.29
+
+**Cinco menus Iniciar para escolher**
+
+- Nova aba **Menu Iniciar** em Personalização, com **Vidro, Duas colunas, Painel, Tela cheia e Jogos**. Um clique troca, outro devolve o **original do Windows**.
+- Abrem com a **tecla Windows** e com o **botão Iniciar**, já com os seus aplicativos fixados.
+- Digite para pesquisar aplicativos, configurações e arquivos. O **botão direito** fixa, desafixa e muda a ordem.
+- O Painel mostra **hora, previsão do tempo, calendário, música, CPU e RAM**. O Jogos coloca os seus **jogos instalados** na frente.
+- **Nada do Windows é alterado**: durante os jogos, ou se o T9Boost for fechado, o menu original volta sozinho. `Ctrl+Esc` sempre o abre.
+
 ## 0.1.0-beta.28
 
 **Previsão do tempo na barra**

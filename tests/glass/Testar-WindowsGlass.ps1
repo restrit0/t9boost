@@ -105,6 +105,19 @@ New-Item -ItemType Directory -Force "$saida\Meus arquivos\Projetos", "$saida\Meu
 1..12 | ForEach-Object { Set-Content "$saida\Meus arquivos\arquivo $_.txt" ('x' * 900 * $_) }
 AbrirPasta; Foto 'original-explorador'
 
+# Os menus Iniciar do T9Boost, com a tecla Windows e o botão de verdade, antes de qualquer módulo entrar no Explorador.
+$jogos = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\T9Teste"
+New-Item -ItemType Directory -Force $jogos | Out-Null
+foreach ($nome in 'VALORANT', 'Steam', 'FiveM', 'Roblox Player', 'Epic Games Launcher') { $atalho = (New-Object -ComObject WScript.Shell).CreateShortcut("$jogos\$nome.lnk"); $atalho.TargetPath = 'C:\Windows\System32\' + @{ VALORANT = 'charmap.exe'; Steam = 'msinfo32.exe'; FiveM = 'cleanmgr.exe'; 'Roblox Player' = 'dfrgui.exe'; 'Epic Games Launcher' = 'perfmon.exe' }[$nome]; $atalho.Save() }
+$env:T9BOOST_DATA = 'C:\t9-glass-menu'
+$menu = Start-Process "$programa\T9Boost.exe" -ArgumentList '--autoteste-menu', "$saida\menu" -PassThru; $null = $menu.Handle
+if (-not $menu.WaitForExit(600000)) { $menu.Kill(); 'O autoteste do menu não terminou.' }
+"== menu Iniciar, código $($menu.ExitCode)"
+Get-Content "$saida\menu\resultado.json" -ErrorAction SilentlyContinue
+if ($menu.ExitCode -ne 0) { $falhas += 'menu Iniciar'; Get-Content C:\t9-glass-menu\logs\* -Tail 60 -ErrorAction SilentlyContinue }
+Get-ChildItem "$saida\menu\*.jpg" -ErrorAction SilentlyContinue | ForEach-Object { Move-Item $_ "$saida\menu-$($_.Name)" -Force }
+Remove-Item $jogos -Recurse
+
 # Primeiro e sozinha: é curta e recarrega o Explorador. Reprovada, não há por que esperar o ciclo inteiro.
 Etapa 'icones' 'C:\t9-glass-icones' 720
 if ($falhas) { Get-Content C:\t9-glass-*\logs\* -Tail 40 -ErrorAction SilentlyContinue; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object Message; MostrarFotos; throw 'Ícones ou zoom da barra reprovados.' }

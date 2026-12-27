@@ -98,7 +98,7 @@ public sealed class PanelGlass : IDisposable
     }
 
     /// <summary>Sem placa de vídeo, o Windows pinta preto no lugar do desfoque. A cor inteira é a troca que ele mesmo faz nas suas telas.</summary>
-    private static bool HasEffects => WindowsInterface.HasEffects && (GraphicsCard.Exists || WindowsInterface.ForcesEffects);
+    internal static bool HasEffects => WindowsInterface.HasEffects && (GraphicsCard.Exists || WindowsInterface.ForcesEffects);
 
     private PanelFill? Read()
     {
