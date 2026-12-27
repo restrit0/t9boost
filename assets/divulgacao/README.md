@@ -8,11 +8,10 @@ Fontes > **+** > **Fonte de mídia** > escolha o arquivo e marque **Loop**. Mant
 
 ## O que aparece
 
-- Um plano só, conduzido pelo cursor do estilo "T9" do próprio aplicativo, gerado por `CursorArt`. Fundo claro e só títulos, sem subtítulos, a pedido do dono em 26/12/2026.
-- Botões, textos, ícones e o painel flutuante são da interface real da `0.1.0-beta.23` no tema claro, capturados em 3x pelo próprio aplicativo na máquina de testes. Eles foram recortados e reorganizados para o formato. A chave, os cartões de vidro, o sinal de concluído e as palavras CPU, GPU e RAM são desenhados no filme.
-- Os 328 MB limpos são uma limpeza de verdade nessa máquina, com o antes e o depois.
-- O painel aparece sem jogo aberto. A leitura feita com o programa de teste do projeto não foi usada, porque não representa um jogo. Por isso o vídeo não mostra FPS nem graus.
-- O termômetro repete a geometria de `Controls/Overlay.cs` e os quatro níveis do painel.
+- Uma pergunta, um clique, uma resposta: "PC cheio?" vira "Limpo.", "Windows pesado?" vira "Otimizado.", "Travando?" abre FPS, CPU, GPU e RAM, e "Esquentando?" vira "Você vê na hora.". A marca é só mais uma palavra da conversa.
+- O ponto azul nunca some. Ele é o ponto da interrogação, o botão, o ponto final, o bulbo do termômetro e o ícone do T9Boost, e salta de uma cena para a outra. Não há abertura nem encerramento: o arquivo começa no meio da primeira cena, com tudo em movimento.
+- Os botões, os nomes dos arquivos, os 328 MB, os alertas de temperatura e a janela do aplicativo são recortes da interface real da `0.1.0-beta.23` no tema claro, capturados na máquina de testes. O cursor é o do estilo "T9", gerado por `CursorArt`.
+- Os cartões FPS, CPU, GPU e RAM, o traço embaixo deles e o termômetro são desenhados no filme e não representam uma medição. O vídeo não mostra números de FPS nem de temperatura e não promete ganho de FPS.
 
 ## Gerar de novo
 
