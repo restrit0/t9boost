@@ -71,6 +71,8 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
             await WidgetsAsync();
             Step("cursor");
             await CursorsAsync();
+            Step("ícones");
+            await IconsAsync();
             Step("leituras e tema claro");
             await CpuReadingsAsync();
             await FanReadingsAsync();

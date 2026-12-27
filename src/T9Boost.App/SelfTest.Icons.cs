@@ -1,0 +1,122 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using T9Boost.App.Services;
+using T9Boost.App.ViewModels;
+using T9Boost.Core.Icons;
+using T9Boost.Core.Recovery;
+
+namespace T9Boost.App;
+
+/// <summary>Os ícones pelos mesmos comandos dos botões, conferidos pela imagem que o Windows entrega a qualquer programa.</summary>
+internal sealed partial class SelfTest
+{
+    private async Task IconsAsync()
+    {
+        app.Model.Navigate("Glass");
+        var page = (PersonalizationViewModel)app.Model.Page;
+        await IdleAsync(page);
+        page.SetTabCommand.Execute("Icons");
+        var icons = page.Icons;
+        for (var i = 0; i < 50 && icons.Icons.Count == 0; i++) await Task.Delay(100);
+        Expect(icons.Icons.Count == IconCatalog.Icons.Count && !icons.IsOn, "A página de ícones não começou nos originais ou está sem amostras.");
+        await Task.Delay(300);
+        Capture("icones-1-originais");
+
+        var folder = Directory.CreateDirectory(Path.Combine(output, "vista")).FullName;
+        Directory.CreateDirectory(Path.Combine(folder, "pasta"));
+        foreach (var file in new[] { "nota.txt", "ajuste.ini", "pacote.zip", "comando.bat" }) await File.WriteAllTextAsync(Path.Combine(folder, file), "x");
+        var drive = Path.GetPathRoot(Environment.SystemDirectory)!;
+        var places = new (string Name, string Path, string Icon)[]
+        {
+            ("Este Computador", "shell:::{20D04FE0-3AEA-1069-A2D8-08002B30309D}", "computador"), ("Lixeira", "shell:::" + IconCatalog.Trash, ""), ("disco do Windows", drive, "disco-sistema"),
+            ("Documentos", "shell:Personal", "documentos"), ("Downloads", "shell:Downloads", "downloads"), ("Imagens", "shell:My Pictures", "imagens"), ("Músicas", "shell:My Music", "musicas"), ("Vídeos", "shell:My Video", "videos"),
+            ("texto", Path.Combine(folder, "nota.txt"), "texto"), ("configuração", Path.Combine(folder, "ajuste.ini"), "configuracao"), ("compactado", Path.Combine(folder, "pacote.zip"), "compactado"),
+        };
+        var before = places.ToDictionary(p => p.Name, p => Shown(p.Path));
+
+        await icons.ToggleCommand.ExecuteAsync(null);
+        Expect(icons is { IsOn: true, Condition: IconCondition.Applied }, "Os ícones não foram trocados: " + icons.Condition);
+        await Task.Delay(1500);
+        Capture("icones-2-trocados");
+        var now = places.ToDictionary(p => p.Name, p => Shown(p.Path));
+        foreach (var (name, _, icon) in places)
+        {
+            Expect(!Same(before[name], now[name]), $"O Windows ainda mostra o ícone antigo: {name}.");
+            if (icon.Length > 0) Expect(Distance(now[name], Drawn(icon)) < 12, $"O Windows não mostra o desenho do T9Boost: {name} ({Distance(now[name], Drawn(icon)):0.0}).");
+        }
+
+        Expect(services.Changes.Active().Count(c => c.Kind == ChangeKind.Icons) == 1, "A troca de ícones não está no T9Recovery.");
+        Expect(AppServices.CreateIcons(services.Paths, services.Changes).Read() == IconCondition.Applied, "Reaberto, o T9Boost não reconhece os ícones trocados.");
+        await icons.ToggleCommand.ExecuteAsync(null);
+        Expect(icons is { IsOn: false }, "Os ícones originais não voltaram.");
+        await Task.Delay(1500);
+        foreach (var (name, path, _) in places) Expect(Same(before[name], Shown(path)), $"O ícone original não voltou: {name}.");
+        page.SetTabCommand.Execute("Glass");
+    }
+
+    /// <summary>O ícone de 48 pixels que o Explorador usa, pela mesma função dele.</summary>
+    private static byte[] Shown(string path)
+    {
+        var type = typeof(IShellItemImageFactory).GUID;
+        if (SHCreateItemFromParsingName(path, 0, ref type, out var item) != 0 || item is null) return [];
+        try
+        {
+            if (item.GetImage(new() { Width = 48, Height = 48 }, 4, out var bitmap) != 0) return [];
+            try
+            {
+                return Pixels(Imaging.CreateBitmapSourceFromHBitmap(bitmap, 0, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions()));
+            }
+            finally
+            {
+                DeleteObject(bitmap);
+            }
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(item);
+        }
+    }
+
+    private static byte[] Drawn(string icon)
+    {
+        using var source = AppServices.OpenIcon(icon);
+        using var copy = new MemoryStream();
+        source.CopyTo(copy);
+        copy.Position = 0;
+        return Pixels(BitmapDecoder.Create(copy, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.Single(f => f.PixelWidth == 48));
+    }
+
+    /// <summary>Só o miolo, que é opaco: as duas origens tratam a borda transparente de formas diferentes.</summary>
+    private static byte[] Pixels(BitmapSource source)
+    {
+        var plain = new FormatConvertedBitmap(source, PixelFormats.Bgr32, null, 0);
+        if (plain.PixelWidth != 48 || plain.PixelHeight != 48) return [];
+        var pixels = new byte[48 * 48 * 4];
+        plain.CopyPixels(pixels, 48 * 4, 0);
+        return [.. from y in Enumerable.Range(16, 16) from x in Enumerable.Range(16, 16) from c in Enumerable.Range(0, 3) select pixels[(((y * 48) + x) * 4) + c]];
+    }
+
+    private static bool Same(byte[] a, byte[] b) => a.Length > 0 && a.AsSpan().SequenceEqual(b);
+    private static double Distance(byte[] a, byte[] b) => a.Length == 0 || a.Length != b.Length ? 255 : a.Zip(b, (x, y) => (double)Math.Abs(x - y)).Average();
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ImageSize
+    {
+        public int Width, Height;
+    }
+
+    [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellItemImageFactory
+    {
+        [PreserveSig] int GetImage(ImageSize size, int flags, out nint bitmap);
+    }
+
+#pragma warning disable SYSLIB1054 // A interface COM só é usada aqui, no autoteste.
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int SHCreateItemFromParsingName(string path, nint context, ref Guid type, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory? item);
+#pragma warning restore SYSLIB1054
+}

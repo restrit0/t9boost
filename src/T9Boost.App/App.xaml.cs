@@ -249,6 +249,7 @@ public partial class App : Application
             await CheckQuarantineAsync();
             await _services.DetectGamesAsync();
             await _services.Glass.StartAsync();
+            await ExtendIconsAsync();
             foreach (var notice in await _services.CpuBoost.RecoverAsync()) Model.Notify(notice, NoticeKind.Warning);
             if (await _services.Cs2Boost.RecoverAsync() is { } cs2) Model.Notify(cs2, NoticeKind.Warning);
             if (_services.FanBoost.Recover(DateTime.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64)) is { } fans) Model.Notify(fans, NoticeKind.Warning);
@@ -268,6 +269,20 @@ public partial class App : Application
         {
             LocalLog.Error("Tarefas de abertura.", e);
             if (_main is not null) _main.Recovering = null;
+        }
+    }
+
+    /// <summary>Com os ícones trocados, um disco novo ou um tipo de arquivo novo do Windows recebe o seu, e uma atualização traz os desenhos novos.</summary>
+    private async Task ExtendIconsAsync()
+    {
+        if (_services.Settings.Current.SimulationMode) return;
+        try
+        {
+            await Task.Run(_services.Icons.Extend);
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            LocalLog.Error("Ícones do Windows.", e);
         }
     }
 

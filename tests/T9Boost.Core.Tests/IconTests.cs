@@ -1,0 +1,157 @@
+using T9Boost.Core.Icons;
+using T9Boost.Core.Persistence;
+using T9Boost.Core.Recovery;
+using Xunit;
+
+namespace T9Boost.Core.Tests;
+
+public sealed class IconTests : IDisposable
+{
+    private const string TrashKey = IconCatalog.Objects + IconCatalog.Trash + @"\DefaultIcon";
+    private static readonly IconSlot Trash = new(TrashKey), Empty = new(TrashKey, "empty"), Full = new(TrashKey, "full"), Text = new(IconCatalog.Classes + @"txtfile\DefaultIcon"),
+        Drive = new(IconCatalog.Classes + @"Applications\Explorer.exe\Drives\D\DefaultIcon"), Unknown = new(IconCatalog.Classes + @"Unknown\DefaultIcon");
+
+    private readonly Sandbox _sandbox = new();
+    private readonly FakeSystem _system = new();
+    private readonly ChangeStore _changes;
+    private readonly IconManager _manager;
+    private readonly Dictionary<IconSlot, IconValue> _original;
+
+    public IconTests()
+    {
+        _changes = new(new Database(Path.Combine(_sandbox.Root, "t.db")));
+        _manager = new(_system, _changes, Path.Combine(_sandbox.Root, "Icones"), name => new MemoryStream([.. System.Text.Encoding.UTF8.GetBytes(name)]));
+        _original = new(_system.Values);
+    }
+
+    public void Dispose() => _sandbox.Dispose();
+
+    private sealed class FakeSystem : IIconSystem
+    {
+        public Dictionary<IconSlot, IconValue> Values { get; } = new()
+        {
+            [Trash] = new("%SystemRoot%\\System32\\imageres.dll,-54", true), [Empty] = new("%SystemRoot%\\System32\\imageres.dll,-55", true), [Full] = new("%SystemRoot%\\System32\\imageres.dll,-54", true),
+            [Drive] = new(@"D:\meu.ico"),
+        };
+
+        public List<(char, DriveKind)> Units { get; } = [('C', DriveKind.System), ('D', DriveKind.Fixed)];
+        public IconSlot? Refused { get; set; }
+        public int Refreshes { get; private set; }
+        public IconValue? Read(IconSlot slot) => Values.GetValueOrDefault(slot);
+        public IReadOnlyList<(char Letter, DriveKind Kind)> Drives() => [.. Units];
+        public string? TypeOf(string extension) => extension switch { ".txt" or ".log" => "txtfile", ".zip" => "CompressedFolder", _ => null };
+        public void Refresh() => Refreshes++;
+
+        public void Write(IconSlot slot, IconValue? value)
+        {
+            if (slot == Refused) return;
+            if (value is null) Values.Remove(slot);
+            else Values[slot] = value;
+        }
+    }
+
+    private string Icon(IconSlot slot) => Path.GetFileNameWithoutExtension(_system.Values[slot].Text.Split(',')[0]);
+
+    [Fact]
+    public void Um_clique_troca_todos_e_outro_devolve_exatamente_o_que_havia()
+    {
+        Assert.Equal(IconCondition.Original, _manager.Read());
+        _manager.Apply();
+        Assert.Equal(IconCondition.Applied, _manager.Read());
+        Assert.Equal(("texto", "disco", "arquivo", "lixeira", "lixeira-cheia"), (Icon(Text), Icon(Drive), Icon(Unknown), Icon(Empty), Icon(Full)));
+        Assert.Equal("lixeira-cheia", Icon(Trash)); // Estava cheia: o Windows só alterna o valor quando ela mudar.
+        Assert.All(_system.Values.Values, v => Assert.True(File.Exists(v.Text.Split(',')[0])));
+        _manager.Apply(); // De novo não transforma os nossos ícones em originais.
+        Assert.Single(_changes.Active());
+        Assert.True(_manager.Restore());
+        Assert.Equal(_original.OrderBy(v => v.Key.ToString()), _system.Values.OrderBy(v => v.Key.ToString()));
+        Assert.Equal(IconCondition.Original, _manager.Read());
+        Assert.False(_manager.Restore());
+        Assert.True(_system.Refreshes >= 3);
+    }
+
+    [Fact]
+    public void A_lixeira_que_esvazia_depois_da_troca_volta_vazia()
+    {
+        _manager.Apply();
+        _system.Values[Trash] = _system.Values[Empty]; // O que o Windows faz sozinho.
+        Assert.Equal(IconCondition.Applied, _manager.Read());
+        _manager.Restore();
+        Assert.Equal(_original[Empty], _system.Values[Trash]);
+    }
+
+    [Fact]
+    public void O_que_outro_programa_trocou_depois_nao_e_sobrescrito_na_volta()
+    {
+        _manager.Apply();
+        _system.Values[Text] = new(@"C:\outro\bloco.ico");
+        Assert.Equal(IconCondition.ChangedOutside, _manager.Read());
+        Assert.False(_manager.Extend());
+        _manager.Restore();
+        Assert.Equal(@"C:\outro\bloco.ico", _system.Values[Text].Text);
+        Assert.Equal(_original[Drive], _system.Values[Drive]);
+
+        // Trocar todos de novo, a pedido, guarda essa escolha mais nova como o ponto de volta.
+        _manager.Apply();
+        _system.Values[Text] = new(@"C:\outro\novo.ico");
+        _manager.Apply();
+        _manager.Restore();
+        Assert.Equal(@"C:\outro\novo.ico", _system.Values[Text].Text);
+    }
+
+    [Fact]
+    public void Se_o_Windows_nao_confirma_tudo_volta_ao_que_era()
+    {
+        _system.Refused = Unknown;
+        Assert.Throws<InvalidOperationException>(_manager.Apply);
+        Assert.Equal(_original.OrderBy(v => v.Key.ToString()), _system.Values.OrderBy(v => v.Key.ToString()));
+        Assert.Empty(_changes.Active());
+        Assert.Equal(IconCondition.Original, _manager.Read());
+    }
+
+    [Fact]
+    public void Um_disco_novo_recebe_o_icone_e_tambem_volta()
+    {
+        Assert.False(_manager.Extend()); // Nunca troca nada por conta própria.
+        _manager.Apply();
+        Assert.False(_manager.Extend());
+        _system.Units.Add(('E', DriveKind.Removable));
+        Assert.True(_manager.Extend());
+        var unit = new IconSlot(IconCatalog.Classes + @"Applications\Explorer.exe\Drives\E\DefaultIcon");
+        Assert.Equal("disco-externo", Icon(unit));
+        Assert.Equal(IconCondition.Applied, _manager.Read());
+        Assert.Single(_changes.Active());
+        _manager.Restore();
+        Assert.Equal(_original.OrderBy(v => v.Key.ToString()), _system.Values.OrderBy(v => v.Key.ToString()));
+    }
+
+    [Theory]
+    [InlineData("txtfile", null, true)]
+    [InlineData("WMP11.AssocFile.MP4", null, true)]
+    [InlineData("AppX43hnxtbyyps62jhe9sqpdzxn1790zetc", "Microsoft.Windows.Photos_8wekyb3d8bbwe!App", true)]
+    [InlineData("AppXabc", "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", false)]
+    [InlineData("AppXabc", null, false)]
+    [InlineData("VLC.mp4", null, false)]
+    [InlineData("Photoshop.JPEGFile.150", null, false)]
+    [InlineData("MSEdgePDF", null, false)]
+    public void Icones_de_programas_ficam_com_os_programas(string type, string? package, bool windows) => Assert.Equal(windows, IconCatalog.IsWindowsType(type, package));
+
+    private static string Root([System.Runtime.CompilerServices.CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, "..", ".."));
+
+    [Fact]
+    public void Todo_icone_usado_tem_desenho_com_todos_os_tamanhos()
+    {
+        var folder = Path.Combine(Root(), "src", "T9Boost.App", "Assets", "Icones");
+        var drawn = Directory.GetFiles(folder, "*.ico").Select(f => Path.GetFileNameWithoutExtension(f)).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(IconCatalog.Icons.Select(i => i.Icon).Order(StringComparer.Ordinal), drawn);
+        Assert.Subset(drawn.ToHashSet(), IconCatalog.Slots([('C', DriveKind.System), ('D', DriveKind.Fixed), ('E', DriveKind.Removable)], e => e).Values.ToHashSet());
+        foreach (var name in drawn)
+        {
+            var bytes = File.ReadAllBytes(Path.Combine(folder, name + ".ico"));
+            Assert.Equal((0, 1, 10), (BitConverter.ToUInt16(bytes, 0), BitConverter.ToUInt16(bytes, 2), BitConverter.ToUInt16(bytes, 4)));
+            Assert.Equal([16, 20, 24, 32, 40, 48, 64, 96, 128, 0], Enumerable.Range(0, 10).Select(i => (int)bytes[6 + (16 * i)]));
+            var last = 6 + (16 * 9);
+            Assert.Equal(bytes.Length, BitConverter.ToInt32(bytes, last + 8) + BitConverter.ToInt32(bytes, last + 12));
+        }
+    }
+}

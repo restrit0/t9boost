@@ -167,6 +167,7 @@ public sealed record ChangeRow(SettingChange Change)
         ChangeKind.Power => $"CPU Boost: {Change.Name}",
         ChangeKind.Cs2 => $"CS2 Boost: {Change.Name}",
         ChangeKind.Cursor => $"Cursor do mouse: {Change.Name}",
+        ChangeKind.Icons => $"Ícones do Windows: {Change.Name}",
         ChangeKind.Fans => "Fan Boost: ventoinhas sob controle do T9Boost",
         ChangeKind.Theme => $"{Change.Name} do Windows",
         _ => $"{Change.Name}: não abre mais com o Windows",
@@ -244,6 +245,17 @@ public sealed partial class RecoveryViewModel(AppServices services, IUserInterfa
                 await Task.Run(Services.Cursors.Restore);
                 Services.Settings.Update(s => s with { Cursor = new() });
                 Ui.Notify("Cursor original restaurado.", NoticeKind.Success);
+            });
+            Reload();
+            return;
+        }
+
+        if (change.Kind == ChangeKind.Icons)
+        {
+            await RunAsync("Restaurando os ícones originais...", async _ =>
+            {
+                await Task.Run(Services.Icons.Restore);
+                Ui.Notify("Ícones originais restaurados.", NoticeKind.Success);
             });
             Reload();
             return;

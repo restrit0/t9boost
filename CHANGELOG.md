@@ -2,6 +2,19 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.26
+
+**Ícones do Windows trocados com um clique**
+
+- Nova aba **Ícones** em Aparência: um clique troca, outro **devolve os originais**. São ícones inspirados no macOS, desenhados para o T9Boost.
+- Mudam **Este Computador, discos, Lixeira, Downloads, Documentos, Imagens, Músicas, Vídeos** e os arquivos que abrem no próprio Windows. Os seus programas continuam com os ícones deles.
+- Não pesa: **nada fica aberto** por causa disso, e a troca continua depois de reiniciar.
+
+**Zoom na barra de tarefas**
+
+- Os ícones da barra **crescem conforme o mouse passa**, como na Dock do Mac. O ajuste **Zoom ao passar o mouse** fica em Glass & Dock, de 0% (desligado) a 80%.
+- A animação só trabalha com o mouse em cima da barra.
+
 ## 0.1.0-beta.25
 
 **Painel flutuante visível sobre qualquer fundo**

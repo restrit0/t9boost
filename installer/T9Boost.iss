@@ -71,6 +71,8 @@ Filename: "{app}\T9Boost.exe"; Parameters: "--remover-glass"; Flags: runhidden; 
 Filename: "{app}\T9Boost.exe"; Parameters: "--remover-tarefa-leitor"; Flags: runhidden; RunOnceId: "TarefaDoLeitor"
 ; Devolve o ponteiro do mouse de antes do T9Boost.
 Filename: "{app}\T9Boost.exe"; Parameters: "--restaurar-cursor"; Flags: runhidden; RunOnceId: "Cursor"
+; Devolve os ícones do Windows de antes do T9Boost.
+Filename: "{app}\T9Boost.exe"; Parameters: "--restaurar-icones"; Flags: runhidden; RunOnceId: "Icones"
 ; Religa o plano de energia de antes do CPU Boost e apaga a cópia criada por ele.
 Filename: "{app}\T9Boost.exe"; Parameters: "--restaurar-energia"; Flags: runhidden; RunOnceId: "PlanoDeEnergia"
 Filename: "{app}\T9Boost.exe"; Parameters: "--desativar-inicializacao"; Flags: runhidden; RunOnceId: "Inicializacao"

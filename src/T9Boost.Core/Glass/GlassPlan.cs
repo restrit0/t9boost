@@ -15,7 +15,7 @@ public static class GlassPlan
     private const string Brush = "T9Glass";
 
     /// <summary>Aumente quando o mesmo pedido passar a gerar outra configuração: quem atualiza recebe a nova na próxima abertura.</summary>
-    public const int Revision = 1;
+    public const int Revision = 2;
 
     /// <summary>Fundo transparente para a cor da barra, aplicada por <see cref="FolderFill"/>. Sem o T9Boost aberto, fica o vidro escuro do módulo.</summary>
     private const string FollowingMaterial = "acrylicblur";
@@ -36,7 +36,7 @@ public static class GlassPlan
         // Sem ajuste próprio, como nos pedidos de versões antigas, a barra inteira segue a intensidade.
         dock = chosen.Contains(GlassPart.Taskbar) ? (dock ?? new DockSettings().Preset(TaskbarMode.Glass, level)).Normalize() : null;
         resized &= dock is { Enabled: true };
-        return [.. GlassCatalog.Modules.Where(m => m.Parts.Any(chosen.Contains) && (m != GlassCatalog.TaskbarSize || resized)).Select(m => new GlassModulePlan(m, Settings(m, level, chosen, dark, dock, resized)))];
+        return [.. GlassCatalog.Modules.Where(m => m.Parts.Any(chosen.Contains) && (m != GlassCatalog.TaskbarSize || resized) && (m != GlassCatalog.TaskbarZoom || dock is { Zoom: > 0 })).Select(m => new GlassModulePlan(m, Settings(m, level, chosen, dark, dock, resized)))];
     }
 
     /// <summary>Material do Explorador quando ele não acompanha a barra. No nível leve é o papel de parede desfocado uma única vez, sem desfoque ao vivo.</summary>
@@ -84,6 +84,20 @@ public static class GlassPlan
             // O Windows encolhe os ícones quando a barra enche, se essa opção dele estiver ligada.
             SetNumber("IconSizeSmall", Math.Min(dock.IconSize, 16));
             SetNumber("TaskbarButtonWidthSmall", Math.Min(dock.IconSize, 16) + dock.Spacing);
+            return settings;
+        }
+
+        if (module == GlassCatalog.TaskbarZoom)
+        {
+            SetNumber("AnimationType", 0);
+            SetNumber("MaxScale", DockStyles.Scale(dock!, resized));
+            // Alcança os dois vizinhos de cada lado, como na Dock do Mac.
+            SetNumber("EffectRadius", (resized ? dock!.IconSize + dock.Spacing : 44) * 5 / 2);
+            SetNumber("SpacingFactor", 50);
+            SetNumber("FocusDuration", 150);
+            SetNumber("LerpSpeed", 30);
+            SetNumber("DisableBounce", 1); // Com o ponteiro parado, nada se mexe e nada é redesenhado à toa.
+            foreach (var (name, value) in new[] { ("BounceDelay", 500), ("MirrorForTopTaskbar", 0), ("DisableVerticalBounce", 0), ("TaskbarLabelsMode", 0), ("ExcludeSystemButtonsMode", 0) }) SetNumber(name, value);
             return settings;
         }
 

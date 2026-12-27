@@ -71,6 +71,7 @@ public sealed partial class GlassViewModel : PageViewModel
 
     /// <summary>Altura e tamanho dos ícones dependem de um módulo próprio, que pode não servir a esta versão do Windows.</summary>
     [ObservableProperty] private string _dockSizeNote = "";
+    [ObservableProperty] private string _dockZoomNote = "";
     [ObservableProperty] private bool _hasTaskbar;
 
     /// <summary>A barra fica como o Windows a desenha: ela sai dos componentes do Glass.</summary>
@@ -108,6 +109,10 @@ public sealed partial class GlassViewModel : PageViewModel
     public double DockBlur { get => Dock.Blur; set => Edit(Dock with { Blur = (int)value }); }
     public double DockRadius { get => Dock.Radius; set => Edit(Dock with { Radius = (int)value }); }
     public double DockBottom { get => Dock.Bottom; set => Edit(Dock with { Bottom = (int)value }); }
+    public double DockZoom { get => Dock.Zoom; set => Edit(Dock with { Zoom = (int)value }); }
+    public string ZoomText => Dock.Zoom == 0 ? "Não" : $"+{Dock.Zoom}%";
+    public string ZoomNote => Dock is { Enabled: true, Zoom: > 0 } && DockStyles.ExtraAbove(Dock.Normalize()) is > 0 and var extra
+        ? $"Os ícones crescem quando o mouse passa, como na Dock do Mac. Com este tamanho, a barra ocupa {extra} px a mais da tela." : "Os ícones crescem quando o mouse passa, como na Dock do Mac.";
     public double DockGap { get => Dock.TrayGap; set => Edit(Dock with { TrayGap = (int)value }); }
 
     [ObservableProperty] private GlassLevel _level;
@@ -248,7 +253,7 @@ public sealed partial class GlassViewModel : PageViewModel
         foreach (var name in new[]
         {
             nameof(HasDockChanges), nameof(BarMode), nameof(IsBarStyled), nameof(CanFloat), nameof(IsFloating), nameof(BarNote), nameof(FolderNote), nameof(LegibilityNote), nameof(HideSearch), nameof(HideTaskView), nameof(HideWidgetsButton), nameof(HideShowDesktop),
-            nameof(DockHeight), nameof(DockIcon), nameof(DockSpacing), nameof(DockOpacity), nameof(DockBlur), nameof(DockRadius), nameof(DockBottom), nameof(DockGap), nameof(DockSide), nameof(DockPadding),
+            nameof(DockHeight), nameof(DockIcon), nameof(DockSpacing), nameof(DockOpacity), nameof(DockBlur), nameof(DockRadius), nameof(DockBottom), nameof(DockGap), nameof(DockSide), nameof(DockPadding), nameof(DockZoom), nameof(ZoomText), nameof(ZoomNote),
         }) OnPropertyChanged(name);
         ShowLevelNote();
         PreviewParts = _original ? [.. Parts.Where(p => p != GlassPart.Taskbar)] : [.. Parts.Append(GlassPart.Taskbar).Distinct()];
@@ -425,6 +430,13 @@ public sealed partial class GlassViewModel : PageViewModel
             GlassPartStatus.Incompatible => "Nesta versão do Windows, a altura e o tamanho dos ícones continuam os originais. O restante funciona.",
             GlassPartStatus.UserOwned => "A altura e o tamanho dos ícones seguem o ajuste que você já fez no Windhawk.",
             GlassPartStatus.Failed when reading.Condition == GlassCondition.Active => "O Windows ainda não confirmou a altura e o tamanho dos ícones. Confira a internet e clique em Aplicar.",
+            _ => "",
+        };
+        DockZoomNote = settings.Dock.Zoom == 0 ? "" : reading.Zoom switch
+        {
+            GlassPartStatus.Incompatible => "O zoom dos ícones não funciona nesta versão do Windows. O restante da barra funciona.",
+            GlassPartStatus.UserOwned => "O zoom dos ícones segue o ajuste que você já fez no Windhawk.",
+            GlassPartStatus.Failed when reading.Condition == GlassCondition.Active => "O Windows ainda não confirmou o zoom dos ícones. Confira a internet e clique em Aplicar.",
             _ => "",
         };
         ShowDock(settings);

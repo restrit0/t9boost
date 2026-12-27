@@ -117,6 +117,7 @@ internal sealed partial class GlassSelfTest(string output)
 
         await ThemeAsync().ConfigureAwait(false);
         await DockAsync().ConfigureAwait(false);
+        await ZoomAsync().ConfigureAwait(false);
         await FoldersAsync().ConfigureAwait(false);
         await PanelBlurAsync().ConfigureAwait(false);
         await PanelMatchAsync().ConfigureAwait(false);
@@ -124,7 +125,7 @@ internal sealed partial class GlassSelfTest(string output)
         {
             reading = await _manager.ApplyAsync(_settings with { Parts = [part] }, null, default).ConfigureAwait(false);
             Check(reading.Parts.All(p => p.Key == part ? p.Value is GlassPartStatus.Applied or GlassPartStatus.WhenOpened : p.Value == GlassPartStatus.Off), $"componente sozinho: {part} ({reading.Parts[part]})");
-            Check(LoadedModules() <= (part == GlassPart.Taskbar ? 2 : 1), $"só o necessário carregado com {part}");
+            Check(LoadedModules() <= (part == GlassPart.Taskbar ? 3 : 1), $"só o necessário carregado com {part}");
         }
 
         ExpectActive(await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false), "todos os componentes de volta");

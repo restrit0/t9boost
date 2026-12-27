@@ -54,7 +54,7 @@ public sealed record DockSettings
 {
     public static readonly DockRange HeightRange = new(40, 72, 52), IconRange = new(16, 40, 28), SpacingRange = new(8, 32, 18), OpacityRange = new(0, 100, 45),
         BlurRange = new(0, 60, 18), RadiusRange = new(0, 36, 18), BottomRange = new(0, 24, 8), TrayGapRange = new(4, 60, 12),
-        SideRange = new(0, 48, 8), PaddingRange = new(0, 24, 8);
+        SideRange = new(0, 48, 8), PaddingRange = new(0, 24, 8), ZoomRange = new(0, 80, 40);
 
     public TaskbarMode Mode { get; init; }
 
@@ -78,6 +78,9 @@ public sealed record DockSettings
     /// <summary>Distância das laterais da tela e folga entre os ícones e as pontas da barra.</summary>
     public int Side { get; init; } = SideRange.Default;
     public int Padding { get; init; } = PaddingRange.Default;
+
+    /// <summary>Quanto os ícones crescem sob o ponteiro, em porcentagem. Zero desliga e retira o módulo.</summary>
+    public int Zoom { get; init; } = ZoomRange.Default;
 
     /// <summary>Nos modos de dock a forma flutuante faz parte do modo; nos outros, é uma escolha.</summary>
     public static bool IsAlwaysFloating(TaskbarMode mode) => mode is TaskbarMode.Dock or TaskbarMode.DarkDock or TaskbarMode.IconsOnly;
@@ -111,7 +114,7 @@ public sealed record DockSettings
         var mode = !Enum.IsDefined(Mode) || (Mode == TaskbarMode.Dock && !Enabled) ? TaskbarMode.Glass : Mode;
         return this with
         {
-            Mode = mode, Enabled = Enabled || IsAlwaysFloating(mode), Hidden = Hidden & TaskbarItems.All, Side = SideRange.Clamp(Side), Padding = PaddingRange.Clamp(Padding),
+            Mode = mode, Enabled = Enabled || IsAlwaysFloating(mode), Hidden = Hidden & TaskbarItems.All, Side = SideRange.Clamp(Side), Padding = PaddingRange.Clamp(Padding), Zoom = ZoomRange.Clamp(Zoom),
             Height = height, IconSize = Math.Min(IconRange.Clamp(IconSize), height - 12), Spacing = SpacingRange.Clamp(Spacing), Opacity = OpacityRange.Clamp(Opacity), Blur = BlurRange.Clamp(Blur),
             Radius = Math.Min(RadiusRange.Clamp(Radius), height / 2), Bottom = BottomRange.Clamp(Bottom), TrayGap = TrayGapRange.Clamp(TrayGap), Tray = Enum.IsDefined(Tray) ? Tray : TrayPlacement.Corner,
         };
@@ -123,20 +126,20 @@ public sealed record DockSettings
     public string ToToken()
     {
         var d = Normalize();
-        return string.Join('-', new[] { Prefix, d.Mode.ToString(), d.Tray.ToString() }.Concat(new[] { d.Enabled ? 1 : 0, (int)d.Hidden, d.Height, d.IconSize, d.Spacing, d.Opacity, d.Blur, d.Radius, d.Bottom, d.TrayGap, d.Side, d.Padding }.Select(v => v.ToString(CultureInfo.InvariantCulture))));
+        return string.Join('-', new[] { Prefix, d.Mode.ToString(), d.Tray.ToString() }.Concat(new[] { d.Enabled ? 1 : 0, (int)d.Hidden, d.Height, d.IconSize, d.Spacing, d.Opacity, d.Blur, d.Radius, d.Bottom, d.TrayGap, d.Side, d.Padding, d.Zoom }.Select(v => v.ToString(CultureInfo.InvariantCulture))));
     }
 
     public static DockSettings? FromToken(string token)
     {
         var fields = token.Split('-');
-        if (fields.Length != 15 || fields[0] != Prefix || !Enum.GetNames<TaskbarMode>().Contains(fields[1]) || !Enum.GetNames<TrayPlacement>().Contains(fields[2])) return null;
-        var values = new int[12];
+        if (fields.Length != 16 || fields[0] != Prefix || !Enum.GetNames<TaskbarMode>().Contains(fields[1]) || !Enum.GetNames<TrayPlacement>().Contains(fields[2])) return null;
+        var values = new int[13];
         for (var i = 0; i < values.Length; i++)
             if (!int.TryParse(fields[i + 3], NumberStyles.None, CultureInfo.InvariantCulture, out values[i])) return null;
         var dock = new DockSettings
         {
             Mode = Enum.Parse<TaskbarMode>(fields[1]), Tray = Enum.Parse<TrayPlacement>(fields[2]), Enabled = values[0] == 1, Hidden = (TaskbarItems)values[1], Height = values[2], IconSize = values[3], Spacing = values[4],
-            Opacity = values[5], Blur = values[6], Radius = values[7], Bottom = values[8], TrayGap = values[9], Side = values[10], Padding = values[11],
+            Opacity = values[5], Blur = values[6], Radius = values[7], Bottom = values[8], TrayGap = values[9], Side = values[10], Padding = values[11], Zoom = values[12],
         };
         return dock.ToToken() == token ? dock : null;
     }
@@ -147,7 +150,7 @@ public sealed record DockSettings
 /// as trocas de fonte, textos e ícones deles. Em versões novas do Windows a bandeja fica dentro da própria barra; nas demais, fora. Os
 /// estilos medem isso na hora e servem para as duas.
 /// </summary>
-internal static class DockStyles
+public static class DockStyles
 {
     /// <summary>Folga acima da barra.</summary>
     private const int Top = 4;
@@ -168,9 +171,27 @@ internal static class DockStyles
     public static Metrics Measure(DockSettings dock, bool resized)
     {
         const int original = 48;
-        if (resized) return new(dock.Height + dock.Bottom + Top, Top, dock.Bottom, dock.Radius);
+        if (resized)
+        {
+            // O ícone cresce a partir da base do botão. O que passaria do alto da janela seria cortado, por isso a folga acompanha o zoom.
+            var above = Math.Max(Top, (int)Math.Ceiling(((dock.Height + dock.IconSize) / 2.0 * (100 + dock.Zoom) / 100) - dock.Height));
+            return new(dock.Height + dock.Bottom + above, above, dock.Bottom, dock.Radius);
+        }
+
         var below = Math.Min(dock.Bottom, 6);
         return new(original, 2, below, Math.Min(dock.Radius, (original - 2 - below) / 2));
+    }
+
+    /// <summary>Pixels que o zoom reserva acima da barra além da folga normal.</summary>
+    public static int ExtraAbove(DockSettings dock) => Measure(dock, true).Above - Top;
+
+    /// <summary>Escala pedida ao módulo. Sem o módulo de altura não há folga a criar: o limite é o que cabe nos 48 pixels do Windows.</summary>
+    public static int Scale(DockSettings dock, bool resized)
+    {
+        if (resized) return 100 + dock.Zoom;
+        const int icon = 24;
+        var (total, above, below, _) = dock.Enabled ? Measure(dock, false) : new(48, 0, 0, 0);
+        return Math.Min(100 + dock.Zoom, (total - below) * 200 / (total - above - below + icon));
     }
 
     public static IEnumerable<string> Constants(DockSettings dock)

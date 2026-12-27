@@ -30,6 +30,9 @@ public enum ChangeKind
 
     /// <summary>Configurações do Counter-Strike 2 e do Windows alteradas pelo CS2 Boost.</summary>
     Cs2,
+
+    /// <summary>Ícones do Windows trocados pela página Ícones.</summary>
+    Icons,
 }
 
 /// <summary>Ajuste de configuração, com o valor anterior para que possa ser desfeito.</summary>

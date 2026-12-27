@@ -52,6 +52,7 @@ public sealed class AppServices : IDisposable
         Glass = new GlassService(paths, Settings, Changes, Journal, Guard, Elevated);
         Cs2Boost = new Cs2BoostService(paths, Performance, Guard, Settings, Database, Changes, Journal, CpuBoost, Processes);
         Cursors = CreateCursors(paths, Changes);
+        Icons = CreateIcons(paths, Changes);
         Guard.Added = () => Settings.Current.AddedGames;
         Guard.Ignored = () => Settings.Current.IgnoredGames;
         _http = UpdateService.CreateHttpClient(Version);
@@ -95,6 +96,13 @@ public sealed class AppServices : IDisposable
     public GlassService Glass { get; }
     public Cs2BoostService Cs2Boost { get; }
     public Core.Cursors.CursorManager Cursors { get; }
+
+    public Core.Icons.IconManager Icons { get; }
+
+    internal static Core.Icons.IconManager CreateIcons(AppPaths paths, ChangeStore changes) =>
+        new(new Windows.Icons.WindowsIconSystem(), changes, Path.Combine(paths.DataDirectory, "Icones"), OpenIcon);
+
+    internal static Stream OpenIcon(string icon) => typeof(AppServices).Assembly.GetManifestResourceStream("Icones/" + icon) ?? throw new InvalidOperationException($"Falta o desenho {icon}.");
 
     /// <summary>Também usado pelo desinstalador, sem o restante do aplicativo.</summary>
     internal static Core.Cursors.CursorManager CreateCursors(AppPaths paths, ChangeStore changes) => new(new Windows.Cursors.WindowsCursorSystem(), changes, Path.Combine(paths.DataDirectory, "Cursores"));

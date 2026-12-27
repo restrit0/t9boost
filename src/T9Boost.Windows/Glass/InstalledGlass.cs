@@ -43,8 +43,8 @@ public static class InstalledGlass
         var created = Created.Where(id => !install.Store.Exists(id) || install.Store.IsOurs(id)).ToList();
         var wanted = plans.Where(p => created.Contains(p.Module.Id) || !install.Store.Exists(p.Module.Id)).ToList();
         progress?.Report("Instalando componentes necessários...");
-        if (!await new GlassFiles(http).PrepareModulesAsync(install.EngineData, install.CompilerPath, wanted.Select(p => p.Module), cancellation).ConfigureAwait(false))
-            wanted = [.. GlassPlan.FromTokens(tokens, resized: false)!.Where(p => wanted.Any(x => x.Module == p.Module))];
+        var missing = await new GlassFiles(http).PrepareModulesAsync(install.EngineData, install.CompilerPath, wanted.Select(p => p.Module), cancellation).ConfigureAwait(false);
+        if (missing.Count > 0) wanted = [.. (missing.Contains(GlassCatalog.TaskbarSize) ? GlassPlan.FromTokens(tokens, resized: false)! : plans).Where(p => !missing.Contains(p.Module) && wanted.Any(x => x.Module == p.Module))];
         // Registrado antes de criar: uma interrupção nunca deixa um módulo sem dono conhecido.
         Created = [.. created.Union(wanted.Select(p => p.Module.Id))];
         foreach (var plan in wanted) install.Store.Write(plan);

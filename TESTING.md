@@ -28,6 +28,8 @@ Rodam em Windows Server 2025 x64, uma máquina virtual descartável. Um teste re
 | Windows Glass | Ciclo com o Windhawk verdadeiro, em Windows Server 2025 x64 e Windows 11 ARM: instalação, níveis, componentes, jogo, religação, queda do Explorador, incompatibilidade, sem internet, usuário comum, Windhawk já existente, remoção, processos alcançados e consumo; cor, opacidade e desfoque das janelas de pastas medidos na tela, também em uma janela aberta depois e após desativar | `tests/glass` e testes de unidade |
 | Widgets | Mouse e teclado reais: arrastar, bloquear, redimensionar e anotar; atrás dos programas, `Win+D`, parados quando cobertos, fechados durante um jogo, reinício do Explorador, 20 ciclos sem vazamento e consumo; leitura da previsão com respostas guardadas | autoteste do aplicativo e `T9Boost.Core.Tests` |
 | CS2 Boost | Detecção, edição do arquivo sem perder nada, fórmulas, decisão, gargalo e perfis; medição do PresentMon, também quando a detalhada não funciona, opções do Windows e prioridade gravadas e devolvidas; benchmark e testes A/B completos com um programa Direct3D no lugar do jogo: um ganho mantido, uma piora desfeita sozinha, queda no meio e volta idêntica do arquivo | `T9Boost.Core.Tests`, `T9Boost.Windows.Tests` e autoteste do aplicativo |
+| Ícones | Troca com um clique conferida pela imagem que o Windows entrega, restauração exata, lixeira que enche e esvazia, troca feita por fora, disco novo, recusa do Windows e desenhos em todos os tamanhos | autoteste do aplicativo e `T9Boost.Core.Tests` |
+| Zoom da barra | Ponteiro real sobre a barra: o ícone cresce, volta ao sair e não gasta processador parado, em três formas de barra e desligado | `tests/glass` |
 | Cursor | Os seis estilos aplicados e lidos de volta no Windows, tamanho gravado e aceito pelo Windows, importação, arquivo inválido, troca feita por fora e restauração exata pelo T9Recovery | autoteste do aplicativo e `T9Boost.Core.Tests` |
 | Interface | Todas as páginas nos dois temas e em dois tamanhos, falhas de vinculação, ciclo de quarentena e restauração | autoteste do aplicativo |
 | Consumo | Menos de 100 MB e menos de 1% de CPU na bandeja | autoteste do aplicativo |
@@ -47,6 +49,8 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Windows Glass: roteiro em [docs/WINDOWS-GLASS.md](docs/WINDOWS-GLASS.md#conferir-no-seu-computador)
 - [ ] Barra flutuante com os seus aplicativos, em mais de um monitor, e o custo dela na placa de vídeo
 - [ ] Widgets: música, previsão da sua cidade, mais de um monitor e volta depois de reiniciar ([roteiro](docs/WIDGETS.md#conferir-no-seu-computador))
+- [ ] Ícones com os seus programas e discos, e depois de reiniciar ([roteiro](docs/ICONES.md#conferir-no-seu-computador))
+- [ ] Zoom da barra: suavidade na sua tela de 180 Hz e custo na placa de vídeo
 - [ ] Cursor: tamanho visto na tela (na máquina de testes, o Windows aceitou a troca, mas continuou informando 32 pixels) e volta depois de reiniciar ([roteiro](docs/CURSOR.md#conferir-no-seu-computador))
 - [ ] Placa de vídeo: uso, temperatura, frequência, memória e consumo
 - [ ] Temperatura da CPU com o PawnIO e limites térmicos do seu processador e da sua placa

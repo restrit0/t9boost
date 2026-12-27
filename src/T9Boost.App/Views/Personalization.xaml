@@ -69,6 +69,10 @@
                             <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Desfoque" /><TextBlock Style="{StaticResource Caption}" Text="Nas pastas, o Windows tem uma intensidade só: em 0 ele desliga." /></StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Slider Width="170" Minimum="0" Maximum="60" TickFrequency="2" IsSnapToTickEnabled="True" SmallChange="2" LargeChange="4" Value="{Binding DockBlur}" VerticalAlignment="Center" AutomationProperties.Name="Desfoque" /><TextBlock Style="{StaticResource Body}" Width="58" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding DockBlur, StringFormat={}{0:0}}" /></StackPanel>
                         </Grid>
+                        <Grid Margin="0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Zoom ao passar o mouse" /><TextBlock Style="{StaticResource Caption}" Text="{Binding ZoomNote}" /></StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Slider Width="170" Minimum="0" Maximum="80" TickFrequency="10" IsSnapToTickEnabled="True" SmallChange="10" LargeChange="20" Value="{Binding DockZoom}" VerticalAlignment="Center" AutomationProperties.Name="Zoom ao passar o mouse" /><TextBlock Style="{StaticResource Body}" Width="58" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding ZoomText}" /></StackPanel>
+                        </Grid>
                         <Grid Margin="0,8" Visibility="{Binding CanFloat, Converter={StaticResource Show}}"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Centralizada e compacta" /><TextBlock Style="{StaticResource Caption}" Text="A barra flutua no centro e cresce conforme os aplicativos." /></StackPanel>
                             <CheckBox Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center" IsChecked="{Binding IsFloating}" AutomationProperties.Name="Centralizada e compacta" />
@@ -131,6 +135,7 @@
                         </Grid>
                         </StackPanel>
                         <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" c:Tint.Foreground="Warn" Text="{Binding DockSizeNote}" Visibility="{Binding DockSizeNote, Converter={StaticResource Show}}" />
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" c:Tint.Foreground="Warn" Text="{Binding DockZoomNote}" Visibility="{Binding DockZoomNote, Converter={StaticResource Show}}" />
                         <WrapPanel Margin="0,12,0,0">
                             <Button Style="{StaticResource Primary}" Content="Aplicar" Command="{Binding ApplyDockCommand}" IsEnabled="{Binding HasDockChanges}" Margin="0,0,8,0" />
                             <Button Style="{StaticResource Link}" Content="Descartar" Command="{Binding DiscardDockCommand}" Visibility="{Binding HasDockChanges, Converter={StaticResource Show}}" />
@@ -410,6 +415,52 @@
             </StackPanel>
     </DataTemplate>
 
+    <DataTemplate DataType="{x:Type vm:IconsViewModel}">
+            <StackPanel>
+                <DockPanel Margin="0,20,0,0">
+                    <Button DockPanel.Dock="Right" Command="{Binding ToggleCommand}" IsEnabled="{Binding IsIdle}" VerticalAlignment="Center" MinWidth="170">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource Primary}">
+                                <Setter Property="Content" Value="Trocar todos" />
+                                <Style.Triggers><DataTrigger Binding="{Binding IsOn}" Value="True"><Setter Property="Content" Value="Voltar aos originais" /></DataTrigger></Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <StackPanel Margin="0,0,24,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource CardTitle}" FontSize="19" Text="Ícones do Windows" />
+                            <Border Style="{StaticResource Pill}" Margin="12,0,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="7" Height="7" CornerRadius="4" Margin="0,0,7,0" VerticalAlignment="Center" c:Tint.Fill="{Binding StatusColor}" />
+                                    <TextBlock Style="{StaticResource Caption}" FontWeight="SemiBold" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Um clique troca todos, outro devolve os originais. É o próprio Windows que mostra os ícones: nada fica aberto por causa deles." />
+                    </StackPanel>
+                </DockPanel>
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Busy}" />
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0" Visibility="{Binding HasOthers, Converter={StaticResource Show}}">
+                    <TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" c:Tint.Foreground="Warn" Text="Outro programa trocou parte dos ícones." />
+                    <Button Style="{StaticResource Link}" Content="Trocar todos de novo" Command="{Binding ApplyCommand}" IsEnabled="{Binding IsIdle}" />
+                </StackPanel>
+                <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                    <ItemsControl ItemsSource="{Binding Icons}" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="4,10">
+                                    <Image Source="{Binding Image}" Width="64" Height="64" AutomationProperties.Name="{Binding Name}" />
+                                    <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" TextAlignment="Center" Text="{Binding Name}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+                <TextBlock Style="{StaticResource Caption}" Margin="2,12,0,0" Text="Os ícones dos seus programas, e dos arquivos que abrem neles, continuam sendo os deles. Foram desenhados para o T9Boost: são só inspirados no macOS e não contêm arquivos da Apple." />
+            </StackPanel>
+    </DataTemplate>
+
     <DataTemplate DataType="{x:Type vm:PersonalizationViewModel}">
         <ScrollViewer Style="{StaticResource PageScroll}">
             <StackPanel MaxWidth="1000">
@@ -427,11 +478,13 @@
                 <Border Style="{StaticResource SegmentBar}" Margin="0,18,0,0">
                     <StackPanel Orientation="Horizontal">
                         <RadioButton Style="{StaticResource Segment}" GroupName="Personalization" Content="Glass &amp; Dock" Command="{Binding SetTabCommand}" CommandParameter="Glass" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Glass'}" />
+                        <RadioButton Style="{StaticResource Segment}" GroupName="Personalization" Content="Ícones" Command="{Binding SetTabCommand}" CommandParameter="Icons" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Icons'}" />
                         <RadioButton Style="{StaticResource Segment}" GroupName="Personalization" Content="Widgets" Command="{Binding SetTabCommand}" CommandParameter="Widgets" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Widgets'}" />
                         <RadioButton Style="{StaticResource Segment}" GroupName="Personalization" Content="Cursor" Command="{Binding SetTabCommand}" CommandParameter="Cursor" IsChecked="{Binding Tab, Mode=OneWay, Converter={StaticResource Show}, ConverterParameter='=Cursor'}" />
                     </StackPanel>
                 </Border>
                 <Border Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Glass'}"><ContentPresenter Content="{Binding Glass}" /></Border>
+                <Border Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Icons'}"><ContentPresenter Content="{Binding Icons}" /></Border>
                 <Border Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Widgets'}"><ContentPresenter Content="{Binding Widgets}" /></Border>
                 <Border Visibility="{Binding Tab, Converter={StaticResource Show}, ConverterParameter='=Cursor'}"><ContentPresenter Content="{Binding Cursor}" /></Border>
             </StackPanel>
