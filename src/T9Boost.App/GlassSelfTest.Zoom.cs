@@ -45,7 +45,7 @@ internal sealed partial class GlassSelfTest
             await LeaveAsync().ConfigureAwait(false);
             await SettledAsync().ConfigureAwait(false);
             WindowInterop.GetWindowRect(FindWindow("Shell_TrayWnd", null), out var bar);
-            var targets = Elements().Select(e => (Id: e.Current.AutomationId, Area: e.Current.BoundingRectangle)).Where(e => e.Id is "StartButton" or "WidgetsButton").ToList();
+            var targets = Elements().Select(e => e.Current.AutomationId).Where(id => id is "StartButton" or "WidgetsButton").Distinct().ToList();
             var (rest, height) = (Button(), bar.Bottom - bar.Top);
             var scene = Scene(rest, bar.Top);
             var before = Around(rest, bar.Top, bar.Bottom);
@@ -69,17 +69,26 @@ internal sealed partial class GlassSelfTest
 
             if (dock.Zoom == maximum) Check(risen > 60, $"{name}: o ícone passa por cima da janela maximizada ({risen}% da faixa)");
             await StillAsync($"{name}: programa", rest, bar.Top, bar.Bottom).ConfigureAwait(false);
-            foreach (var (id, area) in targets)
+            foreach (var id in targets)
             {
-                await LeaveAsync().ConfigureAwait(false);
-                await Task.Delay(1200).ConfigureAwait(false);
-                var calm = Around(area, bar.Top, bar.Bottom);
-                await HoverAsync(area).ConfigureAwait(false);
-                Save(Around(area, bar.Top, bar.Bottom), $"{name}-{id}", 3);
-                // O nome do botão, que o Windows mostra, fica mais acima: nesta faixa só o zoom apareceria.
-                var hovered = Around(area, bar.Top, bar.Bottom);
-                var risenHere = calm.Changed(hovered, new((int)(area.Left + (area.Width / 2)) - hovered.Left - 10, hovered.Height - height - 5, 20, 5));
-                _measures[$"{name}_{id}"] = $"{risenHere} de 100 pontos logo acima da barra";
+                Rect area;
+                int risenHere;
+                var tries = 0;
+                do
+                {
+                    // Um programa da máquina que abre ou fecha recentraliza a barra: a medida só vale com o botão no mesmo lugar do começo ao fim.
+                    await LeaveAsync().ConfigureAwait(false);
+                    await Task.Delay(1200).ConfigureAwait(false);
+                    area = Place(id);
+                    var calm = Around(area, bar.Top, bar.Bottom);
+                    await HoverAsync(area).ConfigureAwait(false);
+                    Save(Around(area, bar.Top, bar.Bottom), $"{name}-{id}", 3);
+                    // O nome do botão, que o Windows mostra, fica mais acima: nesta faixa só o zoom apareceria.
+                    var hovered = Around(area, bar.Top, bar.Bottom);
+                    risenHere = calm.Changed(hovered, new((int)(area.Left + (area.Width / 2)) - hovered.Left - 10, hovered.Height - height - 5, 20, 5));
+                }
+                while (Place(id) != area && ++tries < 5);
+                _measures[$"{name}_{id}"] = $"{risenHere} de 100 pontos logo acima da barra, botão {area}, {tries + 1} medida(s)";
                 if (id == "WidgetsButton") Check(risenHere == 0, $"{name}: a previsão do tempo não salta da barra ({risenHere} pontos)");
                 else if (dock.Zoom == maximum) Check(risenHere > 60, $"{name}: o Iniciar continua com o zoom ({risenHere} pontos)");
                 await StillAsync($"{name}: {id}", area, bar.Top, bar.Bottom).ConfigureAwait(false);
@@ -198,6 +207,8 @@ internal sealed partial class GlassSelfTest
     }
 
     /// <summary>Sai da barra para cima, passo a passo, como a mão faria. Um salto de uma ponta à outra não existe em um mouse.</summary>
+    private static Rect Place(string id) => Elements().First(e => e.Current.AutomationId == id).Current.BoundingRectangle;
+
     private static async Task LeaveAsync()
     {
         GetCursorPos(out var from);
