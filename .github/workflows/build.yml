@@ -195,6 +195,8 @@ jobs:
             dotnet publish $projeto -c Release -r win-x64 --self-contained true -p:DebugType=none -p:RestoreLockedMode=false -o publish
             if ($LASTEXITCODE) { exit 1 }
           }
+      - name: Ícones do Windows
+        run: ./tests/icones/Testar-Icones.ps1 -Mecanismos
       - name: Ciclo completo do Windows Glass
         run: ./tests/glass/Testar-WindowsGlass.ps1 -Publicado (Resolve-Path publish) -MostrarFotos:$${{ inputs.capturas }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
