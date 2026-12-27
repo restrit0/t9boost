@@ -43,7 +43,7 @@ internal sealed partial class GlassSelfTest
             ExpectActive(reading, name);
             Check(reading.Zoom == (dock.Zoom > 0 ? GlassPartStatus.Applied : GlassPartStatus.Off), $"{name}: situação real do zoom ({reading.Zoom})");
             await LeaveAsync().ConfigureAwait(false);
-            await Task.Delay(1500).ConfigureAwait(false);
+            await SettledAsync().ConfigureAwait(false);
             WindowInterop.GetWindowRect(FindWindow("Shell_TrayWnd", null), out var bar);
             var targets = Elements().Select(e => (Id: e.Current.AutomationId, Area: e.Current.BoundingRectangle)).Where(e => e.Id is "StartButton" or "WidgetsButton").ToList();
             var (rest, height) = (Button(), bar.Bottom - bar.Top);
@@ -81,6 +81,20 @@ internal sealed partial class GlassSelfTest
         }
 
         await _interface!.InvokeAsync(window.Close);
+    }
+
+    /// <summary>Um programa que abre ou fecha empurra os outros: a medida só começa com a barra quieta por 2 segundos.</summary>
+    private static async Task SettledAsync()
+    {
+        await Task.Delay(1500).ConfigureAwait(false);
+        var last = Button();
+        for (var (i, quiet) = (0, 0); i < 40 && quiet < 4; i++)
+        {
+            await Task.Delay(500).ConfigureAwait(false);
+            var now = Button();
+            quiet = now == last ? quiet + 1 : 0;
+            last = now;
+        }
     }
 
     /// <summary>Com o ponteiro parado, a imagem também para: um tamanho que alimenta o outro faria o botão pulsar sem fim.</summary>

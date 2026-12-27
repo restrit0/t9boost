@@ -7,6 +7,8 @@ namespace T9Boost.Windows.Icons;
 /// <summary>Só o registro do próprio usuário é alterado: não pede administrador e não toca nos arquivos do Windows.</summary>
 public sealed unsafe partial class WindowsIconSystem : IIconSystem
 {
+    private const nint GroupIcon = 14;
+
     private const int TypeName = 20, AssociationsChanged = 0x08000000, Flush = 0x1000;
 
     public IconValue? Read(IconSlot slot)
@@ -63,33 +65,29 @@ public sealed unsafe partial class WindowsIconSystem : IIconSystem
         return IconCatalog.IsWindowsType(type, application?.GetValue("AppUserModelID") as string) ? type : null;
     }
 
+    /// <summary>
+    /// O botão da barra pede o primeiro ícone de explorer.exe. Quando ele é identificado por um nome, o módulo usa o primeiro da nossa biblioteca,
+    /// seja qual for o número: vale um que o Windows não use. Os outros com o mesmo desenho entram junto.
+    /// </summary>
     public IReadOnlyList<int> ExplorerIcons()
     {
         var groups = ExplorerGroups();
         if (groups.Count == 0) return [];
-        // O botão da barra pede o primeiro ícone. O registro diz se esta versão do Windows usa outro.
-        var numbers = new HashSet<int> { groups[0] };
-        using var key = Registry.ClassesRoot.OpenSubKey(@"CLSID\{52205FD8-5DFB-447D-801A-D0B52F2E83E1}\DefaultIcon");
-        if ((key?.GetValue("") as string)?.Trim('"') is { } text && text.Contains("explorer.exe", StringComparison.OrdinalIgnoreCase) && int.TryParse(text.Split(',')[^1], out var index))
-        {
-            if (index < 0 && groups.Contains(-index)) numbers.Add(-index);
-            else if (index >= 0 && index < groups.Count) numbers.Add(groups[index]);
-        }
-
-        numbers.Remove(0);
+        var (first, drawing) = groups[0];
+        var numbers = groups.Where(g => g.Number > 0 && g.Drawing == drawing).Select(g => g.Number).ToHashSet();
+        if (first == 0) numbers.Add(Enumerable.Range(1, groups.Count + 1).First(n => groups.All(g => g.Number != n)));
         return [.. numbers.Order()];
     }
 
-    /// <summary>Os ícones de explorer.exe, na ordem do arquivo, lido só como dados. Um que tenha nome no lugar do número aparece como 0.</summary>
-    public static IReadOnlyList<int> ExplorerGroups()
+    /// <summary>Os ícones de explorer.exe, na ordem do arquivo, lido só como dados: o número, ou 0 quando há um nome no lugar, e o que identifica o desenho.</summary>
+    public static IReadOnlyList<(int Number, string Drawing)> ExplorerGroups()
     {
         const uint asData = 0x2;
-        const nint groupIcon = 14;
-        var found = new List<int>();
+        var found = new List<(int, string)>();
         var file = LoadLibraryEx(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), 0, asData);
         if (file == 0) return found;
         var handle = GCHandle.Alloc(found);
-        _ = EnumResourceNames(file, groupIcon, &Found, GCHandle.ToIntPtr(handle));
+        _ = EnumResourceNames(file, GroupIcon, &Found, GCHandle.ToIntPtr(handle));
         handle.Free();
         _ = FreeLibrary(file);
         return found;
@@ -98,7 +96,14 @@ public sealed unsafe partial class WindowsIconSystem : IIconSystem
     [UnmanagedCallersOnly]
     private static int Found(nint module, nint type, nint name, nint list)
     {
-        ((List<int>)GCHandle.FromIntPtr(list).Target!).Add(name >> 16 == 0 ? (int)name : 0);
+        const int header = 6, entry = 14, identifier = 2;
+        var resource = FindResource(module, name, GroupIcon);
+        var data = resource == 0 ? 0 : LockResource(LoadResource(module, resource));
+        var content = data == 0 ? [] : new ReadOnlySpan<byte>((void*)data, (int)SizeofResource(module, resource));
+        // Tamanhos, cores e bytes de cada imagem, sem o número interno dela: iguais só no mesmo desenho.
+        var drawing = new System.Text.StringBuilder();
+        for (var i = header; i + entry <= content.Length; i += entry) drawing.Append(Convert.ToHexString(content.Slice(i, entry - identifier)));
+        ((List<(int, string)>)GCHandle.FromIntPtr(list).Target!).Add((name >> 16 == 0 ? (int)name : 0, drawing.ToString()));
         return 1;
     }
 
@@ -112,6 +117,18 @@ public sealed unsafe partial class WindowsIconSystem : IIconSystem
 
     [LibraryImport("kernel32.dll")]
     private static partial int FreeLibrary(nint module);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "FindResourceW")]
+    private static partial nint FindResource(nint module, nint name, nint type);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial nint LoadResource(nint module, nint resource);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial nint LockResource(nint data);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial uint SizeofResource(nint module, nint resource);
 
     [LibraryImport("kernel32.dll", EntryPoint = "EnumResourceNamesW")]
     private static partial int EnumResourceNames(nint module, nint type, delegate* unmanaged<nint, nint, nint, nint, int> found, nint state);

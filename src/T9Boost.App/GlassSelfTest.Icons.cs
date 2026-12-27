@@ -29,7 +29,8 @@ internal sealed partial class GlassSelfTest
             Check((key?.GetValue("Icon") as string)?.EndsWith($"imageres.dll,-{number}", StringComparison.OrdinalIgnoreCase) == true, $"o Windows usa o ícone {number} em {key?.GetValue("Name")} ({key?.GetValue("Icon")})");
         }
 
-        using (var app = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(@"CLSID\{52205FD8-5DFB-447D-801A-D0B52F2E83E1}\DefaultIcon")) _measures["explorador_icones"] = $"{string.Join(", ", WindowsIconSystem.ExplorerGroups())}; registro {app?.GetValue("")}; usado {string.Join(", ", new WindowsIconSystem().ExplorerIcons())}";
+        _measures["explorador_icones"] = $"{string.Join(", ", WindowsIconSystem.ExplorerGroups().Select(g => g.Number))}; trocados {string.Join(", ", new WindowsIconSystem().ExplorerIcons())}";
+        _measures["explorador_atalho"] = ShortcutIcon();
         var barBefore = await BarColorsAsync("original").ConfigureAwait(false);
         Check(barBefore.Yellow > 40, $"o Explorador está na barra, com a pasta amarela do Windows ({barBefore})");
         var before = await FolderColorsAsync(folder, "pastas-originais", c => c.Yellow > 15000).ConfigureAwait(false);
@@ -69,6 +70,21 @@ internal sealed partial class GlassSelfTest
         var bar = FindWindow("Shell_TrayWnd", null);
         Check(bar != 0 && Buttons().Contains("StartButton"), $"a barra continua inteira depois das duas trocas ({bar}: {(bar == 0 ? "" : string.Join(", ", Buttons()))})");
         ExpectActive(_manager.Read(_settings), "o Windows Glass continua depois das duas trocas");
+    }
+
+    /// <summary>De onde o atalho do Explorador, que a barra usa, tira o ícone.</summary>
+    private static string ShortcutIcon()
+    {
+        try
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+            var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "File Explorer.lnk");
+            return File.Exists(file) ? $"{shell.CreateShortcut(file).IconLocation}" : "sem atalho";
+        }
+        catch (Exception e)
+        {
+            return e.Message;
+        }
     }
 
     /// <summary>As cores do botão do Explorador na barra. O desenho chega alguns segundos depois de a barra voltar.</summary>
