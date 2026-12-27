@@ -31,7 +31,7 @@ html,body{width:1080px;height:300px;overflow:hidden;background:#FBFCFF;font-fami
   <div class="cena" id="c2"></div>
   <div class="cena" id="c3">
    <svg class="abs" id="termo" style="left:0;top:0;overflow:visible" width="1" height="1"><path id="tubo" fill="#fff"/><path id="merc"/></svg>
-   <div class="vidro" id="alerta" style="left:206px;top:166px;width:668px;height:96px;border-radius:26px"><img class="abs" src="ui/t-alerta.png" style="left:26px;top:29px;width:270px"><img class="abs" src="ui/t-opcao.png" style="left:350px;top:22px;width:296px"></div>
+   <div class="vidro" id="alerta" style="left:164px;top:166px;width:668px;height:96px;border-radius:26px"><img class="abs" src="ui/t-alerta.png" style="left:26px;top:29px;width:270px"><img class="abs" src="ui/t-opcao.png" style="left:350px;top:22px;width:296px"></div>
   </div>
   <div class="cena" id="c4">
    <div class="abs" id="janela" style="left:672px;top:26px;width:1010px;height:631px;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px rgba(20,70,150,.14),0 40px 70px -20px rgba(18,80,190,.45)"><img src="ui/app.png" style="width:1010px;display:block"></div>
@@ -53,7 +53,7 @@ const blur=(e,b)=>e.style.filter=b>.12?`blur(${b}px)`:'';
 
 /* ---------- o tempo do filme ----------
    Cinco cenas iguais em peso, sem abertura nem encerramento. O arquivo começa no meio da primeira (FASE), com tudo em movimento. */
-const VOLTA=20,FASE=.62,S=[0,4,8,12.2,16.2],D=[4,4,4.2,4,3.8],SALTO=.5;
+const VOLTA=20,FASE=.62,S=[0,4.1,8.2,12.6,16.8],D=[4.1,4.1,4.4,4.2,3.2],SALTO=.5;
 const MUNDO=[[0,0],[1180,0],[1180,380],[2360,380],[2360,0],[3540,0]]; // o último é a primeira cena outra vez
 
 /* ---------- palavras ---------- */
@@ -75,7 +75,7 @@ for(let i=0;i<5;i++)$('rastros').innerHTML+=`<filter id="r${i}" x="-20%" y="-20%
 
 let Q,A,nome,lixo,estrelas,placas,traco,cliques,seta,mao,curs;
 function montar(){
- Q=[palavra($('c0'),'PC cheio?',150,540,142),palavra($('c1'),'Windows pesado?',150,540,148),palavra($('c2'),'Travando?',156,540,146),palavra($('c3'),'Esquentando?',140,488,150)];
+ Q=[palavra($('c0'),'PC cheio?',150,540,142),palavra($('c1'),'Windows pesado?',122,540,148),palavra($('c2'),'Travando?',156,540,146),palavra($('c3'),'Esquentando?',140,488,150)];
  A=[palavra($('c0'),'Limpo.',212,540,150,'azul'),palavra($('c1'),'Otimizado.',188,540,150,'azul'),null,palavra($('c3'),'Você vê na hora.',138,540,150,'azul')];
  // ecos da palavra que trava e a camada quente da palavra que esquenta
  Q[2].ecos=[0,1].map(()=>{const c=Q[2].e.cloneNode(true);$('c2').prepend(c);return c});
@@ -94,16 +94,16 @@ function montar(){
  traco={pts,comp,total:comp.at(-1),e:(()=>{$('c2').insertAdjacentHTML('beforeend',`<svg class="abs" style="left:0;top:0;overflow:visible" width="1080" height="300"><path id="linha" d="M${pts.map(p=>p.join(' ')).join('L')}" fill="none" stroke="#1E8BFF" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/></svg>`);return $('linha')})(),
   em(u){const d=cl(u)*this.total;let i=1;while(i<comp.length-1&&comp[i]<d)i++;const k=cl((d-comp[i-1])/(comp[i]-comp[i-1]));return[mx(pts[i-1][0],pts[i][0],k),mx(pts[i-1][1],pts[i][1],k)]}};
  traco.e.style.strokeDasharray=traco.total+' 9999';
- cliques=[{t:1.95,x:566,y:222},{t:5.95,x:600,y:222},{t:9.95,x:620,y:222},{t:19.22,x:142,y:166}];
+ cliques=[{t:1.95,x:566,y:222},{t:S[1]+1.95,x:600,y:222},{t:S[2]+1.95,x:620,y:222},{t:S[4]+2.42,x:142,y:166}];
  for(const c of cliques){c.o=el($('frente'),'div','abs onda');c.p=Array.from({length:18},(_,i)=>{const e=el($('frente'),'div','abs px');if(i%4==0)e.style.background='#8CCBFF';if(i%5==0)e.style.background='#0A55E4';return e})}
  curs=el($('frente'),'div','abs','left:0;top:0;width:0;height:0');seta=el(curs,'img','cur');mao=el(curs,'img','cur');seta.src='ui/Arrow.png';mao.src='ui/Hand.png';
  seta.style.transform=`translate(${-104*5/32}px,${-104*3/32}px)`;mao.style.transform=`translate(${-104*11.5/32}px,${-104*4.5/32}px)`;
 }
 
-/* ---------- cursor: [início, fim, x, y, curva] ---------- */
-const REP=[948,226],rota=[[1.25,1.88,566,222,-60],[2.3,2.95,962,232,40],[3.45,4.05,210,232,-40],[5.2,5.88,600,222,70],[6.25,6.95,968,236,-40],[7.4,8.05,300,222,40],[8.25,9.2,770,236,30],[9.3,9.88,620,222,-30],[10.2,10.7,1180,150,-60],[12.15,12.2,1180,150,0],[12.55,13.42,0,0,-70],[13.52,13.66,0,0,0],[14.2,14.95,966,238,30],[15.75,16.4,700,252,-40],[18.45,19.14,142,166,-90],[19.5,20,948,226,-70]];
-const onde=t=>{t=((t%VOLTA)+VOLTA)%VOLTA;let a=REP;for(let[i,f,x,y,k]of rota){if(i===12.55){x=Q[3].pt.x+4;y=Q[3].pt.y+34}if(i===13.52){x=1010;y=236}if(t<i)break;const u=io(cl((t-i)/(f-i))),dx=x-a[0],dy=y-a[1],n=Math.hypot(dx,dy)||1,s=Math.sin(Math.PI*u)*k;if(t<f)return[a[0]+dx*u-dy/n*s,a[1]+dy*u+dx/n*s];a=[x,y]}return a};
-const maos=[[1.72,2.3],[5.72,6.25],[9.72,10.25],[13.25,13.56],[18.98,19.5]];
+/* ---------- cursor: [cena, início, fim, x, y, curva] ---------- */
+const REP=[948,226],rota=[[0,1.25,1.88,566,222,-60],[0,2.3,2.95,962,232,40],[0,3.55,4.15,210,232,-40],[1,1.2,1.88,600,222,70],[1,2.25,2.95,968,236,-40],[1,3.5,4.15,300,222,40],[2,.25,1.2,770,236,30],[2,1.3,1.88,620,222,-30],[2,2.2,2.7,1180,150,-60],[3,.35,1.22,'bulbo',0,-70],[3,1.32,1.46,1010,236,0],[3,2,2.75,966,238,30],[3,3.75,4.4,700,252,-40],[4,1.6,2.34,142,166,-90],[4,2.7,3.2,948,226,-70]].map(([c,i,f,...r])=>[S[c]+i,S[c]+f,...r]);
+const onde=t=>{t=((t%VOLTA)+VOLTA)%VOLTA;let a=REP;for(let[i,f,x,y,k]of rota){if(x==='bulbo'){x=Q[3].pt.x+14;y=Q[3].pt.y+34}if(t<i)break;const u=io(cl((t-i)/(f-i))),dx=x-a[0],dy=y-a[1],n=Math.hypot(dx,dy)||1,s=Math.sin(Math.PI*u)*k;if(t<f)return[a[0]+dx*u-dy/n*s,a[1]+dy*u+dx/n*s];a=[x,y]}return a};
+const maos=[[0,1.72,2.3],[1,1.72,2.25],[2,1.72,2.25],[3,1.05,1.36],[4,2.18,2.7]].map(([c,i,f])=>[S[c]+i,S[c]+f]);
 
 /* ---------- ponto: a mesma peça a volta inteira ---------- */
 const B={w:[200,343,428],h:92,y:212}; // botões reais, em tamanho de tela
@@ -116,7 +116,7 @@ function ator(i,u){ // devolve a geometria local da cena
   else{const ini=i===2?{x:traco.pts[0][0],y:traco.pts[0][1],r:15}:a,k=P(u,2.12,.34,io);o.x=mx(540,ini.x,k);o.y=mx(B.y,ini.y,k)-Math.sin(Math.PI*k)*60;const g=ini.r*(1+.55*Math.sin(Math.PI*cl((u-2.1)/.5)));o.w=mx(bw,g*2,fe);o.h=mx(B.h,g*2,fe);o.r=mx(20,g,fe);o.img=i;o.bot=1-P(u,2.0,.12,lin);
    if(i===2&&u>2.46){const[x,y]=traco.em(io((u-2.46)/1.0));o.x=x;o.y=y}}}
  if(i===3){const c=P(u,.25,.3)-P(u,2.05,.25);o.c=c;o.x=q.x+12*c;const g=q.r*(1+.62*c+.05*Math.sin(u*9)*c);o.w=o.h=g*2;o.r=g;if(u>2.05){const k=P(u,2.1,.34,io),r=mx(g,a.r,k);o.x=mx(q.x+12*c,a.x,k);o.y=mx(q.y,a.y,k)-Math.sin(Math.PI*k)*50;o.w=o.h=r*2;o.r=r}}
- if(i===4){const g=P(u,.02,.55,mola)-P(u,3.06,.26,io);o.w=o.h=mx(30,160,g);o.r=mx(15,40,cl(g));o.ic=cl(g*2.2-.2)}
+ if(i===4){const g=P(u,.02,.55,mola)-P(u,2.46,.26,io);o.w=o.h=mx(30,160,g);o.r=mx(15,40,cl(g));o.ic=cl(g*2.2-.2)}
  // agacha antes de saltar e amassa ao pousar
  const ag=Math.sin(Math.PI*cl((u-(d-SALTO-.16))/.2))*.3,am=u<.5?Math.exp(-u*9)*Math.cos(u*26)*.42:0,k=(i<4||u>1)?ag+am:am*.4;o.sx=1+k*.8;o.sy=1-k;return o}
 function pontoEm(t){t=((t%VOLTA)+VOLTA)%VOLTA;let i=4;while(S[i]>t)i--;const u=t-S[i],d=D[i],o=MUNDO[i];
@@ -189,7 +189,7 @@ function seek(T){const t=(((T+FASE)%VOLTA)+VOLTA)%VOLTA,w=x=>TAU*x*t/VOLTA,passo
  // 4. Esquentando? Você vê na hora.
  {const u=U[3],q=Q[3],f=q.fogo;nasce(q,u,-.44);const k=encolhe(q,u,1.22);f.e.style.transform=q.e.style.transform;const he=P(u,.22,.95,io);
   q.ls.forEach((s,i)=>{if(u>.2&&u<2)s.style.transform+=` translateY(${Math.sin(u*11-i*.8)*3.2*he}px) skewX(${Math.sin(u*9-i*.7)*3.4*he}deg)`});some(q,u,2.04,q.pt,1-.42*k);
-  f.ls.forEach((s,i)=>{const o=q.ls[i];s.style.transform=o.style.transform;s.style.filter=o.style.filter;if(i<f.ls.length-1)s.style.opacity=o.style.opacity});f.e.style.clipPath=u>1.3?'none':`inset(${mx(102,4,he)+Math.sin(u*8)*1.5*he}% -5% -10% -5%)`;q.ls.forEach((s,i)=>s.style.color=u>1.3?'transparent':'');
+  f.ls.forEach((s,i)=>{const o=q.ls[i];s.style.transform=o.style.transform;s.style.filter=o.style.filter;if(i<f.ls.length-1)s.style.opacity=o.style.opacity});f.e.style.opacity=cl((he-.06)*7);f.e.style.clipPath=u>1.3?'none':`inset(${mx(102,4,he)+Math.sin(u*8)*1.5*he}% -5% -10% -5%)`;q.ls.forEach((s,i)=>s.style.color=u>1.3?'transparent':'');
   const hook=q.ls.at(-1),tp=P(u,.2,.42,mola)*(1-P(u,2.03,.2,io));hook.style.opacity*=1-P(u,.18,.16,lin);if(q.mini)q.mini.style.transform='scale(0)';mostra(q.e,u<2.6);mostra(f.e,u>.2&&u<2.6);
   // o ponto vira o bulbo; o tubo cresce dele, com a proporção do termômetro do painel
   const g=ator(3,cl(u,0,2.049)),bx=q.pt.x+12,by=q.pt.y,R=g.r*1.0,m2=R*.40,h=R*.75,alt=(q.pt.y-22)*tp,n=mx(.2,.97,he);mostra($('termo'),tp>.01&&u>.1&&u<2.3);
@@ -200,7 +200,7 @@ function seek(T){const t=(((T+FASE)%VOLTA)+VOLTA)%VOLTA,w=x=>TAU*x*t/VOLTA,passo
   mostra(A[3].e,u>2.2);brota(A[3],u,2.28)}
 
  // 5. T9Boost: só mais uma palavra da conversa
- {const u=U[4];nasce(nome,u,-.3,{passo:.04});const e=mola(cl((u+.25)/1.05)),s=P(u,3.0,.8,io);$('janela').style.transform=`perspective(1300px) translate3d(${(1-e)*420+s*30}px,${(1-e)*60-u*7}px,0) rotateY(${mx(-52,-24,e)+u*1.6}deg) rotateX(${mx(14,7,e)}deg) rotateZ(${mx(6,1.5,e)}deg)`;$('janela').style.opacity=cl((u+.25)*6);blur($('janela'),(1-cl((u+.1)*2.4))*10)}
+ {const u=U[4];nasce(nome,u,-.3,{passo:.04});const e=mola(cl((u+.25)/1.05)),s=P(u,2.4,.8,io);$('janela').style.transform=`perspective(1300px) translate3d(${(1-e)*420+s*30-u*9}px,${(1-e)*60+20-u*19}px,0) rotateY(${mx(-52,-27,e)+u*4}deg) rotateX(${mx(14,7,e)}deg) rotateZ(${mx(6,1.5,e)}deg)`;$('janela').style.opacity=cl((u+.25)*6);blur($('janela'),(1-cl((u+.1)*2.4))*10)}
 
  // ponto, botões e ícone
  {const p=pontoEm(t),dx=perto(p.x-cx),dy=p.y-cy,n=pontoEm(t+passo),vd=passo?Math.hypot(perto(n.x-nx)-dx,n.y-ny-dy)+Math.abs(n.w-p.w)*.5:0,e=$('ator'),quenteP=p.i===3&&p.c>0;
@@ -209,10 +209,10 @@ function seek(T){const t=(((T+FASE)%VOLTA)+VOLTA)%VOLTA,w=x=>TAU*x*t/VOLTA,passo
   e.style.boxShadow=`0 ${mx(6,20,cl(p.w/200))}px ${mx(12,34,cl(p.w/200))}px -6px rgba(${quenteP?'240,70,40':'18,92,230'},.5)`;e.style.opacity=1-p.ic;blur(e,vd>1.2?Math.min(6,vd*.42):0);
   ['bA','bB','bC'].forEach((id,i)=>{const b=$(id),on=p.img===i&&p.bot>.01;mostra(b,on);if(on){b.style.cssText+=`;width:${p.w}px;height:${p.h}px;left:0;top:0;opacity:${p.bot};filter:brightness(${1+.4*(P(t,c.t,.05)-P(t,c.t+.08,.2))})`}});
   const m=$('marca');mostra(m,p.ic>.01);m.style.opacity=p.ic;m.style.transform=`translate(${dx-100}px,${dy-100}px) scale(${p.w/200*1.103*ap}) rotate(${Math.sin(p.u*2)*1.5}deg)`;m.style.filter='drop-shadow(0 20px 24px rgba(12,70,180,.34))';
-  const sl=p.i===4&&p.u<3.3?1-P(p.u,0,.25)+P(p.u,3.06,.24):p.i===3&&p.u>3.7?1:1;$('selo').style.transform=`scale(${cl(sl)})`;$('selo').style.opacity=cl(sl*2)}
+  const sl=p.i===4&&p.u<2.7?1-P(p.u,0,.25)+P(p.u,2.46,.24):p.i===3&&p.u>3.7?1:1;$('selo').style.transform=`scale(${cl(sl)})`;$('selo').style.opacity=cl(sl*2)}
 
  // cursor
- {const trava=t>8.12&&t<9.2,tq=trava?Math.floor(t*6)/6:t,[x,y]=onde(tq),a=onde(t-.035),b=onde(t+.035),vx=trava?0:(b[0]-a[0])/.07,vy=trava?0:(b[1]-a[1])/.07;let m=0;for(const[i,f]of maos)m=Math.max(m,P(t,i,.12,io)-P(t,f,.14,io));
+ {const trava=t>S[2]+.12&&t<S[2]+1.2,tq=trava?Math.floor(t*6)/6:t,[x,y]=onde(tq),a=onde(t-.035),b=onde(t+.035),vx=trava?0:(b[0]-a[0])/.07,vy=trava?0:(b[1]-a[1])/.07;let m=0;for(const[i,f]of maos)m=Math.max(m,P(t,i,.12,io)-P(t,f,.14,io));
   {const z=onde(tq+(trava?0:passo));blur(curs,passo?(v=>v>1.2?Math.min(4,v*.4):0)(Math.hypot(z[0]-x,z[1]-y)):0)}
   let ap=1;for(const c of cliques)ap=Math.min(ap,1-.16*(P(t,c.t-.07,.07)-P(t,c.t,.3)));const par=Math.hypot(vx,vy)<60?1:.4;
   curs.style.transform=`translate(${x+Math.sin(w(8))*3*par}px,${y+Math.cos(w(7))*3.5*par}px) rotate(${cl(vx*.032+vy*.012,-55,55)}deg) scale(${ap})`;seta.style.opacity=1-m;mao.style.opacity=m}

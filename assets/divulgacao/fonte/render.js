@@ -2,8 +2,8 @@
 const {chromium}=require('playwright'),{spawn}=require('child_process'),path=require('path');
 const [a,b,out]=process.argv.slice(2);
 // tempo do filme: o arquivo começa em FASE (.62 s), no meio da primeira cena
-const S=[0,4,8,12.2,16.2],D=[4,4,4.2,4,3.8];
-const sub=f=>{const t=(f/30+.62)%20;let i=4;while(S[i]>t)i--;const u=t-S[i];return(u>2.95&&u<D[i]-.6)||(i>=3&&u>.5&&u<1.15)||(i===4&&u>.9&&u<2.75)?4:8};
+const S=[0,4.1,8.2,12.6,16.8],D=[4.1,4.1,4.4,4.2,3.2];
+const sub=f=>{const t=(f/30+.62)%20;let i=4;while(S[i]>t)i--;const u=t-S[i];return(u>2.95&&u<D[i]-.6)||(i>=3&&u>.5&&u<1.15)||(i===4&&u>.95&&u<1.6)?4:8};
 (async()=>{const py=spawn('python3',[path.join(__dirname,"mistura.py"),out],{stdio:['pipe','inherit','inherit']});
 py.on('exit',c=>{if(c)process.exit(1)});py.stdin.on('error',()=>process.exit(1));
 const br=await chromium.launch({args:['--allow-file-access-from-files']}),p=await br.newPage({viewport:{width:1080,height:300},deviceScaleFactor:1});
