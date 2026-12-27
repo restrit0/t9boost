@@ -120,7 +120,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _hasWeather;
     [ObservableProperty] private string _song = "Nada tocando";
     [ObservableProperty] private string _artist = "Abra uma música para controlar aqui";
-    [ObservableProperty] private ImageSource? _songCover;
+    [ObservableProperty] private Brush? _songCover;
     [ObservableProperty] private double _songProgress;
     [ObservableProperty] private bool _hasProgress;
     [ObservableProperty] private bool _hasSong;
@@ -313,7 +313,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
             SongProgress = HasProgress ? 100.0 * reading!.Position!.Value.Ticks / reading.Duration!.Value.Ticks : 0;
             if (ReferenceEquals(_cover, reading?.Cover)) return;
             _cover = reading?.Cover;
-            SongCover = _cover is null ? null : Decode(new MemoryStream(_cover), 240);
+            SongCover = _cover is not null && Decode(new MemoryStream(_cover), 240) is { } cover ? Fill(cover) : null;
         }
         catch (Exception e)
         {
@@ -400,6 +400,14 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
                 return null;
             }
         }
+    }
+
+    /// <summary>Pincel pronto: cantos arredondados sem recortar a imagem a cada quadro.</summary>
+    internal static ImageBrush Fill(ImageSource image)
+    {
+        var brush = new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+        brush.Freeze();
+        return brush;
     }
 
     private static BitmapImage? Decode(Stream stream, int width)

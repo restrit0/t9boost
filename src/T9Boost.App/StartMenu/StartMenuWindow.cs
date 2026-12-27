@@ -145,9 +145,8 @@ internal sealed partial class StartMenuWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        var source = (HwndSource)PresentationSource.FromVisual(this);
-        _handle = source.Handle;
-        source.AddHook(Hook);
+        _handle = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(_handle)!.AddHook(Hook); // Escondida, a janela ainda não tem o conteúdo ligado a ela.
         SetWindowLongPtr(_handle, ExtendedStyle, GetWindowLongPtr(_handle, ExtendedStyle) | (nint)ToolWindow);
         if (IsFull) _ = SetProp(_handle, "NonRudeHWND", 1); // Documentado: cobre o monitor sem esconder a barra de tarefas.
         if (_blur is not null) _blur.Amount = BlurAmount;

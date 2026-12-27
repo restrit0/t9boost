@@ -29,7 +29,7 @@ internal sealed partial class SelfTest
         foreach (var style in new[] { StartStyle.Glass, StartStyle.Columns, StartStyle.Panel, StartStyle.FullScreen, StartStyle.Games })
         {
             Menu.Choose(style);
-            await UntilAsync(() => Menu is { IsListening: true, Window: not null } && Menu.Window.View.DataContext is StartMenuModel m && m.Style == style, 60);
+            await UntilAsync(() => Menu is { IsListening: true, Window: not null } && Menu.Window.View.DataContext is StartMenuModel m && m.Style == style, 30);
             if (style == StartStyle.Glass) await UntilAsync(() => services.Settings.Current.StartMenu.Pins is not null, 60);
             Expect(Menu.IsListening && Menu.Window is not null, $"{style}: o menu não ficou pronto.");
             if (Menu.Window is null) continue;
@@ -80,6 +80,7 @@ internal sealed partial class SelfTest
         }
 
         _measures["menu_abertura_ms"] = opening.Select(o => Math.Round(o)).ToArray();
+        if (opening.Count == 0) return;
         opening.Sort();
         // Folga para a máquina de testes, sem placa de vídeo. O valor medido vai para o relatório.
         Expect(opening[opening.Count / 2] < 600, $"O menu demorou {opening[opening.Count / 2]:0} ms para abrir.");

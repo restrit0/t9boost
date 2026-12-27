@@ -113,15 +113,22 @@ public sealed class StartMenuController : IDisposable
     /// <summary>Deixa a lista lida, as imagens dos fixados carregadas e a janela pronta antes do primeiro pedido.</summary>
     private async Task GetReadyAsync()
     {
-        await Library.RefreshAsync();
-        if (_disposed || _style == StartStyle.Original || !Library.IsReady) return;
-        await Task.WhenAll(Library.Pinned.Select(p => p.LoadAsync()));
-        await _dispatcher.InvokeAsync(() =>
+        try
         {
-            if (_disposed || _style == StartStyle.Original || _held || _window is not null) return;
-            Prepare();
-            _window!.Warm();
-        }, DispatcherPriority.ApplicationIdle);
+            await Library.RefreshAsync();
+            if (_disposed || _style == StartStyle.Original || !Library.IsReady) return;
+            await Task.WhenAll(Library.Pinned.Select(p => p.LoadAsync()));
+            await _dispatcher.InvokeAsync(() =>
+            {
+                if (_disposed || _style == StartStyle.Original || _held || _window is not null) return;
+                Prepare();
+                _window!.Warm();
+            }, DispatcherPriority.ApplicationIdle);
+        }
+        catch (Exception e)
+        {
+            LocalLog.Error("Preparação do menu Iniciar.", e); // No próximo pedido ele é montado de novo ou o original abre.
+        }
     }
 
     private void Prepare()

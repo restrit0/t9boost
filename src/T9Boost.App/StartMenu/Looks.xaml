@@ -308,7 +308,7 @@
                             <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Small}" TextAlignment="Center" Margin="0,2,0,0" Text="{Binding Artist}" />
                             <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Head}" TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,10,0,0" Text="{Binding Song}" />
                             <Border Width="112" Height="112" CornerRadius="14" Background="{DynamicResource MenuTile}">
-                                <Grid><TextBlock Style="{StaticResource Symbol}" FontSize="34" Text="&#xE8D6;" /><Border CornerRadius="14"><Border.Background><ImageBrush ImageSource="{Binding SongCover}" Stretch="UniformToFill" /></Border.Background></Border></Grid>
+                                <Grid><TextBlock Style="{StaticResource Symbol}" FontSize="34" Text="&#xE8D6;" /><Border CornerRadius="14" Background="{Binding SongCover}" /></Grid>
                             </Border>
                         </DockPanel>
                     </Border>

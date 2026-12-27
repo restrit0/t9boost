@@ -496,7 +496,7 @@
                                                     <Border.Height><Binding RelativeSource="{RelativeSource Self}" Path="ActualWidth" Converter="{x:Static c:Aspect.Wide}" /></Border.Height>
                                                     <Grid>
                                                         <TextBlock x:Name="Logo" Style="{StaticResource Glyph}" FontSize="44" HorizontalAlignment="Center" VerticalAlignment="Center" Text="&#xE782;" Visibility="{Binding IsOriginal, Converter={StaticResource Show}}" />
-                                                        <Border CornerRadius="8"><Border.Background><ImageBrush ImageSource="{Binding Picture}" Stretch="UniformToFill" /></Border.Background></Border>
+                                                        <Border CornerRadius="8" Background="{Binding Picture}" />
                                                     </Grid>
                                                 </Border>
                                                 <DockPanel Margin="6,10,6,4">

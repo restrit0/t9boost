@@ -20,7 +20,7 @@ public sealed partial class StartStyleCard(StartStyle style, string name, string
     public string Note { get; } = note;
     public bool IsOriginal => Style == StartStyle.Original;
     [ObservableProperty] private bool _isOn;
-    [ObservableProperty] private ImageSource? _picture;
+    [ObservableProperty] private Brush? _picture;
 }
 
 /// <summary>Escolha do menu Iniciar. As amostras são os próprios menus, com os aplicativos deste computador sobre o papel de parede atual.</summary>
@@ -113,7 +113,7 @@ public sealed partial class StartMenuViewModel : PageViewModel
             foreach (var card in Cards.Where(c => !c.IsOriginal))
             {
                 if (!_shown) return;
-                card.Picture = await DrawAsync(card.Style, library, wallpaper);
+                card.Picture = StartMenuModel.Fill(await DrawAsync(card.Style, library, wallpaper));
             }
         }
         catch (Exception e)
