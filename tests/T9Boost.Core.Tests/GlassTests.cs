@@ -147,6 +147,23 @@ public sealed class GlassTests
         Assert.Equal((0, 0, false), (fill.Opacity, fill.Blur, fill.HasEdge));
     }
 
+    [Theory]
+    [InlineData(TaskbarMode.Glass, 0)]
+    [InlineData(TaskbarMode.Glass, 20)]
+    [InlineData(TaskbarMode.Glass, 45)]
+    [InlineData(TaskbarMode.DarkDock, 10)]
+    [InlineData(TaskbarMode.Transparent, 0)]
+    public void O_painel_aparece_sobre_preto_liso_e_sobre_branco_liso(TaskbarMode mode, int opacity)
+    {
+        var argb = PanelFill.For(Bar(mode, opacity, 15), true)!.Value.Argb;
+        double alpha = (argb >> 24) / 255.0, tone = argb & 255;
+        Assert.True(alpha * tone >= 10); // Sobre preto.
+        Assert.True(255 - ((alpha * tone) + ((1 - alpha) * 255)) >= 10); // Sobre branco.
+    }
+
+    [Fact]
+    public void Com_opacidade_inteira_a_cor_do_painel_e_a_da_barra() => Assert.Equal(0xFF1F1F1Fu, PanelFill.For(Bar(TaskbarMode.Glass, 100, 15), true)!.Value.Argb);
+
     [Fact]
     public void O_painel_fica_original_sem_o_Windows_Glass_ou_com_a_barra_original()
     {

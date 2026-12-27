@@ -73,12 +73,22 @@ internal sealed partial class SelfTest
                 Expect((Panel.Blur is not null) == (blur > 0), $"{name}: o desfoque não corresponde ao ajuste.");
                 if (blur == 0)
                 {
-                    Expect(Math.Abs(view.Through - (1 - opacity / 100.0)) < 0.05 && Math.Abs(view.Black - tint * opacity / 100.0) < 8, $"{name}: opacidade ou cor diferente da pedida ({view}).");
+                    var clear = 0.86 * (1 - opacity / 100.0); // Descontado o véu.
+                    Expect(Math.Abs(view.Through - clear) < 0.05 && Math.Abs(view.Black - tint * opacity / 100.0 - 128 * 0.14 * (1 - opacity / 100.0)) < 8, $"{name}: opacidade ou cor diferente da pedida ({view}).");
                     Expect(view.Edge > 0.85, $"{name}: o fundo deveria estar nítido ({view}).");
                 }
                 else if (opacity == 100) Expect(view.Through < 0.04, $"{name}: o fundo não ficou inteiro ({view}).");
                 else if (blur >= 15) Expect(view.Through > 0.25 && view.Edge < 0.5, $"{name}: sem desfoque de verdade ({view}).");
                 else Expect(view.Edge is > 0.3 and < 0.95, $"{name}: o desfoque leve não ficou entre o nítido e o inteiro ({view}).");
+                // Preto liso e branco liso atrás: o painel precisa aparecer nos dois, pelo fundo e pelo contorno.
+                Expect(view is { Black: >= 10, White: <= 245 }, $"{name}: o fundo do painel some ({view}).");
+                if (mode != TaskbarMode.Dock)
+                {
+                    var (dark, bright) = (Tone(place.Left + 60, place.Bottom - 1), Tone(place.Right - 60, place.Bottom - 1));
+                    _measures["painel_contorno_" + name] = $"{dark} sobre preto, {bright} sobre branco";
+                    Expect(dark >= 35 && bright <= 230, $"{name}: o contorno do painel some ({dark} sobre preto, {bright} sobre branco).");
+                }
+
                 CaptureScreen("painel-vidro-" + name.Replace('_', '-'));
             }
 
@@ -425,6 +435,15 @@ internal sealed partial class SelfTest
 
     /// <summary>Deixa a janela de duas cores logo abaixo do painel e do desfoque dele.</summary>
     private void Raise() => WindowInterop.SetWindowPos(_behind, Panel.Blur?.Handle is { } blur and not 0 ? blur : Panel.Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+
+    /// <summary>Tom de cinza de um ponto da tela.</summary>
+    private static int Tone(int x, int y)
+    {
+        var screen = GetDC(0);
+        var color = GetPixel(screen, x, y);
+        _ = ReleaseDC(0, screen);
+        return (int)((color & 255) + ((color >> 8) & 255) + ((color >> 16) & 255)) / 3;
+    }
 
     /// <summary>Lê a tela: o fundo na faixa vazia do cabeçalho, e os textos na coluna do processador e na da placa de vídeo.</summary>
     private PanelView View()

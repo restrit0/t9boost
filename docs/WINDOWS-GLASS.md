@@ -72,20 +72,20 @@ O painel de desempenho usa o mesmo fundo da barra, lido das mesmas preferências
 | Opacidade de 0% a 100% | A mesma, só no fundo |
 | Desfoque de 1 a 60 px | O mesmo desfoque, com a mesma intensidade |
 | Desfoque em 0 | Sem desfoque |
-| Transparente e Só ícones | Sem fundo |
+| Transparente e Só ícones | Só o véu leve e o contorno |
 | Dock escuro | O mesmo tom, nos dois temas |
-| Borda clara, só na barra flutuante | A mesma, só quando a barra a tem |
+| Borda clara, só na barra flutuante | A mesma quando a barra a tem; nos outros modos, um contorno cinza fino |
 | Tema claro da barra | Fundo claro com textos escuros |
 | Altura, cantos, margens e ícones | Não mudam o painel |
 | Original do Windows, ou Windows Glass desativado | Aparência original, com a opacidade escolhida em Configurações |
 
 - **Na hora**: cada ajuste na página aparece no painel antes de Aplicar. Descartar, sair da página ou uma falha ao aplicar devolvem o que está em vigor. Tudo chega por eventos, sem consultas em intervalos.
 - **Como o desfoque é feito**: uma janela vazia do próprio T9Boost fica logo abaixo do painel, com a mesma conta do módulo da barra: o pincel de fundo do compositor do Windows (`CreateBackdropBrush`) e um desfoque gaussiano do Direct2D (`BlurEffect`). Não há captura de tela, processo novo nem código em outro programa. A janela só existe enquanto há desfoque. Implementação em `BackdropWindow`.
-- **Prova de igualdade**: o ciclo do Windows Glass lê na tela a barra de verdade e o fundo do painel sobre a mesma imagem, ponto a ponto, em quatro ajustes.
+- **Prova de igualdade**: o ciclo do Windows Glass lê na tela a barra de verdade e o fundo do painel sobre a mesma imagem, ponto a ponto, em quatro ajustes, antes do véu.
 - **Sem suporte**: se o Windows recusar o efeito, uma cor translúcida, com pelo menos 60% de opacidade, fica no lugar. As Configurações avisam, e o motivo vai para o registro local.
 - **Efeitos de transparência desligados no Windows**, economia de energia ligada ou PC sem placa de vídeo: onde haveria desfoque, a cor fica inteira.
 - **Com um jogo aberto** e a suspensão ligada, o desfoque para só enquanto o jogo está na frente, e uma cor translúcida, com pelo menos 60% de opacidade, fica no lugar. Ao olhar outra janela, o vidro volta inteiro, mesmo com a barra ainda suspensa. O Windows avisa quando a janela da frente muda. Com a suspensão desligada, o desfoque continua no jogo e tem um custo na placa de vídeo, que só pode ser medido no seu computador.
-- **Nunca só as letras** por falta do desfoque. O painel só fica sem fundo quando a barra também está assim por escolha: Transparente, Só ícones, ou opacidade e desfoque em 0.
+- **Sempre visível**: desfocar um fundo liso não muda nada nele, e o painel sumia sobre preto. Por isso ele tem um véu cinza de 14%, embaixo da cor da barra, e um contorno fino. O cinza médio clareia o preto e escurece o branco. O véu diminui conforme a opacidade sobe e some em 100%. É a única diferença em relação à barra.
 - **Windhawk que você já usava**: se a barra é personalizada por você nele, o painel mantém a aparência original.
 - Com pouca opacidade, a leitura depende do que estiver atrás.
 

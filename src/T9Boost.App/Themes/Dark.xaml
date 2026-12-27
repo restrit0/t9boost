@@ -33,6 +33,8 @@
         <GradientStop Color="#1570E8" Offset="1" />
     </LinearGradientBrush>
     <!-- Borda clara de cima, que dá a leitura de vidro: a mesma da barra de tarefas no Windows Glass. -->
+    <!-- Cinza médio: o contorno do painel aparece sobre fundo preto e sobre fundo branco. -->
+    <SolidColorBrush x:Key="PanelEdge" Color="#66808080" />
     <LinearGradientBrush x:Key="GlassEdge" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#66FFFFFF" Offset="0" />
         <GradientStop Color="#26FFFFFF" Offset="0.4" />

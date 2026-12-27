@@ -2,6 +2,17 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.25
+
+**Painel flutuante visível sobre qualquer fundo**
+
+- Sobre um fundo liso, como um site preto, o vidro sumia e sobravam **só as letras**. Agora o painel tem sempre um **véu bem leve e um contorno fino**, que aparecem no preto, no branco e em qualquer cor.
+- Os ajustes de opacidade, desfoque e estilo em **Glass & Dock** continuam valendo para a barra, as pastas e o painel.
+
+**Atualizações mais rápidas**
+
+- A publicação não repete mais os testes que a mesma versão já passou.
+
 ## 0.1.0-beta.24
 
 **Painel flutuante: o vidro não some mais com um jogo aberto**

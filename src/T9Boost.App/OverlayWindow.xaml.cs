@@ -110,12 +110,11 @@ public partial class OverlayWindow : Window
             return;
         }
 
-        // Um ponto totalmente vazio deixaria o clique passar, e não daria mais para arrastar o painel.
-        var background = new SolidColorBrush(Color.FromArgb((byte)Math.Max(1, (int)Math.Round(fill.Opacity * 2.55)), fill.Red, fill.Green, fill.Blue));
+        var argb = fill.Argb;
+        var background = new SolidColorBrush(Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb));
         background.Freeze();
         (Backdrop.Background, Backdrop.Opacity) = (background, 1);
-        if (fill.HasEdge) Backdrop.SetResourceReference(Border.BorderBrushProperty, "GlassEdge");
-        else Backdrop.BorderBrush = Brushes.Transparent;
+        Backdrop.SetResourceReference(Border.BorderBrushProperty, fill.HasEdge ? "GlassEdge" : "PanelEdge");
     }
 
     /// <summary>A janela do desfoque só existe quando há desfoque. Sem suporte no Windows, uma cor translúcida fica no lugar.</summary>

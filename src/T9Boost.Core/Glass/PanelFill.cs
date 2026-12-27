@@ -12,6 +12,26 @@ public readonly record struct PanelFill(byte Red, byte Green, byte Blue, int Opa
     /// <summary>Opacidade mínima quando o desfoque pedido não pode ser mostrado: a mesma dos menus da barra.</summary>
     public const int VisibleWithoutBlur = 60;
 
+    // Cinza médio: clareia um fundo preto e escurece um fundo branco, então aparece nos dois.
+    private const double Veil = 0.14, VeilTone = 128;
+
+    /// <summary>
+    /// Cor final, no formato 0xAARRGGBB: a da barra sobre um véu leve. Desfocar um fundo liso não muda nada nele, e sem o véu o painel
+    /// sumiria, só com as letras. Quanto maior a opacidade escolhida, menos o véu participa.
+    /// </summary>
+    public uint Argb
+    {
+        get
+        {
+            var tint = Opacity / 100.0;
+            var veil = (1 - tint) * Veil;
+            var alpha = tint + veil;
+            return ((uint)Math.Round(alpha * 255) << 24) | (Mix(Red) << 16) | (Mix(Green) << 8) | Mix(Blue);
+
+            uint Mix(byte color) => (uint)Math.Round(((color * tint) + (VeilTone * veil)) / alpha);
+        }
+    }
+
     /// <summary>O texto claro do painel só serve sobre um fundo escuro.</summary>
     public bool IsDark => Red + Green + Blue < 3 * 128;
 
