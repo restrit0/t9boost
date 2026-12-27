@@ -17,32 +17,40 @@ public static class IconPixels
     }
 
     /// <summary>
-    /// O Windows desenha uma moldura clara em volta de um ícone pequeno demais para o tamanho pedido, com ele no centro. A moldura é uma linha
-    /// inteira de uma cor só, com um vão transparente dos quatro lados antes do ícone.
+    /// O lugar de um desenho pequeno, sozinho no meio da imagem, ou nulo quando ele já ocupa o espaço. Um ícone pequeno demais para o tamanho
+    /// pedido chega assim, com ou sem uma moldura junto à borda, que muda de cor com o tema do Windows e por isso não entra na conta.
     /// </summary>
-    public static bool IsFramed(ReadOnlySpan<byte> pixels, int width, int height)
+    public static (int X, int Y, int Size)? Small(ReadOnlySpan<byte> pixels, int width, int height)
     {
-        if (width < 32 || height < 32) return false;
-        int left = width, top = height, right = -1, bottom = -1;
-        for (var y = 0; y < height; y++)
-            for (var x = 0; x < width; x++)
+        if (width < 32 || height < 32) return null;
+        int left = width, top = height, right = -1, bottom = -1, edge = Math.Max(2, Math.Min(width, height) * 8 / 100);
+        for (var y = edge; y < height - edge; y++)
+            for (var x = edge; x < width - edge; x++)
             {
                 if (pixels[(((y * width) + x) * 4) + 3] < 24) continue;
                 (left, right, top, bottom) = (Math.Min(left, x), Math.Max(right, x), Math.Min(top, y), Math.Max(bottom, y));
             }
 
-        const int gap = 4;
-        if (right - left < width * 3 / 4 || bottom - top < height * 3 / 4) return false;
-        var (filled, empty, all, inner) = (0, 0, 0, 0);
-        for (var y = top; y <= bottom; y++)
-            for (var x = left; x <= right; x++)
-            {
-                var away = Math.Min(Math.Min(x - left, right - x), Math.Min(y - top, bottom - y));
-                var shown = pixels[(((y * width) + x) * 4) + 3] >= 24;
-                if (away == 0) (all, filled) = (all + 1, filled + (shown ? 1 : 0));
-                else if (away == gap) (inner, empty) = (inner + 1, empty + (shown ? 0 : 1));
-            }
+        if (right < 0) return null;
+        var size = Math.Max(right - left, bottom - top) + 1;
+        if (size > Math.Min(width, height) * 55 / 100) return null;
+        size = Math.Min(size + 2, Math.Min(width, height)); // Um ponto de folga: a borda suave não é cortada.
+        return (Math.Clamp(((left + right + 1) / 2) - (size / 2), 0, width - size), Math.Clamp(((top + bottom + 1) / 2) - (size / 2), 0, height - size), size);
+    }
 
-        return filled >= all * 0.9 && empty >= inner * 0.98;
+    public static byte[] Cut(ReadOnlySpan<byte> pixels, int width, (int X, int Y, int Size) place)
+    {
+        var cut = new byte[place.Size * place.Size * 4];
+        for (var y = 0; y < place.Size; y++) pixels.Slice((((place.Y + y) * width) + place.X) * 4, place.Size * 4).CopyTo(cut.AsSpan(y * place.Size * 4));
+        return cut;
+    }
+
+    /// <summary>Duas imagens do mesmo tamanho com o mesmo desenho, a menos de arredondamentos.</summary>
+    public static bool IsSame(ReadOnlySpan<byte> one, ReadOnlySpan<byte> other)
+    {
+        if (one.Length != other.Length || one.Length == 0) return false;
+        long difference = 0;
+        for (var i = 0; i < one.Length; i++) difference += Math.Abs(one[i] - other[i]);
+        return difference < one.Length;
     }
 }

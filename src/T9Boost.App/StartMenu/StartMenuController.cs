@@ -22,7 +22,7 @@ public sealed class StartMenuController : IDisposable
     private StartTrigger? _trigger;
     private StartMenuWindow? _window;
     private StartStyle _style;
-    private bool _held, _disposed, _animated;
+    private bool _held, _disposed, _animated, _choosing;
 
     public StartMenuController(AppServices services)
     {
@@ -153,8 +153,37 @@ public sealed class StartMenuController : IDisposable
         var model = new StartMenuModel(_services, Library, _style);
         model.CityRequested += () => _services.Widgets.OpenSettings(WidgetKind.Weather);
         model.AppRequested += () => (System.Windows.Application.Current as App)?.ShowWindow();
+        model.IconRequested += (keys, name) => _ = ChangeIconAsync(keys, name);
         _window = new(model, PanelGlass.HasEffects);
     }
+
+    /// <summary>Escolhida ou não a imagem, o menu volta: é nele que o usuário estava e vê o resultado.</summary>
+    private async Task ChangeIconAsync(IReadOnlyList<string> keys, string name)
+    {
+        if (_choosing) return;
+        _choosing = true;
+        try
+        {
+            if (PickIcon($"Ícone de {name}") is { } file && !await Library.SetIconAsync(keys, file))
+                System.Windows.MessageBox.Show("Este arquivo não é uma imagem que o Windows consiga abrir. Escolha um PNG, JPG, ICO ou um programa.", "T9Boost", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            if (!_disposed && !_held && _window is not { IsOpen: true }) Open();
+        }
+        catch (Exception e)
+        {
+            LocalLog.Error("Troca de ícone no menu Iniciar.", e);
+        }
+        finally
+        {
+            _choosing = false;
+        }
+    }
+
+    /// <summary>Substituído só pelo autoteste, que não tem quem escolha o arquivo.</summary>
+    internal Func<string, string?> PickIcon { get; set; } = title =>
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = title, Filter = CustomIcons.Filter, CheckFileExists = true, DereferenceLinks = false };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    };
 
     private void OnRequested(bool byMouse) => _dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
     {

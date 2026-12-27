@@ -85,7 +85,7 @@ public static class GlassCatalog
     /// igual, só que parada. É o módulo de VibeHurt com mudanças do T9Boost: código e compilação em src/T9Boost.Barra.
     /// </summary>
     public static GlassModule TaskbarZoom { get; } = new("taskbar-icon-pop-up-animation", "1.1.0", ["explorer.exe"], [GlassPart.Taskbar],
-        "1CEAA37CF5BFD36867F2D4A2362F445D630631630ACA28A8303082BFCB8BEE81", "D896BEF6D37AE47358723C88967806D667AE8022AFE5E96C4E5FAEFEB1602740") { Build = "t9c" };
+        "DE43FB2362A875DF4E12F8BDDDDE24AD5F56F83A29A8BD8A13DE8124F3A0C9F1", "9B263A37AF930E333FDF630A3455AE650A9DEAFA66A700A7A5BCB585847CC5F1") { Build = "t9d" };
 
     public static GlassModule StartMenu { get; } = new("windows-11-start-menu-styler", "1.8", ["StartMenuExperienceHost.exe", "SearchHost.exe", "SearchApp.exe"], [GlassPart.StartMenu],
         "3C4BDE0F0F13C1AC4D151AAC0E793016E0B7FF4A1B68C8C5D73AA33D1CAAF47A", "D888110C9979852B1EAD0ADF1FF61E7D0BA6107F6A97C6B1A2FAA2871490016B");
@@ -108,7 +108,7 @@ public static class GlassCatalog
     /// <summary>Módulos que versões anteriores colocaram. Nunca são baixados nem carregados: a lista só serve para retirá-los.</summary>
     public static IReadOnlyList<GlassModule> Retired { get; } =
     [
-        TaskbarZoom with { Build = null }, TaskbarZoom with { Build = "t9" }, TaskbarZoom with { Build = "t9b" },
+        TaskbarZoom with { Build = null }, TaskbarZoom with { Build = "t9" }, TaskbarZoom with { Build = "t9b" }, TaskbarZoom with { Build = "t9c" },
         new("taskbar-dock-animation", "1.9.3", ["explorer.exe"], [GlassPart.Taskbar],
             "F98085AECA850771F54CA3B6734CBBBA06AE224C8E2733C08DF65A241A110C7B", "2AC503E00331943F81FBD2C52CF973614D3EF08339AC40ECB28BE7611855A301"),
     ];

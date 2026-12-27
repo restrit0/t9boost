@@ -188,6 +188,7 @@ public sealed partial class StartMenuView : ContentControl
         }
 
         if (_model.Style == StartStyle.Panel) Add(menu, "Colocar nos jogos", () => _model.AddGame(item));
+        AddIcon(menu, _model.KeysOf(item), item.Name);
         AddFile(menu, item.App);
         return menu;
     }
@@ -200,6 +201,7 @@ public sealed partial class StartMenuView : ContentControl
         Add(menu, "Mover para o início", () => _model.MoveGameFirst(card));
         if (_model.ItemOf(card) is not null) Add(menu, "Passar para os fixados", () => _model.PinGame(card));
         Add(menu, "Remover dos jogos", () => _model.RemoveGame(card));
+        AddIcon(menu, _model.KeysOf(card), card.Name);
         if (_model.ItemOf(card) is { } item) AddFile(menu, item.App);
         return menu;
     }
@@ -219,6 +221,12 @@ public sealed partial class StartMenuView : ContentControl
         var menu = NewMenu();
         Add(menu, _model.NeedsCity ? "Escolher cidade" : "Trocar cidade", () => _model.ChooseCityCommand.Execute(null));
         return menu;
+    }
+
+    private void AddIcon(ContextMenu menu, IReadOnlyList<string> keys, string name)
+    {
+        Add(menu, "Trocar ícone…", () => _model.ChangeIcon(keys, name));
+        if (_model.HasIcon(keys)) Add(menu, "Voltar ao ícone original", () => _model.RestoreIcon(keys));
     }
 
     private void AddFile(ContextMenu menu, StartApp app)

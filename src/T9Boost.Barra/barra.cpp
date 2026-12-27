@@ -709,17 +709,21 @@ struct SharpIcon {
   Media::ImageSource original{nullptr};
   Media::ImageSource kept{nullptr};
   Writable replacement{nullptr};
-  int swaps{};
-  ULONGLONG lastSwap{};
+  bool provisional{};
+  int swaps{}, misses{};
+  ULONGLONG lastSwap{}, retryAt{};
+  wchar_t state{L'?'};
 };
 struct Sharpener {
   const DWORD thread = GetCurrentThreadId();
   HWND window{};
   std::vector<weak_ref<FrameworkElement>> roots;
   std::vector<SharpIcon> icons;
-  std::vector<std::pair<std::wstring, Writable>> drawings;
+  std::vector<std::pair<Job, Writable>> drawings;
   bool applying{};
   int tries{};
+  ULONGLONG wait{};
+  void Again(ULONGLONG ms) { wait = wait ? std::min(wait, ms) : ms; }
 };
 std::mutex sharpLock;
 std::vector<Sharpener*> sharpeners;
@@ -746,12 +750,60 @@ void Release(Sharpener& s) noexcept {
   s.drawings.clear();
   s.applying = false;
 }
-// True when an icon is still being read.
-bool SharpenOne(Sharpener& s, const Button& b, ULONGLONG now) {
+// A reading can fail for a while, as when the PC has just started and the shell does not know the application yet. It is tried again later,
+// less and less often, and whenever the button changes.
+constexpr ULONGLONG retryMs[] = {6000, 15000, 60000, 300000};
+void ForgetIcon(const Job& job) {
+  std::lock_guard guard(jobsLock);
+  std::erase(jobs, job);
+}
+// The shell's reduced icon can have an almost black dot where the edge is translucent. Each one gets the color of the solid dots beside it.
+Writable CleanEdges(Media::ImageSource const& source) {
+  auto shown = source.try_as<Writable>();
+  if (!shown) return nullptr;
+  const int n = shown.PixelWidth();
+  auto buffer = shown.PixelBuffer();
+  if (n < 16 || n >= IconPixels::side || shown.PixelHeight() != n || buffer.Length() < unsigned(n * n * 4)) return nullptr;
+  const unsigned char* from = buffer.data();
+  std::vector<unsigned char> clean(from, from + n * n * 4);
+  int fixed = 0;
+  for (int y = 0; y < n; ++y)
+    for (int x = 0; x < n; ++x) {
+      const int at = (y * n + x) * 4, alpha = from[at + 3];
+      if (alpha < 8 || alpha > 235) continue;
+      int solid = 0, sum[3]{};
+      bool open = x == 0 || y == 0 || x == n - 1 || y == n - 1;
+      for (int v = std::max(0, y - 1); v <= std::min(n - 1, y + 1); ++v)
+        for (int u = std::max(0, x - 1); u <= std::min(n - 1, x + 1); ++u) {
+          const int beside = (v * n + u) * 4;
+          if (from[beside + 3] < 8) open = true;
+          if (from[beside + 3] < 200) continue;
+          ++solid;
+          for (int c = 0; c < 3; ++c) sum[c] += from[beside + c] * 255 / from[beside + 3];
+        }
+      if (!open || !solid) continue;
+      int expected[3], want = 0, have = 0;
+      for (int c = 0; c < 3; ++c) {
+        expected[c] = std::min(alpha, sum[c] / solid * alpha / 255);
+        want += expected[c];
+        have += from[at + c];
+      }
+      if (have * 10 >= want * 6) continue;
+      for (int c = 0; c < 3; ++c) clean[at + c] = static_cast<unsigned char>(expected[c]);
+      ++fixed;
+    }
+  if (fixed < 3) return nullptr;
+  Writable drawn(n, n);
+  auto bytes = drawn.PixelBuffer();
+  if (bytes.Length() < clean.size()) return nullptr;
+  std::memcpy(bytes.data(), clean.data(), clean.size());
+  drawn.Invalidate();
+  return drawn;
+}
+void SharpenOne(Sharpener& s, const Button& b, ULONGLONG now) {
   const auto id = ButtonId(b);
   auto image = FindIcon(b.content);
-  if (id.empty() || !image) return false;
-  if (!image.IsLoaded()) return true;
+  if (id.empty() || !image) return;
   auto prop = Controls::Image::SourceProperty();
   auto it = std::find_if(s.icons.begin(), s.icons.end(), [&](auto& i) { return i.image.get() == image; });
   if (it == s.icons.end()) {
@@ -767,53 +819,113 @@ bool SharpenOne(Sharpener& s, const Button& b, ULONGLONG now) {
     it = s.icons.end() - 1;
   }
   auto& icon = *it;
-  auto source = image.Source();
-  if (icon.replacement && source == icon.replacement) {
-    if (icon.id == id) return false;
+  auto shown = image.Source();
+  auto bitmap = shown.try_as<Media::Imaging::BitmapSource>();
+  if (!image.IsLoaded() || !shown || (bitmap && !bitmap.PixelWidth())) {
+    icon.state = L'L';
+    s.Again(100);
+    return;
+  }
+  bool ours = icon.replacement && shown == icon.replacement;
+  if (ours && icon.id == id && !icon.provisional) return;
+  // Already large, or the drawing which the zoom is showing now. Keep what is known for when it leaves.
+  if (!ours && bitmap && bitmap.PixelWidth() >= IconPixels::side) {
+    icon.state = L'G';
+    return;
+  }
+  if (ours && icon.id != id) {
     // The button now belongs to another application: give its own icon back.
     s.applying = true;
     image.Source(icon.original);
     s.applying = false;
-    source = icon.original;
+    shown = icon.original;
+    bitmap = shown.try_as<Media::Imaging::BitmapSource>();
+    ours = false;
   }
-  icon.replacement = nullptr;
-  if (icon.id != id) { icon.id = id; icon.swaps = 0; icon.kept = nullptr; }
+  if (!ours) {
+    icon.replacement = nullptr;
+    icon.provisional = false;
+  }
+  auto source = ours ? icon.original : shown;
+  if (icon.id != id || source != icon.kept) {
+    if (icon.id != id) icon.swaps = 0;
+    icon.id = id;
+    icon.kept = nullptr;
+    icon.misses = 0;
+    icon.retryAt = 0;
+  }
+  if (icon.kept && now < icon.retryAt) {
+    if (icon.misses <= int(std::size(retryMs))) s.Again(icon.retryAt - now + 50);
+    return;
+  }
   // An icon which keeps changing is drawn by the application. A change now and then is only the shell drawing the button again.
   if (now - icon.lastSwap > 10000) icon.swaps = 0;
-  if (!source || source == icon.kept || icon.swaps >= 6) return false;
-  auto bitmap = source.try_as<Media::Imaging::BitmapSource>();
-  if (!bitmap || bitmap.PixelWidth() < 16 || bitmap.PixelWidth() >= IconPixels::side ||
-      bitmap.PixelWidth() != bitmap.PixelHeight() || image.GetBindingExpression(prop) ||
-      image.ReadLocalValue(prop) != source || image.Stretch() == Media::Stretch::None ||
-      (!std::isfinite(image.Height()) && !std::isfinite(image.Width()))) return false;
-  auto job = RequestIcon(id, now);
-  if (!job || job->state.load() == IconState::Pending) return true;
-  if (job->state.load() != IconState::Ready || !SameDrawing(source, job->pixels)) {
-    icon.kept = source;
-    return false;
+  if (icon.swaps >= 6) {
+    icon.state = L'W';
+    s.Again(10100);
+    return;
   }
-  auto known = std::find_if(s.drawings.begin(), s.drawings.end(), [&](auto& d) { return d.first == id; });
+  if (!bitmap || bitmap.PixelWidth() < 16 || bitmap.PixelWidth() != bitmap.PixelHeight() || image.GetBindingExpression(prop) ||
+      image.ReadLocalValue(prop) != shown || image.Stretch() == Media::Stretch::None ||
+      (!std::isfinite(image.Height()) && !std::isfinite(image.Width()))) {
+    icon.state = L'X';
+    return;
+  }
+  auto show = [&](Writable const& drawn, bool provisional) {
+    if (!ours) {
+      icon.original = source;
+      ++icon.swaps;
+      icon.lastSwap = now;
+    }
+    icon.replacement = drawn;
+    icon.provisional = provisional;
+    s.applying = true;
+    image.Source(drawn);
+    s.applying = false;
+  };
+  auto job = RequestIcon(id, now);
+  if (!job || job->state.load() == IconState::Pending) {
+    icon.state = L'L';
+    s.Again(100);
+    return;
+  }
+  const bool ready = job->state.load() == IconState::Ready;
+  if (!ready || !SameDrawing(source, job->pixels)) {
+    icon.state = ready ? L'D' : L'M';
+    if (ready) ForgetIcon(job);
+    icon.kept = source;
+    icon.retryAt = now + retryMs[std::min<size_t>(icon.misses, std::size(retryMs) - 1)];
+    if (++icon.misses <= int(std::size(retryMs))) s.Again(icon.retryAt - now + 50);
+    if (!ours)
+      if (auto clean = CleanEdges(source)) show(clean, true);
+    return;
+  }
+  auto known = std::find_if(s.drawings.begin(), s.drawings.end(), [&](auto& d) { return d.first == job; });
   Writable drawn{nullptr};
   if (known != s.drawings.end()) drawn = known->second;
   else if ((drawn = Draw(job->pixels))) {
     if (s.drawings.size() >= 48) s.drawings.erase(s.drawings.begin());
-    s.drawings.emplace_back(id, drawn);
+    s.drawings.emplace_back(job, drawn);
   }
-  if (!drawn) return false;
-  icon.original = source;
-  icon.replacement = drawn;
-  ++icon.swaps;
-  icon.lastSwap = now;
-  s.applying = true;
-  image.Source(drawn);
-  s.applying = false;
-  return false;
+  if (!drawn) return;
+  icon.kept = nullptr;
+  icon.misses = 0;
+  icon.state = L'S';
+  show(drawn, false);
+}
+// The zoom has just read the drawing of this icon: use it at rest as well.
+void ReadAgain(Controls::Image const& image) {
+  auto s = FindSharpener();
+  if (!s) return;
+  for (auto& i : s->icons)
+    if (i.image.get() == image) i.retryAt = 0;
 }
 void Collect(DependencyObject const& node, std::vector<Button>& out, int depth);
 void Sharpen(Sharpener& s) noexcept {
   if (stopping || !useHD) return;
-  bool pending = false;
   int apps = 0, sharp = 0;
+  std::wstring rest;
+  s.wait = 0;
   const auto now = GetTickCount64();
   try {
     std::erase_if(s.icons, [](auto& i) { return !i.image.get(); });
@@ -826,17 +938,20 @@ void Sharpen(Sharpener& s) noexcept {
       for (auto& b : buttons) {
         if (!b.app) continue;
         ++apps;
-        try { pending |= SharpenOne(s, b, now); } catch (...) { s.applying = false; }
+        try { SharpenOne(s, b, now); } catch (...) { s.applying = false; }
+        const auto image = FindIcon(b.content);
+        const auto it = std::find_if(s.icons.begin(), s.icons.end(), [&](auto& i) { return image && i.image.get() == image; });
+        const wchar_t state = it == s.icons.end() ? L'?' : it->state;
+        if (state == L'S') ++sharp;
+        else if (rest.size() < 300) rest += std::wstring(L" ") + state + L"=" + ButtonId(b).substr(0, 60);
       }
     }
-    for (auto& i : s.icons)
-      if (auto image = i.image.get(); image && i.replacement && image.Source() == i.replacement) ++sharp;
   } catch (...) { s.applying = false; }
-  wchar_t title[40]{};
-  swprintf_s(title, L"%d/%d", sharp, apps);
-  SetWindowTextW(s.window, title);
+  // Read by the tests of T9Boost: how many icons are sharp, and why the others are not.
+  try { SetWindowTextW(s.window, (std::to_wstring(sharp) + L"/" + std::to_wstring(apps) + rest).c_str()); } catch (...) {}
   // A button which never finishes loading must not keep this running.
-  if (pending && ++s.tries < 100) ScheduleSharpen(s, 100);
+  if (s.wait > 100 || (s.wait && ++s.tries < 100)) ScheduleSharpen(s, UINT(s.wait));
+  else if (s.wait) ScheduleSharpen(s, 60000), s.tries = 90;
 }
 LRESULT CALLBACK SharpWndProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
   auto s = FindSharpener(w);
@@ -927,6 +1042,7 @@ void ApplyIcon(Button& b, Session& s) noexcept {
     b.appliedId=job->id;
     b.hd={image,source,replacement};
     image.Source(replacement);
+    ReadAgain(image);
   } catch (...) { b.hd.Reset(); }
 }
 

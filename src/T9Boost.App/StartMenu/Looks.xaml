@@ -177,15 +177,15 @@
     </DataTemplate>
     <!-- Do Painel: fixados e jogos do mesmo tamanho -->
     <DataTemplate x:Key="PanelTile">
-        <Button Style="{StaticResource Tile}" Height="99" Margin="4" Padding="5,8" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+        <Button Style="{StaticResource Tile}" Height="88" Margin="4" Padding="5,4" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
             <Button.ToolTip><ToolTip Content="{Binding Name}" /></Button.ToolTip>
-            <StackPanel><ContentPresenter Width="42" Height="42" Content="{Binding}" ContentTemplate="{StaticResource Picture}" /><TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,8,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
+            <StackPanel><ContentPresenter Width="42" Height="42" Content="{Binding}" ContentTemplate="{StaticResource Picture}" /><TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,6,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
         </Button>
     </DataTemplate>
     <DataTemplate x:Key="GameTile">
-        <Button Style="{StaticResource Tile}" Height="99" Margin="4" Padding="5,8" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+        <Button Style="{StaticResource Tile}" Height="88" Margin="4" Padding="5,4" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
             <Button.ToolTip><ToolTip Content="{Binding Name}" /></Button.ToolTip>
-            <StackPanel><Image Width="42" Height="42" Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" /><TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,8,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
+            <StackPanel><Image Width="42" Height="42" Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" /><TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,6,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
         </Button>
     </DataTemplate>
     <DataTemplate x:Key="HourCell">
@@ -294,23 +294,24 @@
 
     <!-- 3. Painel: hora, clima e música -->
     <DataTemplate x:Key="StylePanel">
-        <Border Width="1080" Height="668" CornerRadius="24" Background="{DynamicResource MenuPanel}" BorderBrush="{DynamicResource MenuLine}" BorderThickness="1" Padding="17">
+        <Border Width="1080" Height="616" CornerRadius="24" Background="{DynamicResource MenuPanel}" BorderBrush="{DynamicResource MenuLine}" BorderThickness="1" Padding="17">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="252" /><ColumnDefinition Width="*" /><ColumnDefinition Width="230" /></Grid.ColumnDefinitions>
                 <DockPanel>
                     <!-- A hora, com o céu de agora atrás -->
-                    <Grid x:Name="Clock" DockPanel.Dock="Top" Height="168">
+                    <Grid x:Name="Clock" DockPanel.Dock="Top" Height="132">
                         <Border CornerRadius="16" Background="{DynamicResource MenuClock}" />
                         <m:SkyView Sky="{Binding Sky}" IsDay="{Binding IsDay}" IsShown="{Binding HasSky}" IsMoving="{Binding IsLive}" />
                         <Border CornerRadius="16" Background="{DynamicResource MenuSkyShade}" Visibility="{Binding HasSky, Converter={StaticResource Show}}" />
-                        <DockPanel Margin="18,16">
+                        <DockPanel Margin="18,13,18,14">
                             <TextBlock DockPanel.Dock="Top" FontSize="13.5" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis" Text="{Binding Greeting}" />
                             <TextBlock DockPanel.Dock="Bottom" FontSize="13" Foreground="White" TextTrimming="CharacterEllipsis" Text="{Binding Date}" />
-                            <TextBlock FontFamily="{StaticResource DisplayFont}" FontSize="58" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Text="{Binding Time}" />
+                            <TextBlock FontFamily="{StaticResource DisplayFont}" FontSize="58" LineHeight="58" LineStackingStrategy="BlockLineHeight" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Text="{Binding Time}" />
                         </DockPanel>
                     </Grid>
-                    <Button x:Name="Forecast" DockPanel.Dock="Top" Height="238" Margin="0,12" Style="{StaticResource Tile}" Padding="14,12" Command="{Binding OpenWeatherCommand}" AutomationProperties.Name="Previsão do tempo">
+                    <Button x:Name="Forecast" DockPanel.Dock="Top" MinHeight="186" Height="Auto" Margin="0,12" Style="{StaticResource Tile}" Padding="14,12" Command="{Binding OpenWeatherCommand}" AutomationProperties.Name="Previsão do tempo">
                         <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                             <StackPanel>
                                 <TextBlock Style="{StaticResource Head}" FontSize="13.5" TextTrimming="CharacterEllipsis" Text="{Binding City}" />
                                 <DockPanel Height="50" Margin="0,4,0,0">
@@ -328,8 +329,8 @@
                                     <TextBlock Style="{StaticResource Label}" FontWeight="SemiBold" Text="{Binding Notice}" />
                                 </DockPanel>
                             </StackPanel>
-                            <ItemsControl x:Name="Hours" VerticalAlignment="Bottom" Margin="-4,126,-4,0" ItemsSource="{Binding Hours}" ItemTemplate="{StaticResource HourCell}" ItemsPanel="{StaticResource Five}" />
-                            <StackPanel Margin="0,128,0,0" Visibility="{Binding NeedsCity, Converter={StaticResource Show}}">
+                            <ItemsControl x:Name="Hours" Grid.Row="1" Margin="-4,10,-4,0" ItemsSource="{Binding Hours}" ItemTemplate="{StaticResource HourCell}" ItemsPanel="{StaticResource Five}" />
+                            <StackPanel Grid.Row="1" Margin="0,6,0,0" Visibility="{Binding NeedsCity, Converter={StaticResource Show}}">
                                 <TextBlock Style="{StaticResource Small}" FontSize="12" TextWrapping="Wrap" Text="{Binding CityHint}" />
                                 <Button Style="{StaticResource Tile}" HorizontalAlignment="Left" Margin="0,10,0,0" Padding="14,6" Content="{Binding CityAction}" Command="{Binding SolveCityCommand}" Visibility="{Binding CityAction, Converter={StaticResource Show}}" />
                             </StackPanel>
@@ -380,7 +381,7 @@
                     </Grid>
                 </DockPanel>
                 <DockPanel Grid.Column="2">
-                    <Border DockPanel.Dock="Top" Height="296" Style="{StaticResource Box}" Padding="16,18">
+                    <Border DockPanel.Dock="Top" Height="266" Style="{StaticResource Box}" Padding="16,16">
                         <DockPanel>
                             <UniformGrid DockPanel.Dock="Bottom" Columns="3" Width="180" Margin="0,10,0,0" IsEnabled="{Binding HasSong}">
                                 <Button Style="{StaticResource Round}" Background="Transparent" Content="&#xE892;" Command="{Binding MediaCommand}" CommandParameter="Previous" AutomationProperties.Name="Anterior" />
@@ -395,7 +396,7 @@
                             </Grid>
                             <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Small}" TextAlignment="Center" Margin="0,2,0,0" Text="{Binding Artist}" />
                             <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Head}" TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,10,0,0" Text="{Binding Song}" />
-                            <Border Width="128" Height="128" CornerRadius="14" Background="{DynamicResource MenuTile}">
+                            <Border Width="106" Height="106" CornerRadius="14" Background="{DynamicResource MenuTile}">
                                 <Grid><TextBlock Style="{StaticResource Symbol}" FontSize="34" Text="&#xE8D6;" /><Border CornerRadius="14" Background="{Binding SongCover}" /></Grid>
                             </Border>
                         </DockPanel>
@@ -408,12 +409,15 @@
                         </UniformGrid>
                     </Border>
                     <Border x:Name="User" DockPanel.Dock="Bottom" Height="56" Margin="0,12,0,0" Style="{StaticResource Box}" Padding="6,0,8,0"><ContentPresenter VerticalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource SmallFooter}" /></Border>
-                    <Button Style="{StaticResource Tile}" Height="Auto" Command="{Binding OpenAppCommand}" AutomationProperties.Name="Abrir o T9Boost">
-                        <StackPanel>
-                            <Image Source="/Assets/logo.png" Width="42" Height="42" RenderOptions.BitmapScalingMode="HighQuality" />
-                            <TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,8,0,0" TextAlignment="Center" Text="T9Boost" />
-                        </StackPanel>
-                    </Button>
+                    <!-- O quadro inteiro é o fundo do logotipo, com uma malha de pontos por cima -->
+                    <Grid x:Name="Brand">
+                        <Border CornerRadius="12" Background="{DynamicResource MenuBrand}" />
+                        <Border CornerRadius="12" Background="{DynamicResource MenuBrandGlow}" />
+                        <Border CornerRadius="12" Background="{DynamicResource MenuBrandDots}" OpacityMask="{DynamicResource MenuBrandFade}" />
+                        <Button Style="{StaticResource Flat}" Command="{Binding OpenAppCommand}" AutomationProperties.Name="Abrir o T9Boost">
+                            <Image Source="/Assets/logo-t9.png" Height="50" RenderOptions.BitmapScalingMode="HighQuality" />
+                        </Button>
+                    </Grid>
                 </DockPanel>
             </Grid>
         </Border>

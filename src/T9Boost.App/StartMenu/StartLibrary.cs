@@ -87,7 +87,14 @@ public sealed class StartLibrary(AppServices services) : IDisposable
     private DateTime _readAt;
     private bool _drawnIcons;
 
+    private CustomIcons? _icons;
+
     public event Action? Changed;
+
+    /// <summary>O ícone destes aplicativos ou jogos foi trocado ou devolvido.</summary>
+    public event Action<IReadOnlyList<string>>? IconChanged;
+
+    private CustomIcons Icons => _icons ??= new(services, file => _source.PictureAsync(file, 256));
 
     public IReadOnlyList<StartItem> All { get; private set; } = [];
     public IReadOnlyList<LaunchRecord> Launches { get; private set; } = [];
@@ -161,15 +168,40 @@ public sealed class StartLibrary(AppServices services) : IDisposable
         Changed?.Invoke();
     }
 
-    public async Task<ImageSource?> PictureAsync(StartApp app)
+    public bool HasIcon(IReadOnlyList<string> keys) => Icons.Has(keys);
+    public ImageSource? IconOf(params IEnumerable<string> keys) => Icons.Find(keys);
+
+    /// <summary>Falso quando o arquivo escolhido não é uma imagem.</summary>
+    public async Task<bool> SetIconAsync(IReadOnlyList<string> keys, string file)
     {
-        // Com os ícones trocados pelo T9Boost, a pasta do menu é a mesma da barra.
-        if (app.Id.Equals(StartCatalog.Explorer, StringComparison.OrdinalIgnoreCase) && services.Icons.Read() != IconCondition.Original) return IconsViewModel.Picture(IconCatalog.ExplorerIcon, 128);
-        return ToImage(await _source.PictureAsync(app.Id, IconSize));
+        if (!await Icons.SetAsync(keys, file)) return false;
+        Tell(keys);
+        return true;
     }
 
-    /// <param name="source">Identificador de aplicativo ou caminho de um executável.</param>
+    public void ClearIcon(IReadOnlyList<string> keys)
+    {
+        Icons.Clear(keys);
+        Tell(keys);
+    }
+
+    private void Tell(IReadOnlyList<string> keys)
+    {
+        foreach (var key in keys) if (_items.TryGetValue(key, out var item)) item.Forget();
+        IconChanged?.Invoke(keys);
+    }
+
+    public async Task<ImageSource?> PictureAsync(StartApp app)
+    {
+        if (IconOf(app.Id) is { } chosen) return chosen;
+        // Com os ícones trocados pelo T9Boost, a pasta do menu é a mesma da barra.
+        if (app.Id.Equals(StartCatalog.Explorer, StringComparison.OrdinalIgnoreCase) && services.Icons.Read() != IconCondition.Original) return IconsViewModel.Picture(IconCatalog.ExplorerIcon, 128);
+        return ToImage(await _source.PictureAsync(app, IconSize));
+    }
+
+    /// <param name="source">Caminho de um executável ou de um ícone.</param>
     public Task<AppPicture?> PictureAsync(string source, int size) => _source.PictureAsync(source, size);
+    public Task<AppPicture?> PictureAsync(StartApp app, int size) => _source.PictureAsync(app, size);
 
     public static BitmapSource? ToImage(AppPicture? picture)
     {

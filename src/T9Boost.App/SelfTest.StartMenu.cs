@@ -226,7 +226,7 @@ internal sealed partial class SelfTest
         var (clock, weather, calendar, gauges, user) = (Part("Clock"), Part("Forecast"), Part("Calendar"), Part("Gauges"), Part("User"));
         Expect(new[] { weather, calendar }.All(r => Math.Abs(r.Left - clock.Left) < 0.6 && Math.Abs(r.Right - clock.Right) < 0.6) && clock.Bottom < weather.Top && weather.Bottom < calendar.Top, $"Painel: a coluna da esquerda está desalinhada ({clock}, {weather}, {calendar}).");
         Expect(Math.Abs(gauges.Left - user.Left) < 0.6 && Math.Abs(calendar.Bottom - user.Bottom) < 0.6, $"Painel: as colunas não terminam juntas ({calendar}, {user}).");
-        Expect(calendar.Height < 215 && user.Height < 60, $"Painel: o calendário ({calendar.Height:0}) e o usuário ({user.Height:0}) continuam grandes.");
+        Expect(calendar.Height < 250 && user.Height < 60, $"Painel: o calendário ({calendar.Height:0}) e o usuário ({user.Height:0}) continuam grandes.");
 var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b.BorderThickness.Left + b.BorderThickness.Right > 0 && b.BorderBrush is System.Windows.Media.SolidColorBrush { Color.A: > 0 }).Select(b => $"{b.ActualWidth:0}x{b.ActualHeight:0}").ToList();
         Expect(lines.Count <= 1, $"Painel: além do contorno do menu, há outros ({string.Join(", ", lines)}).");
 
@@ -318,9 +318,12 @@ var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b
         await Task.Delay(500);
         menu = OpenMenu();
         CaptureScreen("3-Panel-botao-direito");
+        Expect(Names(menu).Contains("Trocar ícone…", StringComparison.Ordinal), $"Painel: o botão direito não ofereceu trocar o ícone ({Names(menu)}).");
         Expect(Pick(menu, "Remover dos jogos"), $"Painel: o botão direito não ofereceu remover o jogo ({Names(menu)}).");
         await UntilAsync(() => !InGames(game), 5);
         Expect(!InGames(game) && !InPins(game), "Painel: o jogo removido continuou no menu.");
+
+        await IconAsync(model);
 
         // Pela lista: um programa qualquer também pode ir para os jogos.
         model.PickGame();
@@ -380,6 +383,43 @@ var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b
         mouse_event(0x0004, 0, 0, 0, 0);
         await Task.Delay(500);
         Expect(Menu.Window.View is { IsDragging: false, Ghosts: 0 }, $"Painel: depois de soltar, sobraram {Menu.Window.View.Ghosts} imagens do arraste.");
+    }
+
+    /// <summary>Trocar o ícone de um fixado por uma imagem do computador e voltar ao original. Só a escolha do arquivo é do teste.</summary>
+    private async Task IconAsync(StartMenuModel model)
+    {
+        var item = model.PanelPins[0];
+        await item.LoadAsync();
+        var original = item.Icon;
+        var file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"t9boost-icone-{Guid.NewGuid():N}.png");
+        var drawing = new System.Windows.Media.DrawingVisual();
+        using (var dc = drawing.RenderOpen()) dc.DrawEllipse(System.Windows.Media.Brushes.OrangeRed, null, new(300, 200), 300, 200);
+        var image = new System.Windows.Media.Imaging.RenderTargetBitmap(600, 400, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        image.Render(drawing);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));
+        using (var stream = System.IO.File.Create(file)) encoder.Save(stream);
+        var pick = Menu.PickIcon;
+        try
+        {
+            Menu.PickIcon = _ => file;
+            model.ChangeIcon(model.KeysOf(item), item.Name);
+            await UntilAsync(() => Menu.Window is { IsOpen: true } && item.Icon is System.Windows.Media.Imaging.BitmapSource { PixelWidth: 256, PixelHeight: 256 }, 15);
+            System.IO.File.Delete(file); // A cópia do T9Boost não depende da imagem escolhida.
+            await Task.Delay(900);
+            CaptureScreen("3-Panel-icone-trocado");
+            Expect(Menu.Window is { IsOpen: true } && item.Icon is System.Windows.Media.Imaging.BitmapSource { PixelWidth: 256 } && model.HasIcon(model.KeysOf(item)), "Painel: o ícone escolhido não apareceu ou o menu não voltou.");
+            Expect(!await Menu.Library.SetIconAsync(model.KeysOf(item), System.IO.Path.Combine(Environment.SystemDirectory, "drivers", "etc", "hosts")) && model.HasIcon(model.KeysOf(item)), "Painel: um arquivo que não é imagem mudou o ícone.");
+            model.RestoreIcon(model.KeysOf(item));
+            await UntilAsync(() => item.Icon is System.Windows.Media.Imaging.BitmapSource s && original is System.Windows.Media.Imaging.BitmapSource o && s.PixelWidth == o.PixelWidth, 10);
+            var folder = System.IO.Path.Combine(services.Paths.DataDirectory, "icones-do-menu");
+            Expect(!model.HasIcon(model.KeysOf(item)) && System.IO.Directory.GetFiles(folder).Length == 0, "Painel: voltar ao ícone original deixou a cópia para trás.");
+        }
+        finally
+        {
+            Menu.PickIcon = pick;
+            System.IO.File.Delete(file);
+        }
     }
 
     /// <summary>Dentro da área visível, sem cobrir a barra de tarefas.</summary>

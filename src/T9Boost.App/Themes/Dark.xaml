@@ -75,8 +75,30 @@
         <GradientStop Color="#1A000000" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="MenuPlay" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#33FFFFFF" Offset="0" />
-        <GradientStop Color="#0DFFFFFF" Offset="1" />
+        <GradientStop Color="#1FFFFFFF" Offset="0" />
+        <GradientStop Color="#40000000" Offset="0.45" />
+        <GradientStop Color="#E6000000" Offset="1" />
+    </LinearGradientBrush>
+    <!-- Quadro do T9Boost no Painel: as cores do fundo do logotipo, a luz azul dele e uma malha de pontos que some para os lados. -->
+    <LinearGradientBrush x:Key="MenuBrand" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#1C2433" Offset="0" />
+        <GradientStop Color="#0B1220" Offset="0.5" />
+        <GradientStop Color="#071A3A" Offset="1" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="MenuBrandGlow" Center="0.62,0.6" GradientOrigin="0.62,0.6" RadiusX="0.75" RadiusY="1.1">
+        <GradientStop Color="#A61E8BFF" Offset="0" />
+        <GradientStop Color="#4D1E6BE0" Offset="0.45" />
+        <GradientStop Color="#001E8BFF" Offset="1" />
+    </RadialGradientBrush>
+    <DrawingBrush x:Key="MenuBrandDots" TileMode="Tile" Viewport="0,0,6,6" ViewportUnits="Absolute" Viewbox="0,0,6,6" ViewboxUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <GeometryDrawing Brush="#4DFFFFFF"><GeometryDrawing.Geometry><EllipseGeometry Center="3,3" RadiusX="0.75" RadiusY="0.75" /></GeometryDrawing.Geometry></GeometryDrawing>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <LinearGradientBrush x:Key="MenuBrandFade" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#33000000" Offset="0" />
+        <GradientStop Color="#CC000000" Offset="0.6" />
+        <GradientStop Color="#FF000000" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="MenuFade" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#00000000" Offset="0.35" />

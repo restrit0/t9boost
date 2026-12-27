@@ -2,6 +2,21 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.34
+
+**Ícones da barra**
+
+- Um ícone que o Windows demora a entregar, como pode acontecer logo ao ligar o PC, agora é **buscado de novo sozinho**. Antes ele ficava com as bordas corroídas quando o mouse não estava em cima.
+- Enquanto o desenho grande não chega, as **bordas são limpas** no próprio ícone.
+
+**Painel**
+
+- **Trocar ícone:** clique com o botão direito em um aplicativo ou jogo e escolha uma imagem ou um programa. **Voltar ao ícone original** desfaz.
+- O ícone do **Roblox** vem da versão instalada agora, mesmo que o atalho tenha ficado em uma versão apagada. O do **San Andreas Multiplayer** aparece do tamanho dos outros, sem moldura.
+- A hora e a previsão ficaram **sem espaços sobrando**, e o menu, um pouco mais baixo.
+- A coluna de jogos agora escurece **até o preto**.
+- O quadro do T9Boost tem o **fundo azul do logotipo**, com pontos pequenos.
+
 ## 0.1.0-beta.33
 
 **Tudo mais fluido**

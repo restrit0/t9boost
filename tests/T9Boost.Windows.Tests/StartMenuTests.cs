@@ -47,7 +47,7 @@ public sealed class StartMenuTests
             using var source = new StartApps();
             var picture = await source.PictureAsync(file, 96);
             Assert.NotNull(picture);
-            Assert.False(IconPixels.IsFramed(picture.Pixels, picture.Width, picture.Height));
+            Assert.False(IconPixels.Small(picture.Pixels, picture.Width, picture.Height) is not null);
             var shown = Enumerable.Range(0, picture.Width * picture.Height).Count(i => picture.Pixels[(i * 4) + 3] > 60);
             Assert.True(shown > picture.Width * picture.Height * 0.8, $"O ícone ocupa {shown} de {picture.Width}x{picture.Height}."); // Do tamanho dos outros.
             for (var i = 0; i < picture.Pixels.Length; i += 4) Assert.True(Math.Max(picture.Pixels[i], Math.Max(picture.Pixels[i + 1], picture.Pixels[i + 2])) <= picture.Pixels[i + 3], $"Ponto {i / 4} mais claro do que a opacidade dele.");
@@ -55,6 +55,35 @@ public sealed class StartMenuTests
         finally
         {
             File.Delete(file);
+        }
+    }
+
+    /// <summary>O Roblox apaga a pasta da versão anterior e o atalho pode ficar nela: o menu mostrava a imagem de um programa qualquer.</summary>
+    [Fact]
+    public async Task Um_atalho_de_versao_apagada_usa_o_programa_da_versao_nova()
+    {
+        var root = Directory.CreateTempSubdirectory("t9boost-").FullName;
+        try
+        {
+            var program = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "regedit.exe");
+            foreach (var folder in new[] { "version-2b", "version-3c", "outros" }) File.Copy(program, Path.Combine(Directory.CreateDirectory(Path.Combine(root, "Versions", folder)).FullName, "Jogo.exe"));
+            var newest = Path.Combine(root, "Versions", "version-3c", "Jogo.exe");
+            File.SetLastWriteTimeUtc(Path.Combine(root, "Versions", "version-2b", "Jogo.exe"), DateTime.UtcNow.AddDays(-9));
+            File.SetLastWriteTimeUtc(newest, DateTime.UtcNow.AddDays(-1));
+            var app = new StartApp("T9Boost.NaoExiste!Jogo", "Jogo de teste", Path.Combine(root, "Versions", "version-1a", "Jogo.exe"));
+            Assert.True(AppProgram.IsLost(app));
+            Assert.Equal(newest, AppProgram.Newer(app.Target!));
+            Assert.Null(AppProgram.Newer(Path.Combine(root, "Versions", "comum", "Jogo.exe"))); // Sem versão no nome, as pastas ao lado são de outros programas.
+
+            using var source = new StartApps();
+            var picture = await source.PictureAsync(app, 96);
+            Assert.NotNull(picture);
+            var expected = await source.PictureAsync(program, 96);
+            Assert.True(IconPixels.IsSame(picture.Pixels, expected!.Pixels));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
         }
     }
 

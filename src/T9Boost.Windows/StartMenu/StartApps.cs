@@ -34,6 +34,23 @@ public sealed partial class StartApps : IDisposable
     /// <param name="source">Identificador de um aplicativo ou o caminho completo de um arquivo.</param>
     public Task<AppPicture?> PictureAsync(string source, int size) => Do(() => Picture(Path.IsPathFullyQualified(source) ? source : Folder + source, size), null);
 
+    /// <summary>
+    /// A imagem de um aplicativo. O Windows entrega a de um programa qualquer quando o atalho aponta para uma versão que não existe mais ou
+    /// quando guardou a imagem errada: nesses casos ela vem do próprio programa.
+    /// </summary>
+    public Task<AppPicture?> PictureAsync(StartApp app, int size) => Do(() =>
+    {
+        var picture = TryPicture(Folder + app.Id, size);
+        if (picture is not null && !IsGeneric(picture, size)) return picture;
+        foreach (var file in AppProgram.Files(app))
+        {
+            if (TryPicture(file, size) is { } own && !IsGeneric(own, size)) return own;
+            if (Inside(file) is { } inside) return inside;
+        }
+
+        return picture;
+    }, null);
+
     /// <summary>Traz a lista de fixados do menu original, pelo comando do próprio Windows. Vazia quando ele não responde.</summary>
     public async Task<IReadOnlyList<string>> ImportPinsAsync(IReadOnlyList<StartApp> apps, string directory)
     {
@@ -159,6 +176,59 @@ public sealed partial class StartApps : IDisposable
         return (id, RecentFiles.Target(link));
     }
 
+    private readonly Dictionary<int, AppPicture?> _generic = [];
+
+    /// <summary>A mesma imagem que o Windows dá a um programa sem ícone próprio. Usado só na linha dos aplicativos.</summary>
+    private bool IsGeneric(AppPicture picture, int size)
+    {
+        if (!_generic.TryGetValue(size, out var generic)) _generic[size] = generic = TryPicture(Path.Combine(Environment.SystemDirectory, "where.exe"), size); // Do Windows, sem ícone.
+        return generic is not null && IconPixels.IsSame(picture.Pixels, generic.Pixels);
+    }
+
+    private static AppPicture? TryPicture(string path, int size)
+    {
+        try
+        {
+            return Picture(path, size);
+        }
+        catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException or ArgumentException or InvalidCastException)
+        {
+            return null; // O item não existe mais.
+        }
+    }
+
+    /// <summary>O maior ícone gravado no arquivo, sem passar pelas imagens que o Explorador guarda.</summary>
+    private static AppPicture? Inside(string file)
+    {
+        const int largest = 256;
+        if (PrivateExtractIcons(file, 0, largest, largest, out var icon, out _, 1, 0) is 0 or uint.MaxValue || icon == 0) return null;
+        try
+        {
+            if (GetIconInfo(icon, out var parts) == 0) return null;
+            try
+            {
+                return parts.Color != 0 && Read(parts.Color) is { } picture ? Finish(picture) : null;
+            }
+            finally
+            {
+                _ = DeleteObject(parts.Color);
+                _ = DeleteObject(parts.Mask);
+            }
+        }
+        finally
+        {
+            _ = DestroyIcon(icon);
+        }
+    }
+
+    /// <summary>Um desenho pequeno no meio da imagem é recortado, e a cor é multiplicada pela opacidade.</summary>
+    private static AppPicture Finish(AppPicture picture)
+    {
+        if (IconPixels.Small(picture.Pixels, picture.Width, picture.Height) is { } place) picture = new(place.Size, place.Size, IconPixels.Cut(picture.Pixels, picture.Width, place));
+        IconPixels.Premultiply(picture.Pixels);
+        return picture;
+    }
+
     /// <summary>O maior tamanho em que o Windows estica um ícone pequeno em vez de pô-lo em uma moldura.</summary>
     private const int Unframed = 48;
 
@@ -169,9 +239,8 @@ public sealed partial class StartApps : IDisposable
         try
         {
             var picture = Image(factory, size);
-            if (picture is not null && size > Unframed && IconPixels.IsFramed(picture.Pixels, picture.Width, picture.Height)) picture = Image(factory, Unframed) ?? picture;
-            if (picture is not null) IconPixels.Premultiply(picture.Pixels);
-            return picture;
+            if (picture is not null && size > Unframed && IconPixels.Small(picture.Pixels, picture.Width, picture.Height) is not null) picture = Image(factory, Unframed) ?? picture;
+            return picture is null ? null : Finish(picture);
         }
         finally
         {
@@ -307,6 +376,21 @@ public sealed partial class StartApps : IDisposable
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
     private static extern void SHCreateItemFromParsingName(string path, nint context, in Guid type, [MarshalAs(UnmanagedType.IUnknown)] out object item);
 #pragma warning restore SYSLIB1054
+
+    private struct IconParts
+    {
+        public int IsIcon, X, Y;
+        public nint Mask, Color;
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "PrivateExtractIconsW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint PrivateExtractIcons(string file, int index, int width, int height, out nint icon, out uint id, uint count, uint flags);
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetIconInfo(nint icon, out IconParts parts);
+
+    [LibraryImport("user32.dll")]
+    private static partial int DestroyIcon(nint icon);
 
     [LibraryImport("gdi32.dll", EntryPoint = "GetObjectW")]
     private static unsafe partial int GetObject(nint handle, int size, void* result);

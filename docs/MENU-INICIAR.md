@@ -23,14 +23,15 @@ Cinco menus do T9Boost no lugar do menu Iniciar do Windows, escolhidos em **Pers
 - **Alertas.** O vermelho é o alerta que o Windows mostra na barra, com as palavras dele, por até uma hora depois da última vez em que apareceu. O amarelo é uma conta simples sobre a previsão das próximas 12 horas (tempestade, 35° ou mais, chuva a partir de 60%, 5° ou menos) e nunca é apresentado como alerta oficial.
 - **Céu.** `SkyPainter` calcula as imagens, sem nenhum arquivo pronto e sem nada da Apple. Elas são pintadas uma vez por condição e depois só deslizam, com o menu aberto. Sem previsão, fica um fundo liso: nenhum céu é inventado.
 - **Jogos do Painel.** A coluna só tem o que o usuário escolheu (`StartMenuSettings.Games`). Antes da primeira mudança, ela traz o CS2 e os jogos que já estavam fixados, nunca tudo o que está instalado. Um jogo da coluna não se repete nos fixados, e removê-lo dela também o desafixa. Um jogo desinstalado some da tela e volta ao mesmo lugar se for reinstalado.
-- **Ícones.** O de um jogo da Steam é o que ela usa no atalho. Ícones que o Windows entrega sem a cor multiplicada pela opacidade são corrigidos (`IconPixels`), para não sobrar contorno claro; os pequenos são pedidos em um tamanho que o Windows não emoldura.
+- **Ícones.** O de um jogo da Steam é o que ela usa no atalho. Ícones que o Windows entrega sem a cor multiplicada pela opacidade são corrigidos (`IconPixels`), para não sobrar contorno claro; os pequenos são pedidos em um tamanho que o Windows não emoldura e recortados. Quando o Windows entrega a imagem de um programa qualquer, porque o atalho ficou em uma versão apagada ou a imagem guardada está errada, ela vem do próprio programa (`AppProgram`): o do atalho, o mesmo arquivo na pasta da versão mais nova ou o que o programa registrou. Abrir um atalho desses abre a versão mais nova.
+- **Trocar ícone.** O botão direito aceita PNG, JPG, BMP, GIF, WebP, ICO, um programa ou um atalho (`CustomIcons`). A imagem é copiada para a pasta do T9Boost, vale só para os menus dele e **Voltar ao ícone original** apaga a cópia. O arquivo escolhido, o programa e o atalho não mudam.
 - Desligar, reiniciar e sair usam o `shutdown.exe` do Windows, sem forçar o fechamento de programas com trabalho não salvo.
 - Os jogos abrem pela própria loja. As capas são as que a Steam já guardou no computador; sem capa, o cartão usa a cor do ícone.
 - O desfoque é o do Windows, o mesmo do painel flutuante. Sem ele, o fundo fica quase opaco.
 
 ## Uso
 
-Digite para pesquisar aplicativos e páginas das Configurações, ou para procurar nos arquivos. As setas e Enter funcionam em todos. O botão direito fixa, desafixa, leva para o início, abre o local do arquivo e executa como administrador. `Esc` volta e depois fecha.
+Digite para pesquisar aplicativos e páginas das Configurações, ou para procurar nos arquivos. As setas e Enter funcionam em todos. O botão direito fixa, desafixa, leva para o início, troca o ícone, abre o local do arquivo e executa como administrador. `Esc` volta e depois fecha.
 
 Nos menus Vidro, Duas colunas e Painel, segure e arraste um fixado para mudar a ordem. No Painel, arraste entre **Fixados** e **Jogos**, ou da lista de todos os apps para um dos dois; o **+** de Jogos mostra os jogos encontrados e deixa escolher outro programa. Soltar fora de uma área, ou apertar `Esc`, não muda nada.
 
@@ -50,7 +51,7 @@ No Windows 11 e no Windows Server, com teclado e mouse de verdade (`--autoteste-
 1. Escolha cada um dos cinco e aperte a tecla Windows.
 2. Clique no botão Iniciar com a barra flutuante ligada.
 3. No Painel, toque uma música e confira a capa e os botões.
-4. No Painel, veja se a cidade apareceu sozinha na previsão, compare a temperatura com a da barra e confira os ícones do CS2 e do San Andreas Multiplayer na coluna de jogos.
+4. No Painel, veja se a cidade apareceu sozinha na previsão, compare a temperatura com a da barra e confira os ícones do CS2, do Roblox e do San Andreas Multiplayer na coluna de jogos. Troque um deles com o botão direito e volte ao original.
 5. Arraste um fixado para outro lugar e um programa para os jogos.
 6. No Jogos, abra o CS2 pelo cartão. Dentro do jogo, a tecla Windows deve abrir o menu original.
 7. Reinicie o PC e aperte a tecla Windows.

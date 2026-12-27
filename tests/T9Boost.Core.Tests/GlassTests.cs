@@ -495,7 +495,7 @@ public sealed class GlassTests
 
         // Os arquivos das versões anteriores têm outro nome e são retirados, mesmo com o módulo ainda em uso.
         var before = GlassCatalog.Retired.Where(m => m.Id == module.Id).ToList();
-        Assert.Equal(4, before.Append(module).Select(m => m.FileName).Distinct().Count());
+        Assert.Equal(5, before.Append(module).Select(m => m.FileName).Distinct().Count());
         Assert.Same(module, GlassCatalog.Find(before[0].Id));
         Assert.Single(GlassCatalog.Modules, m => m.Build is not null);
 

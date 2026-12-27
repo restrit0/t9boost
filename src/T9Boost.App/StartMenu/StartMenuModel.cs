@@ -59,6 +59,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         (_services, _library, Style) = (services, library, style);
         UserName = StartActions.UserName();
         library.Changed += Fill;
+        library.IconChanged += OnIcon;
         services.City.Changed += OnCity;
         _clock.Tick += (_, _) => Tick();
         Fill();
@@ -77,6 +78,9 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
 
     /// <summary>Abre os ajustes da previsão do tempo.</summary>
     public event Action? CityRequested;
+
+    /// <summary>Pede a imagem que vai no lugar do ícone destes itens.</summary>
+    public event Action<IReadOnlyList<string>, string>? IconRequested;
 
     /// <summary>Abre a janela do T9Boost.</summary>
     public event Action? AppRequested;
@@ -201,6 +205,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         Close();
         _stop.Cancel();
         _library.Changed -= Fill;
+        _library.IconChanged -= OnIcon;
         _services.City.Changed -= OnCity;
         if (_media is { } media) _ = Task.Run(media.Dispose);
     }
@@ -271,6 +276,24 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     {
         var name = StartCatalog.Normalize(card.Name);
         return _library.All.FirstOrDefault(i => card.Game.App is { } app ? i.App.Id == app.Id : StartCatalog.Normalize(i.Name) == name);
+    }
+
+    // O mesmo programa pode estar nos fixados e nos jogos: o ícone escolhido vale para os dois.
+    public IReadOnlyList<string> KeysOf(StartItem item) => [.. new[] { item.App.Id, StartGames.KeyOf(item.App, _installed) }.Distinct(StringComparer.OrdinalIgnoreCase)];
+    public IReadOnlyList<string> KeysOf(StartGameCard card) => ItemOf(card) is { } item ? KeysOf(item) : [Key(card)!];
+    public bool HasIcon(IReadOnlyList<string> keys) => _library.HasIcon(keys);
+    public void RestoreIcon(IReadOnlyList<string> keys) => _library.ClearIcon(keys);
+
+    /// <summary>O menu sai da frente para o Windows mostrar a escolha do arquivo.</summary>
+    public void ChangeIcon(IReadOnlyList<string> keys, string name)
+    {
+        Leave(() => { }, here: true);
+        _dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => IconRequested?.Invoke(keys, name));
+    }
+
+    private void OnIcon(IReadOnlyList<string> keys)
+    {
+        foreach (var card in Games.Where(c => KeysOf(c).Intersect(keys, StringComparer.OrdinalIgnoreCase).Any())) _ = DressAsync(card);
     }
 
     /// <summary>Jogos encontrados no computador que ainda não estão na coluna.</summary>
@@ -596,12 +619,12 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
 
     private async Task DressAsync(StartGameCard card)
     {
-        var source = card.Game.App?.Id ?? await Task.Run(() => GameArt.IconSource(card.Game.Installed!));
-        var picture = source is null ? null : await _library.PictureAsync(source, 256);
+        var chosen = _library.IconOf(KeysOf(card));
+        var picture = card.Game.App is { } app ? await _library.PictureAsync(app, 256) : await Task.Run(() => GameArt.IconSource(card.Game.Installed!)) is { } source ? await _library.PictureAsync(source, 256) : null;
         var (red, green, blue) = StartGames.ColorOf(picture is null ? [] : picture.Pixels);
         var fill = new LinearGradientBrush(Color.FromRgb(red, green, blue), Color.FromRgb((byte)(red * 0.45), (byte)(green * 0.45), (byte)(blue * 0.45)), 90);
         fill.Freeze();
-        (card.Icon, card.Fill) = (StartLibrary.ToImage(picture), fill);
+        (card.Icon, card.Fill) = (chosen ?? StartLibrary.ToImage(picture), fill);
         if (card.Game.Installed is { } game && await Task.Run(() => GameArt.Cover(game)) is { } cover) card.Cover = await Task.Run(() => Open(cover));
 
         static BitmapImage? Open(string file)

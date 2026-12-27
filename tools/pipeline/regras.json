@@ -36,7 +36,7 @@
     { "arquivos": ["src/T9Boost.App/OverlayWindow.xaml"], "nivel": "visual", "areas": ["painel"] },
     { "arquivos": ["src/T9Boost.App/StartMenu/Looks.xaml"], "nivel": "visual", "areas": ["menu"] },
 
-    { "arquivos": ["src/T9Boost.Windows/StartMenu/StartActions.cs"], "nivel": "critico" },
+    { "arquivos": ["src/T9Boost.Windows/StartMenu/StartActions.cs", "src/T9Boost.Windows/StartMenu/AppProgram.cs"], "nivel": "critico" },
     { "arquivos": ["src/T9Boost.App/StartMenu/*", "src/T9Boost.Core/StartMenu/*", "src/T9Boost.Windows/StartMenu/*", "src/T9Boost.App/ViewModels/StartMenuViewModel.cs", "src/T9Boost.App/Services/CityFinder.cs"], "nivel": "visual", "areas": ["menu"] },
     { "arquivos": ["src/T9Boost.App/Widgets/*", "src/T9Boost.Core/Widgets/*", "src/T9Boost.Windows/Desktop/*", "src/T9Boost.App/Services/WeatherService.cs"], "nivel": "visual", "areas": ["personalizacao"] },
     { "arquivos": ["src/T9Boost.Core/Cursors/CursorArt.cs", "src/T9Boost.App/ViewModels/CursorViewModel.cs"], "nivel": "visual", "areas": ["personalizacao"] },

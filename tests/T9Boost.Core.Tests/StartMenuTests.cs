@@ -212,24 +212,51 @@ public sealed class StartMenuTests
     }
 
     [Fact]
-    public void A_moldura_do_windows_em_um_icone_pequeno_e_reconhecida()
+    public void Um_icone_pequeno_no_meio_da_imagem_e_recortado_com_ou_sem_moldura()
     {
         const int size = 96;
-        byte[] Draw(Func<int, int, bool> shown)
+        byte[] Draw(Func<int, int, bool> shown, byte frame = 255)
         {
             var pixels = new byte[size * size * 4];
-            for (var i = 0; i < size * size; i++) if (shown(i % size, i / size)) pixels.AsSpan(i * 4, 4).Fill(255);
+            for (var i = 0; i < size * size; i++) if (shown(i % size, i / size)) pixels.AsSpan(i * 4, 4).Fill(Line(i % size, i / size) ? frame : (byte)255);
             return pixels;
         }
 
-        static bool Line(int x, int y) => x is 0 or 95 || y is 0 or 95;
+        static bool Line(int x, int y) => x is 0 or 1 or 94 or 95 || y is 0 or 1 or 94 or 95;
         static bool Middle(int x, int y) => x is >= 32 and < 64 && y is >= 32 and < 64;
-        Assert.True(IconPixels.IsFramed(Draw((x, y) => Line(x, y) || Middle(x, y)), size, size));
-        Assert.False(IconPixels.IsFramed(Draw(Middle), size, size));
-        Assert.False(IconPixels.IsFramed(Draw((_, _) => true), size, size)); // Um quadrado cheio.
-        Assert.False(IconPixels.IsFramed(Draw((x, y) => ((x - 48) * (x - 48)) + ((y - 48) * (y - 48)) is < 2300 and > 1900), size, size)); // Um anel.
-        Assert.False(IconPixels.IsFramed(Draw((x, y) => Line(x, y) || (x > 3 && y > 60)), size, size)); // Um desenho com contorno próprio.
-        Assert.False(IconPixels.IsFramed(new byte[size * size * 4], size, size));
+        foreach (var frame in new byte[] { 0, 20, 22, 60, 255 }) // Clara no tema claro e quase invisível no escuro.
+        {
+            var pixels = Draw((x, y) => Line(x, y) || Middle(x, y), frame);
+            var place = Assert.NotNull(IconPixels.Small(pixels, size, size));
+            Assert.Equal((31, 31, 34), place);
+            var cut = IconPixels.Cut(pixels, size, place);
+            Assert.Equal(34 * 34 * 4, cut.Length);
+            Assert.Equal(32 * 32, Enumerable.Range(0, 34 * 34).Count(i => cut[(i * 4) + 3] == 255));
+        }
+
+        Assert.Null(IconPixels.Small(Draw((_, _) => true), size, size)); // Um quadrado cheio.
+        Assert.Null(IconPixels.Small(Draw((x, y) => ((x - 48) * (x - 48)) + ((y - 48) * (y - 48)) is < 2300 and > 1900), size, size)); // Um anel.
+        Assert.Null(IconPixels.Small(Draw((x, y) => Line(x, y) || (x > 3 && y > 60)), size, size)); // Um desenho com contorno próprio.
+        Assert.Null(IconPixels.Small(new byte[size * size * 4], size, size));
+    }
+
+    [Fact]
+    public void O_icone_escolhido_continua_depois_de_fechar_o_aplicativo()
+    {
+        using var sandbox = new Sandbox();
+        new SettingsStore(sandbox.Database).Update(s => s with { StartMenu = s.StartMenu with { Icons = new Dictionary<string, string> { ["Steam:730"] = "a.png" } } });
+        Assert.Equal("a.png", new SettingsStore(sandbox.Database).Current.StartMenu.Icons["Steam:730"]);
+        new SettingsStore(sandbox.Database).Update(s => s with { StartMenu = s.StartMenu with { Icons = new Dictionary<string, string>() } });
+        Assert.Empty(new SettingsStore(sandbox.Database).Current.StartMenu.Icons);
+    }
+
+    [Fact]
+    public void O_mesmo_desenho_e_reconhecido_apesar_do_arredondamento()
+    {
+        byte[] one = [10, 20, 30, 255, 0, 0, 0, 0], near = [11, 20, 29, 255, 0, 0, 0, 0], other = [200, 20, 30, 255, 0, 0, 0, 0];
+        Assert.True(IconPixels.IsSame(one, near));
+        Assert.False(IconPixels.IsSame(one, other));
+        Assert.False(IconPixels.IsSame(one, one.AsSpan(0, 4)));
     }
 
     [Fact]

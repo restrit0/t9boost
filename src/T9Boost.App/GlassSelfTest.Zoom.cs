@@ -62,6 +62,7 @@ internal sealed partial class GlassSelfTest
             Picture before, after;
             var measured = 0;
             await SharpAsync(name, dock.Zoom > 0).ConfigureAwait(false);
+            if (name == "barra-zoom") await LateAsync().ConfigureAwait(false);
             do
             {
                 // Um programa da máquina que abre ou fecha no meio da medida empurra os botões. Só então ela é refeita; com os mesmos botões, vale a primeira.
@@ -167,13 +168,10 @@ internal sealed partial class GlassSelfTest
         await Task.Delay(1500).ConfigureAwait(false);
         await _interface!.InvokeAsync(program.Close);
         await SettledAsync().ConfigureAwait(false);
-        const nint messageOnly = -3;
         var text = "";
         for (var i = 0; i < 20; i++)
         {
-            var window = FindWindowEx(messageOnly, 0, "Windhawk_T9Nitidez", null);
-            var buffer = new char[40];
-            text = window == 0 ? "" : new string(buffer, 0, InternalGetWindowText(window, buffer, buffer.Length));
+            (var window, text) = Sharpness();
             if (isOn ? text.Length > 0 && !text.StartsWith("0/", StringComparison.Ordinal) : window == 0) break;
             await Task.Delay(500).ConfigureAwait(false);
         }
@@ -181,6 +179,119 @@ internal sealed partial class GlassSelfTest
         _measures[name + "_nitidos_em_repouso"] = isOn ? text : text.Length == 0 ? "módulo fora" : $"sobrou: {text}";
         Check(isOn ? text.Length > 0 && !text.StartsWith("0/", StringComparison.Ordinal) : text.Length == 0, $"{name}: ícones nítidos em repouso ({(text.Length == 0 ? "nenhum aviso do módulo" : text)})");
     }
+
+    /// <summary>O que o módulo anota na janela dele: quantos ícones estão nítidos, de quantos, e o motivo de cada um que falta.</summary>
+    private static (nint Window, string Text) Sharpness()
+    {
+        const nint messageOnly = -3;
+        var window = FindWindowEx(messageOnly, 0, "Windhawk_T9Nitidez", null);
+        var buffer = new char[500];
+        return (window, window == 0 ? "" : new string(buffer, 0, InternalGetWindowText(window, buffer, buffer.Length)));
+    }
+
+    /// <summary>
+    /// Um programa que o Windows ainda não conhece, como acontece logo ao ligar o PC: o ícone grande não existe na primeira leitura e aparece
+    /// depois. Ele precisa ficar nítido sozinho, sem o mouse passar por cima.
+    /// </summary>
+    private async Task LateAsync()
+    {
+        var id = $"T9Boost.Teste.{Guid.NewGuid():N}";
+        var link = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), id + ".lnk");
+        var program = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "regedit.exe"); // Só o ícone dele.
+        using var apps = new Windows.StartMenu.StartApps();
+        var icon = StartMenu.StartLibrary.ToImage(await apps.PictureAsync(program, 32).ConfigureAwait(false));
+        var window = await _interface!.InvokeAsync(() =>
+        {
+            var late = new Window { Title = "Programa novo", Width = 200, Height = 120, ShowActivated = false, Icon = icon };
+            Name(id, SHGetPropertyStoreForWindow(new System.Windows.Interop.WindowInteropHelper(late).EnsureHandle(), typeof(IPropertyStore).GUID, out var store), store);
+            late.Show();
+            return late;
+        });
+        try
+        {
+            var first = await WaitAsync(text => text.Contains($"M={id}", StringComparison.Ordinal), 20).ConfigureAwait(false);
+            Check(first.Contains($"M={id}", StringComparison.Ordinal), $"nitidez: o programa novo começa sem ícone grande ({first})");
+            var shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+            var shortcut = Call(shell, "CreateShortcut", System.Reflection.BindingFlags.InvokeMethod, link)!;
+            Call(shortcut, "TargetPath", System.Reflection.BindingFlags.SetProperty, program);
+            Call(shortcut, "Save", System.Reflection.BindingFlags.InvokeMethod);
+            const int readWrite = 2;
+            Name(id, SHGetPropertyStoreFromParsingName(link, 0, readWrite, typeof(IPropertyStore).GUID, out var file), file);
+            var clock = Stopwatch.StartNew();
+            var last = await WaitAsync(text => text.Length > 0 && !text.Contains(id, StringComparison.Ordinal), 100).ConfigureAwait(false);
+            _measures["barra-zoom_programa_novo_nitido"] = $"em {clock.Elapsed.TotalSeconds:0} s: {last}";
+            Check(!last.Contains(id, StringComparison.Ordinal), $"nitidez: o ícone que faltava é buscado de novo, sem o mouse ({last})");
+        }
+        finally
+        {
+            await _interface!.InvokeAsync(window.Close);
+            File.Delete(link);
+            await SettledAsync().ConfigureAwait(false);
+        }
+
+        static object? Call(object target, string name, System.Reflection.BindingFlags how, params object[] values) => target.GetType().InvokeMember(name, how, null, target, values, System.Globalization.CultureInfo.InvariantCulture);
+
+        static async Task<string> WaitAsync(Func<string, bool> until, int seconds)
+        {
+            var clock = Stopwatch.StartNew();
+            var text = Sharpness().Text;
+            while (!until(text) && clock.Elapsed < TimeSpan.FromSeconds(seconds))
+            {
+                await Task.Delay(500).ConfigureAwait(false);
+                text = Sharpness().Text;
+            }
+
+            return text;
+        }
+
+        static void Name(string id, int result, IPropertyStore store)
+        {
+            Marshal.ThrowExceptionForHR(result);
+            var key = new PropertyKey { Format = new("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), Id = 5 };
+            var value = new PropertyText { Type = 31, Text = Marshal.StringToCoTaskMemUni(id) };
+            try
+            {
+                Marshal.ThrowExceptionForHR(store.SetValue(in key, in value));
+                Marshal.ThrowExceptionForHR(store.Commit());
+            }
+            finally
+            {
+                Marshal.FreeCoTaskMem(value.Text);
+                Marshal.FinalReleaseComObject(store);
+            }
+        }
+    }
+
+    private struct PropertyKey
+    {
+        public Guid Format;
+        public uint Id;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PropertyText
+    {
+        public long Type;
+        public nint Text, Rest;
+    }
+
+    [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPropertyStore
+    {
+        void GetCount(out uint count);
+        void GetAt(uint index, out PropertyKey key);
+        void GetValue(in PropertyKey key, out PropertyText value);
+        [PreserveSig] int SetValue(in PropertyKey key, in PropertyText value);
+        [PreserveSig] int Commit();
+    }
+
+#pragma warning disable SYSLIB1054 // Devolvem um objeto COM, que o gerador de chamadas não atende.
+    [DllImport("shell32.dll")]
+    private static extern int SHGetPropertyStoreForWindow(nint window, in Guid type, out IPropertyStore store);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHGetPropertyStoreFromParsingName(string path, nint context, int flags, in Guid type, out IPropertyStore store);
+#pragma warning restore SYSLIB1054
 
     /// <summary>Fotografa um pedaço da tela sem parar e conta quantas imagens diferentes apareceram: é o que o usuário vê, e não o que o programa pediu.</summary>
     internal static Task<(List<(double At, double Light)> Frames, string Text)> Watch(Func<Picture> look, TimeSpan time) => Task.Factory.StartNew(() =>

@@ -23,7 +23,10 @@ public static partial class StartActions
     private static string Profile => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     /// <summary>Abre pelo identificador, como o menu original: o próprio Windows decide como iniciar cada tipo de aplicativo.</summary>
-    public static bool Open(StartApp app) => Start(new($@"shell:AppsFolder\{app.Id}") { UseShellExecute = true, WorkingDirectory = Profile });
+    /// <remarks>Um atalho que ficou em uma versão apagada abre a mais nova do mesmo programa.</remarks>
+    public static bool Open(StartApp app) =>
+        AppProgram.IsLost(app) && AppProgram.Newer(app.Target!) is { } newer ? Start(new(newer) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(newer) })
+            : Start(new($@"shell:AppsFolder\{app.Id}") { UseShellExecute = true, WorkingDirectory = Profile });
 
     /// <summary>O Windows pergunta antes. Só para aplicativos que são um executável.</summary>
     public static bool OpenAsAdministrator(StartApp app) => CanElevate(app) && Start(new(app.Target!) { UseShellExecute = true, Verb = "runas", WorkingDirectory = Path.GetDirectoryName(app.Target) });
