@@ -1,5 +1,18 @@
 # Relatório de testes
 
+## 0.1.0-beta.32
+
+GitHub Actions, em 27/12/2026: Windows Server 2025 x64 e Windows 11 ARM. Safe Build, 17 de 17 partes aprovadas, 12 min 05 s do envio à atualização disponível. Foi a primeira versão publicada sem nenhuma etapa manual.
+
+- Testes automatizados aprovados: 518 do núcleo e 117 do Windows, nenhum reprovado ou ignorado.
+- **Barra**: a faixa logo abaixo do ícone teve diferença 0 em 255 com e sem o mouse, nos dois Windows: não há quadro atrás dele. A correção do contorno foi comparada com uma conta independente em 12 imagens, para cada processador.
+- **Ícone pequeno**: um ícone de 32 pontos com borda transparente, lido pelo Windows, veio sem moldura, sem contorno claro e do tamanho dos outros.
+- **Painel**, com o mouse de verdade: adicionar pelo +, mudar a ordem, passar de um lado para o outro e voltar, desistir com `Esc` e fora das áreas, remover com o botão direito e escolher pela lista. O primeiro ensaio mostrou, nas fotos, uma cópia do ícone presa na tela depois do arraste; foi corrigido e agora é conferido.
+- **Abertura**: os cinco menus sobem ao abrir e descem ao fechar, sem voltar atrás em nenhum quadro.
+- **Consumo**: escondido, 0,08% do processador no ARM. Com o Painel aberto e chuva no céu, 10,7% no ARM, sem placa de vídeo para ajudar.
+
+**Não verificado**: a previsão por hora vinda da internet (o serviço recusou as consultas deste ambiente por excesso de acessos; a leitura foi testada com o formato documentado), o alerta do Windows, os ícones do CS2 e do San Andreas Multiplayer, as temperaturas e o consumo com placa de vídeo. As máquinas de teste não têm nada disso.
+
 ## 0.1.0-beta.31
 
 Novo processo de compilação, testes e publicação, em 27/12/2026. O aplicativo não muda por fora.
