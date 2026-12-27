@@ -1,5 +1,17 @@
 # Relatório de testes
 
+## 0.1.0-beta.33
+
+GitHub Actions, em 27/12/2026: Windows Server 2025 x64 e Windows 11 ARM. Safe Build, 17 de 17 partes aprovadas, 11 min 24 s do envio à atualização disponível.
+
+- **Ícones parados**: o módulo informou o desenho grande em 4 de 4 programas no x64 e em 5 de 6 no ARM. O programa que falta não foi identificado; o módulo mantém o ícone original quando o desenho não é o mesmo. O primeiro ensaio reprovou: logo ao ligar, nada mudava até o primeiro movimento da barra. O módulo não mudou nisso; o teste passou a abrir e fechar uma janela antes de conferir.
+- **Movimento do zoom**: de 6 a 8 imagens diferentes em 700 ms, com 25 a 35 fotos possíveis. As máquinas não têm placa de vídeo, e a foto da tela é o limite da medição. Isso prova que há movimento, não a fluidez.
+- **Movimento dos menus**, no x64: de 12 a 15 imagens diferentes em 850 ms. A imagem de cada menu ficou pronta em 9 a 32 ms.
+- **Cidade**: o Windows mostrou o pedido de permissão, o teste respondeu Sim, e a cidade foi preenchida em 7,1 s, contando a espera de 6 s do próprio teste.
+- **Consumo do Explorador**: até 1% no x64 e 3,5% no ARM passando o mouse; parado, até 0,08%.
+
+**Não verificado**: a fluidez em um monitor de 180 Hz com placa de vídeo, os ícones do Discord e do Claude parados, a cidade real do usuário e a previsão por hora vinda da internet.
+
 ## 0.1.0-beta.32
 
 GitHub Actions, em 27/12/2026: Windows Server 2025 x64 e Windows 11 ARM. Safe Build, 17 de 17 partes aprovadas, 12 min 05 s do envio à atualização disponível. Foi a primeira versão publicada sem nenhuma etapa manual.
