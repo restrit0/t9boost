@@ -37,7 +37,8 @@ public enum IconCondition
 /// que lê os arquivos, inclusive ao reiniciar. Nenhum arquivo do Windows é tocado, e o valor de antes é gravado antes de cada mudança.
 /// </summary>
 /// <param name="open">Abre um desenho que vem com o T9Boost.</param>
-public sealed class IconManager(IIconSystem system, ChangeStore changes, string directory, Func<string, Stream> open)
+/// <param name="library">Onde fica a biblioteca com o desenho das pastas comuns, usada pelo Windows Glass.</param>
+public sealed class IconManager(IIconSystem system, ChangeStore changes, string directory, Func<string, Stream> open, string? library = null)
 {
     private const string Target = "Ícones do Windows deste usuário";
     private readonly Lock _gate = new();
@@ -96,6 +97,7 @@ public sealed class IconManager(IIconSystem system, ChangeStore changes, string 
     {
         var slots = Slots().Where(s => only?.Contains(s.Key) != false).ToDictionary();
         foreach (var icon in slots.Values.Append(IconCatalog.TrashFull).Distinct()) Extract(icon);
+        BuildLibrary();
         var before = slots.Keys.ToDictionary(s => s, system.Read);
         var recorded = Recorded();
         var first = recorded is null ? [] : (Parse(recorded.Original) ?? []).ToDictionary(e => e.Slot, e => e.Value);
@@ -164,6 +166,25 @@ public sealed class IconManager(IIconSystem system, ChangeStore changes, string 
         using (var source = open(icon))
         using (var target = File.Create(pending)) source.CopyTo(target);
         File.Move(pending, path, overwrite: true); // Um arquivo pela metade nunca recebe o nome definitivo.
+    }
+
+    private void BuildLibrary()
+    {
+        if (library is null) return;
+        var content = IconLibrary.Build(IconCatalog.FolderResources.ToDictionary(f => f.Number, f => Read(f.Icon)));
+        if (File.Exists(library) && File.ReadAllBytes(library).AsSpan().SequenceEqual(content)) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(library)!);
+        var pending = $"{library}.{Guid.NewGuid():N}";
+        File.WriteAllBytes(pending, content);
+        File.Move(pending, library, overwrite: true);
+
+        byte[] Read(string icon)
+        {
+            using var source = open(icon);
+            using var copy = new MemoryStream();
+            source.CopyTo(copy);
+            return copy.ToArray();
+        }
     }
 
     private SettingChange? Recorded() => changes.Active().FirstOrDefault(c => c.Kind == ChangeKind.Icons);

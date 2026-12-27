@@ -26,6 +26,9 @@ public sealed record GlassSettings
     public IReadOnlyList<GlassPart> Parts { get; init; } = Enum.GetValues<GlassPart>();
     public bool SuspendInGames { get; init; } = true;
 
+    /// <summary>A pasta amarela comum com o desenho do T9Boost, quando os ícones estão trocados. Acompanha o efeito: desliga junto com ele.</summary>
+    public bool FolderIcons { get; init; }
+
     /// <summary>Forma da barra de tarefas, quando ela está entre os componentes.</summary>
     public DockSettings Dock { get; init; } = new();
 }
@@ -86,7 +89,14 @@ public static class GlassCatalog
     public static GlassModule Menus { get; } = new("explorer-translucent-menus", "1.4.1", ["explorer.exe"], [GlassPart.ContextMenus],
         "BF2F43E7004EE96EF88E3E3454FFA1950A3C67493E895C731B43A670F331917D", "C2B5626FC6E5631B939680024EE45D349A3EB43C3B5DFE8B93F0D55B2D79224B");
 
-    public static IReadOnlyList<GlassModule> Modules { get; } = [Explorer, Taskbar, TaskbarSize, TaskbarZoom, StartMenu, Notifications, Menus];
+    /// <summary>
+    /// Entrega ao Explorador o desenho das pastas comuns, que o Windows não deixa trocar pelo registro. O autor o oferece para todos os processos;
+    /// aqui ele só entra no Explorador, sem temas e, portanto, sem baixar nada.
+    /// </summary>
+    public static GlassModule FolderIcons { get; } = new("icon-resource-redirect", "1.3", ["explorer.exe"], [],
+        "16C7AAA14837F0248CD86CB31B7313A7F7618737E7DB3F464FE77DC450BA58E9", "5549687FCBF6A15DA784C9A87139B665BF5D5C0494EF1B943FF0A82B6A449223");
+
+    public static IReadOnlyList<GlassModule> Modules { get; } = [Explorer, Taskbar, TaskbarSize, TaskbarZoom, StartMenu, Notifications, Menus, FolderIcons];
 
     /// <summary>Únicos processos em que o motor particular do T9Boost pode entrar.</summary>
     public static IReadOnlyList<string> Processes { get; } = [.. Modules.SelectMany(m => m.Processes).Distinct()];

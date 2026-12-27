@@ -53,6 +53,7 @@ public sealed class AppServices : IDisposable
         Cs2Boost = new Cs2BoostService(paths, Performance, Guard, Settings, Database, Changes, Journal, CpuBoost, Processes);
         Cursors = CreateCursors(paths, Changes);
         Icons = CreateIcons(paths, Changes);
+        IconSwitch = new(Icons, Glass, Settings, Guard);
         Guard.Added = () => Settings.Current.AddedGames;
         Guard.Ignored = () => Settings.Current.IgnoredGames;
         _http = UpdateService.CreateHttpClient(Version);
@@ -98,9 +99,10 @@ public sealed class AppServices : IDisposable
     public Core.Cursors.CursorManager Cursors { get; }
 
     public Core.Icons.IconManager Icons { get; }
+    public IconService IconSwitch { get; }
 
     internal static Core.Icons.IconManager CreateIcons(AppPaths paths, ChangeStore changes) =>
-        new(new Windows.Icons.WindowsIconSystem(), changes, Path.Combine(paths.DataDirectory, "Icones"), OpenIcon);
+        new(new Windows.Icons.WindowsIconSystem(), changes, Path.Combine(paths.DataDirectory, "Icones"), OpenIcon, Path.Combine(paths.DataDirectory, "Glass", "pastas.dll"));
 
     internal static Stream OpenIcon(string icon) => typeof(AppServices).Assembly.GetManifestResourceStream("Icones/" + icon) ?? throw new InvalidOperationException($"Falta o desenho {icon}.");
 

@@ -80,7 +80,7 @@ public static partial class Program
             // Do desinstalador: os ícones do Windows não podem apontar para arquivos de um programa que saiu.
             try
             {
-                AppServices.CreateIcons(AppPaths.Default, new(new Core.Persistence.Database(AppPaths.Default.DatabaseFile))).Restore();
+                if (AppServices.CreateIcons(AppPaths.Default, new(new Core.Persistence.Database(AppPaths.Default.DatabaseFile))).Restore()) T9Boost.Windows.Icons.ExplorerReload.RunAsync(reopen: false).GetAwaiter().GetResult();
                 return 0;
             }
             catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
@@ -134,6 +134,7 @@ public static partial class Program
             }
         }
 
+        if (args is ["--autoteste-icones", var shown]) return SelfTest.WriteShownIcons(shown);
         if (args is ["--autoteste-glass", var results, var stage]) return GlassSelfTest.Run(results, stage);
 
         using var mutex = new Mutex(initiallyOwned: true, MutexName, out var first);

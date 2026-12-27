@@ -50,11 +50,14 @@ public static class IconCatalog
     /// <summary>Todos os desenhos, na ordem em que a página os mostra.</summary>
     public static IReadOnlyList<(string Icon, string Name)> Icons { get; } =
     [
-        ("pasta", "Pasta"), ("pasta-cheia", "Pasta com arquivos"), ("area-de-trabalho", "Área de Trabalho"), ("documentos", "Documentos"), ("downloads", "Downloads"), ("imagens", "Imagens"), ("musicas", "Músicas"), ("videos", "Vídeos"),
+        ("pasta", "Pasta"), ("area-de-trabalho", "Área de Trabalho"), ("documentos", "Documentos"), ("downloads", "Downloads"), ("imagens", "Imagens"), ("musicas", "Músicas"), ("videos", "Vídeos"),
         ("computador", "Este Computador"), ("disco-sistema", "Disco do Windows"), ("disco", "Outros discos"), ("disco-externo", "Pen drive"), (TrashEmpty, "Lixeira vazia"), (TrashFull, "Lixeira cheia"), ("inicio", "Início"), ("usuario", "Sua pasta"),
         ("rede", "Rede"), ("painel", "Painel de Controle"), ("imagem", "Imagem"), ("audio", "Áudio"), ("video", "Vídeo"), ("texto", "Texto"), ("compactado", "Compactado"), ("codigo", "Código"),
         ("configuracao", "Configuração"), ("comandos", "Comandos"), ("sistema", "Sistema"), ("arquivo", "Outros arquivos"),
     ];
+
+    /// <summary>Números das pastas comuns, fechada e aberta, na biblioteca de ícones do Windows (imageres.dll).</summary>
+    public static IReadOnlyList<(int Number, string Icon)> FolderResources { get; } = [(3, "pasta"), (4, "pasta")];
 
     /// <summary>Tipos que o próprio Windows registra. Um arquivo que abre em outro programa mostra o ícone desse programa, e continua assim.</summary>
     public static bool IsWindowsType(string type, string? package) =>

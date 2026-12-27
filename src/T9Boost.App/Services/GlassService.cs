@@ -8,6 +8,7 @@ using T9Boost.Core.Persistence;
 using T9Boost.Core.Recovery;
 using T9Boost.Windows;
 using T9Boost.Windows.Glass;
+using T9Boost.Windows.Icons;
 
 namespace T9Boost.App.Services;
 
@@ -47,6 +48,9 @@ public sealed class GlassService : IDisposable
 
     public event Action<string, NoticeKind>? Announced;
 
+    /// <summary>O Explorador recebe agora o desenho do T9Boost para a pasta comum?</summary>
+    public bool HasFolderIcons => Manager.State is { Active: true } state && state.Created.Contains(GlassCatalog.FolderIcons.Id);
+
     private GlassSettings Settings => _settings.Current.Glass;
 
     /// <summary>Verdadeiro enquanto um jogo mantém os efeitos desligados. Mudar de ideia nesse momento só guarda a preferência.</summary>
@@ -68,6 +72,14 @@ public sealed class GlassService : IDisposable
         OnGame(_guard.RunningGame);
     }
 
+    /// <returns>Verdadeiro quando o Explorador foi recarregado para mostrar ou esquecer a pasta trocada.</returns>
+    public async Task<bool> ApplyAndReloadAsync(GlassSettings wanted, IProgress<string>? progress, CancellationToken cancellation)
+    {
+        var before = HasFolderIcons;
+        await ApplyAsync(wanted, progress, cancellation);
+        return before != HasFolderIcons;
+    }
+
     /// <summary>Liga ou aplica as preferências atuais. A preferência só vale se o Windows confirmar.</summary>
     public async Task<GlassReading> ApplyAsync(GlassSettings wanted, IProgress<string>? progress, CancellationToken cancellation)
     {
@@ -77,9 +89,11 @@ public sealed class GlassService : IDisposable
         var change = enabling && Registered() is null ? _changes.Add(ChangeKind.Glass, "Windows Glass", ChangeTarget, "Aparência original do Windows", wanted.Level.ToString()) : null;
         try
         {
+            var folders = HasFolderIcons;
             var reading = await Manager.ApplyAsync(wanted, progress, cancellation);
             _settings.Update(s => s with { Glass = wanted with { Enabled = true } });
             if (session is not null) _journal.EndSession(session, reading.Unavailable.Count == 0 ? SessionStatus.Completed : SessionStatus.CompletedWithFailures, reading.Parts.Count(p => p.Value is GlassPartStatus.Applied or GlassPartStatus.WhenOpened), reading.Unavailable.Count, 0, 0, "Pode ser desfeito em Aparência ou no T9Recovery.");
+            await ReloadAsync(folders, progress);
             return reading;
         }
         catch (Exception e)
@@ -105,8 +119,10 @@ public sealed class GlassService : IDisposable
     {
         try
         {
+            var folders = HasFolderIcons;
             await Manager.DisableAsync();
             Forget();
+            await ReloadAsync(folders, null);
         }
         finally
         {
@@ -118,8 +134,10 @@ public sealed class GlassService : IDisposable
     {
         try
         {
+            var folders = HasFolderIcons;
             var clean = await Manager.RemoveAsync();
             Forget();
+            await ReloadAsync(folders, null);
             return clean;
         }
         finally
@@ -147,6 +165,21 @@ public sealed class GlassService : IDisposable
         var client = new HttpClient(new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) }) { Timeout = Timeout.InfiniteTimeSpan };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("T9Boost");
         return client;
+    }
+
+    /// <summary>O Explorador guarda os desenhos das pastas: sem recarregar, continuaria mostrando os de antes.</summary>
+    private async Task ReloadAsync(bool before, IProgress<string>? progress)
+    {
+        if (before == HasFolderIcons || _guard.RunningGame is not null) return;
+        progress?.Report("Atualizando a barra e as pastas...");
+        try
+        {
+            await ExplorerReload.RunAsync();
+        }
+        catch (InvalidOperationException e)
+        {
+            Announced?.Invoke(e.Message, NoticeKind.Warning);
+        }
     }
 
     private SettingChange? Registered() => _changes.Active().FirstOrDefault(c => c.Kind == ChangeKind.Glass);

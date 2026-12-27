@@ -254,7 +254,7 @@ public sealed partial class RecoveryViewModel(AppServices services, IUserInterfa
         {
             await RunAsync("Restaurando os ícones originais...", async _ =>
             {
-                await Task.Run(Services.Icons.Restore);
+                await Services.IconSwitch.RestoreAsync();
                 Ui.Notify("Ícones originais restaurados.", NoticeKind.Success);
             });
             Reload();

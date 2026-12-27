@@ -15,8 +15,13 @@ public sealed partial class IconsViewModel(AppServices services, IUserInterface 
 {
     [ObservableProperty] private IReadOnlyList<IconSample> _icons = [];
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsOn)), NotifyPropertyChangedFor(nameof(HasOthers)), NotifyPropertyChangedFor(nameof(StatusText)), NotifyPropertyChangedFor(nameof(StatusColor))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsOn)), NotifyPropertyChangedFor(nameof(HasOthers)), NotifyPropertyChangedFor(nameof(LacksFolders)), NotifyPropertyChangedFor(nameof(StatusText)), NotifyPropertyChangedFor(nameof(StatusColor))]
     private IconCondition _condition;
+
+    /// <summary>A pasta amarela comum depende do Windows Glass: a página diz quando ela ficou de fora.</summary>
+    public bool LacksFolders => IsOn && !Services.IconSwitch.HasFolders;
+
+    public string FoldersNote => Services.IconSwitch.FoldersNote;
 
     public bool IsOn => Condition != IconCondition.Original;
     public bool HasOthers => Condition == IconCondition.ChangedOutside;
@@ -29,7 +34,12 @@ public sealed partial class IconsViewModel(AppServices services, IUserInterface 
         if (Icons.Count == 0) _ = LoadAsync();
     }
 
-    public void Refresh() => Condition = Services.Icons.Read();
+    public void Refresh()
+    {
+        Condition = Services.Icons.Read();
+        OnPropertyChanged(nameof(LacksFolders));
+        OnPropertyChanged(nameof(FoldersNote));
+    }
 
     [RelayCommand] private Task Toggle() => IsOn ? RestoreAsync() : Apply();
 
@@ -37,7 +47,11 @@ public sealed partial class IconsViewModel(AppServices services, IUserInterface 
     private async Task Apply()
     {
         if (IsSimulation()) return;
-        if (await RunAsync("Trocando os ícones...", _ => Task.Run(Services.Icons.Apply)))
+        if (await RunAsync("Trocando os ícones...", async token =>
+        {
+            using var progress = new UiProgress<string>(text => ProgressText = text);
+            await Services.IconSwitch.ApplyAsync(progress, token);
+        }))
         {
             Services.Journal.RecordAdjustment("Ícones do Windows trocados", "Estilo macOS.");
             Ui.Notify("Ícones trocados. Eles continuam depois de reiniciar o PC.", NoticeKind.Success);
@@ -49,7 +63,11 @@ public sealed partial class IconsViewModel(AppServices services, IUserInterface 
     public async Task RestoreAsync()
     {
         if (IsSimulation()) return;
-        if (await RunAsync("Restaurando os ícones originais...", _ => Task.Run(Services.Icons.Restore))) Ui.Notify("Ícones originais restaurados.", NoticeKind.Success);
+        if (await RunAsync("Restaurando os ícones originais...", async _ =>
+        {
+            using var progress = new UiProgress<string>(text => ProgressText = text);
+            await Services.IconSwitch.RestoreAsync(progress);
+        })) Ui.Notify("Ícones originais restaurados.", NoticeKind.Success);
         Refresh();
     }
 

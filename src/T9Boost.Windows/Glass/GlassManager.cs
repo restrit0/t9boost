@@ -19,7 +19,8 @@ public enum GlassCondition
 /// <summary>Situação lida do motor, nunca presumida a partir das preferências.</summary>
 /// <param name="DockSize">Altura e tamanho dos ícones da barra flutuante, que dependem de um módulo próprio.</param>
 /// <param name="Zoom">Ícones que crescem sob o ponteiro, também com módulo próprio.</param>
-public sealed record GlassReading(GlassCondition Condition, GlassHostKind Host, IReadOnlyDictionary<GlassPart, GlassPartStatus> Parts, GlassPartStatus DockSize = GlassPartStatus.Off, GlassPartStatus Zoom = GlassPartStatus.Off)
+/// <param name="Folders">A pasta comum com o desenho do T9Boost.</param>
+public sealed record GlassReading(GlassCondition Condition, GlassHostKind Host, IReadOnlyDictionary<GlassPart, GlassPartStatus> Parts, GlassPartStatus DockSize = GlassPartStatus.Off, GlassPartStatus Zoom = GlassPartStatus.Off, GlassPartStatus Folders = GlassPartStatus.Off)
 {
     public IReadOnlyList<GlassPart> Unavailable => [.. Parts.Where(p => p.Value is GlassPartStatus.Failed or GlassPartStatus.Incompatible).Select(p => p.Key)];
 }
@@ -31,6 +32,7 @@ public sealed record GlassReading(GlassCondition Condition, GlassHostKind Host, 
 /// <param name="executable">Programa que religa o efeito ao entrar no Windows; nulo para não registrar nada.</param>
 public sealed class GlassManager(string directory, HttpClient http, ElevatedRunner elevated, string? executable)
 {
+    private const string FolderIcons = "folder-icons";
     private const string NotApplied = "Não foi possível aplicar o efeito. Suas configurações foram preservadas.";
     private static readonly TimeSpan ConfirmLimit = TimeSpan.FromSeconds(60), PreparationLimit = TimeSpan.FromMinutes(4), Stability = TimeSpan.FromSeconds(6);
 
@@ -69,7 +71,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
 
         var condition = !state.Active ? GlassCondition.Off : state.Suspended ? GlassCondition.Suspended : parts.ContainsValue(GlassPartStatus.Applied) ? GlassCondition.Active
             : reports.Count > 0 && parts.ContainsValue(GlassPartStatus.WhenOpened) ? GlassCondition.Active : GlassCondition.Interrupted;
-        return new(condition, kind, parts, size, zoom);
+        return new(condition, kind, parts, size, zoom, StatusOf(GlassCatalog.FolderIcons, settings.FolderIcons));
 
         GlassPartStatus StatusOf(GlassModule module, bool wanted) => install is not null && !created.Contains(module.Id) && store.Exists(module.Id) ? GlassPartStatus.UserOwned
             : !state.Active || !wanted ? GlassPartStatus.Off
@@ -203,7 +205,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
             var created = CreatedIn(kind, current, store);
             // Quem já ajusta a altura da barra por conta própria continua com o ajuste dele.
             var resized = !current.Blocked.Contains(GlassCatalog.TaskbarSize.Id) && !IsUsers(GlassCatalog.TaskbarSize);
-            var available = GlassPlan.FromTokens(tokens, resized)!.Where(p => !IsUsers(p.Module)).ToList();
+            var available = Plans(tokens, resized)!.Where(p => !IsUsers(p.Module)).ToList();
             if (available.Count == 0) throw new GlassException("Você já personaliza esses componentes no Windhawk. Nada foi alterado.");
             var wanted = Usable(available, current.Blocked);
             if (wanted.Count == 0) throw new GlassException("O efeito está temporariamente indisponível nesta versão do Windows.");
@@ -224,7 +226,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
                 var offline = !System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable();
                 _state.Update(s => s.Block(failed.Where(f => !(offline && GlassCatalog.IsOptional(f))).Select(f => f.Id)));
                 resized &= !failed.Contains(GlassCatalog.TaskbarSize);
-                var remaining = Usable(GlassPlan.FromTokens(tokens, resized)!.Where(p => !IsUsers(p.Module)), [.. current.Blocked, .. failed.Select(f => f.Id)]);
+                var remaining = Usable(Plans(tokens, resized)!.Where(p => !IsUsers(p.Module)), [.. current.Blocked, .. failed.Select(f => f.Id)]);
                 if (remaining.Count == 0) throw new GlassException(NotApplied);
                 await WriteAsync(kind, install, settings, remaining, progress, cancellation).ConfigureAwait(false);
             }
@@ -269,7 +271,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
                 return;
             }
 
-            if (previous.Active && previous.Host != GlassHostKind.Installed && !previous.Applied.SequenceEqual(failedTokens) && GlassPlan.FromTokens(previous.Applied, !State.Blocked.Contains(GlassCatalog.TaskbarSize.Id)) is { } plans)
+            if (previous.Active && previous.Host != GlassHostKind.Installed && !previous.Applied.SequenceEqual(failedTokens) && Plans(previous.Applied, !State.Blocked.Contains(GlassCatalog.TaskbarSize.Id)) is { } plans)
             {
                 var usable = Usable(plans, State.Blocked);
                 if (usable.Count > 0)
@@ -321,7 +323,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
 
         // Sem o módulo de altura os estilos da barra também mudam: ela é desenhada para a altura do Windows.
         List<GlassModulePlan> Without(IReadOnlyList<GlassModule> missing) => missing.Count == 0 ? plans
-            : [.. (missing.Contains(GlassCatalog.TaskbarSize) ? GlassPlan.FromTokens(TokensFor(settings, kind), resized: false)! : plans).Where(p => !missing.Contains(p.Module) && plans.Any(x => x.Module == p.Module))];
+            : [.. (missing.Contains(GlassCatalog.TaskbarSize) ? Plans(TokensFor(settings, kind), resized: false)! : plans).Where(p => !missing.Contains(p.Module) && plans.Any(x => x.Module == p.Module))];
     }
 
     /// <summary>Grava os módulos pedidos e retira os que o T9Boost criou e não são mais desejados.</summary>
@@ -413,7 +415,19 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
     }
 
     // O Windhawk instalado não acompanha a troca de tema sem administrador: usa o material que serve para os dois.
-    private static IReadOnlyList<string> TokensFor(GlassSettings settings, GlassHostKind kind) => GlassPlan.ToTokens(settings.Level, settings.Parts, kind != GlassHostKind.Installed && WindowsInterface.IsDark, settings.Dock);
+    private static IReadOnlyList<string> TokensFor(GlassSettings settings, GlassHostKind kind) =>
+        [.. GlassPlan.ToTokens(settings.Level, settings.Parts, kind != GlassHostKind.Installed && WindowsInterface.IsDark, settings.Dock), .. settings.FolderIcons && kind != GlassHostKind.Installed ? [FolderIcons] : Array.Empty<string>()];
+
+    /// <summary>O pedido guardado, com a pasta comum. Ela nunca chega ao processo administrativo, que só aceita valores fechados.</summary>
+    private IReadOnlyList<GlassModulePlan>? Plans(IReadOnlyList<string> tokens, bool resized)
+    {
+        var folders = tokens.Count > 0 && tokens[^1] == FolderIcons;
+        var plans = GlassPlan.FromTokens(folders ? [.. tokens.SkipLast(1)] : tokens, resized);
+        return folders && plans is not null && File.Exists(FolderLibrary) ? [.. plans, GlassPlan.FolderIcons(FolderLibrary)] : plans;
+    }
+
+    /// <summary>Montada pela página Ícones. Sem ela, a pasta comum continua a do Windows.</summary>
+    public string FolderLibrary => Path.Combine(directory, "pastas.dll");
 
     private static IReadOnlyList<string> CreatedIn(GlassHostKind kind, GlassState state, IGlassModuleStore store) =>
         [.. (kind == GlassHostKind.Installed ? InstalledGlass.Created : state.Host == kind ? state.Created : []).Where(id => !store.Exists(id) || store.IsOurs(id))];

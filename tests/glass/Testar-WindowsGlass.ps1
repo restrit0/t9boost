@@ -2,7 +2,7 @@
 Ciclo real do Windows Glass: instala, liga, muda, suspende, derruba o Explorador, desfaz e remove, com o Windhawk verdadeiro.
 Altera a aparência e as configurações da máquina. Use somente em máquinas descartáveis, como as do GitHub Actions.
 #>
-param([Parameter(Mandatory)] [string] $Publicado, [switch] $MostrarFotos, [switch] $SomenteZoom)
+param([Parameter(Mandatory)] [string] $Publicado, [switch] $MostrarFotos)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if ($env:CI -ne 'true') { throw 'Execute somente em uma máquina descartável (CI=true).' }
@@ -103,8 +103,6 @@ New-Item -ItemType Directory -Force "$saida\Meus arquivos\Projetos", "$saida\Meu
 1..12 | ForEach-Object { Set-Content "$saida\Meus arquivos\arquivo $_.txt" ('x' * 900 * $_) }
 AbrirPasta; Foto 'original-explorador'
 
-# Atalho para acertar o zoom sem esperar o ciclo inteiro. A publicação não o usa.
-if ($SomenteZoom) { Etapa 'zoom' 'C:\t9-glass-dados' 420; MostrarFotos; throw 'Só o zoom foi conferido.' }
 Etapa 'completo' 'C:\t9-glass-dados' 1500
 
 '== Usuário comum'

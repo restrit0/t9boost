@@ -19,7 +19,7 @@ internal sealed partial class GlassSelfTest
             var reading = await _manager.ApplyAsync(_settings with { Dock = dock }, null, default).ConfigureAwait(false);
             ExpectActive(reading, name);
             Check(reading.Zoom == (dock.Zoom > 0 ? GlassPartStatus.Applied : GlassPartStatus.Off), $"{name}: situação real do zoom ({reading.Zoom})");
-            Point(5, 5);
+            await LeaveAsync().ConfigureAwait(false);
             await Task.Delay(1500).ConfigureAwait(false);
             WindowInterop.GetWindowRect(FindWindow("Shell_TrayWnd", null), out var bar);
             var rest = Button();
@@ -31,20 +31,21 @@ internal sealed partial class GlassSelfTest
             var changed = Enumerable.Range(0, before.Length).Where(i => Differs(before[i], after[i])).ToList();
             _measures[name + "_zoom"] = $"parado {rest.Width:0}x{rest.Height:0}, sob o ponteiro {grown.Width:0}x{grown.Height:0}; barra {bar.Top}-{bar.Bottom}, desenho mudou em {(changed.Count == 0 ? "nada" : $"{bar.Top + changed[0]}-{bar.Top + changed[^1]}")}; ponteiro {pointer.X},{pointer.Y} sobre {ProcessOf(WindowFromPoint(pointer))}, botão em {rest.Left:0},{rest.Top:0}";
             await PhotoAsync(name).ConfigureAwait(false);
+            // Pela largura: a altura que o Windows informa é cortada na borda da barra.
             if (dock.Zoom > 0)
             {
-                Check(grown.Height > rest.Height * 1.1, $"{name}: o ícone cresce sob o ponteiro ({rest.Height:0} para {grown.Height:0})");
+                Check(grown.Width > rest.Width * 1.1, $"{name}: o ícone cresce sob o ponteiro ({rest.Width:0} para {grown.Width:0})");
                 await ConsumptionAsync(name, rest).ConfigureAwait(false);
             }
             else
             {
-                Check(Math.Abs(grown.Height - rest.Height) < 1, $"{name}: desligado, o ícone não cresce");
+                Check(Math.Abs(grown.Width - rest.Width) < 1, $"{name}: desligado, o ícone não cresce");
             }
 
-            Point(5, 5);
+            await LeaveAsync().ConfigureAwait(false);
             await Task.Delay(1500).ConfigureAwait(false);
             var back = Button();
-            Check(Math.Abs(back.Height - rest.Height) < 1 && Math.Abs(back.Left - rest.Left) < 2, $"{name}: volta ao tamanho de antes ({rest.Height:0} e {back.Height:0})");
+            Check(Math.Abs(back.Width - rest.Width) < 1 && Math.Abs(back.Left - rest.Left) < 2, $"{name}: volta ao tamanho de antes ({rest.Width:0} e {back.Width:0})");
         }
     }
 
@@ -60,7 +61,7 @@ internal sealed partial class GlassSelfTest
         }
 
         var moving = ExplorerTime();
-        Point(5, 5);
+        await LeaveAsync().ConfigureAwait(false);
         await Task.Delay(2000).ConfigureAwait(false);
         var left = ExplorerTime();
         await Task.Delay(5000).ConfigureAwait(false);
@@ -88,6 +89,20 @@ internal sealed partial class GlassSelfTest
     {
         SetCursorPos(x - 1, y);
         mouse_event(0x0001, 1, 0, 0, 0);
+    }
+
+    /// <summary>Sai da barra para cima, passo a passo, como a mão faria. Um salto de uma ponta à outra não existe em um mouse.</summary>
+    private static async Task LeaveAsync()
+    {
+        GetCursorPos(out var from);
+        for (var i = 0; i < 25; i++)
+        {
+            mouse_event(0x0001, 0, -8, 0, 0);
+            await Task.Delay(12).ConfigureAwait(false);
+        }
+
+        Point(Math.Max(5, from.X), 5);
+        await Task.Delay(200).ConfigureAwait(false);
     }
 
     /// <summary>O primeiro programa da barra.</summary>

@@ -436,7 +436,7 @@
                                 </StackPanel>
                             </Border>
                         </StackPanel>
-                        <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Um clique troca todos, outro devolve os originais. É o próprio Windows que mostra os ícones: nada fica aberto por causa deles." />
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Um clique troca todos, outro devolve os originais. A barra do Windows some por alguns segundos e volta: é o Explorador recarregando os ícones." />
                     </StackPanel>
                 </DockPanel>
                 <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Busy}" />
@@ -444,6 +444,7 @@
                     <TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" c:Tint.Foreground="Warn" Text="Outro programa trocou parte dos ícones." />
                     <Button Style="{StaticResource Link}" Content="Trocar todos de novo" Command="{Binding ApplyCommand}" IsEnabled="{Binding IsIdle}" />
                 </StackPanel>
+                <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0" c:Tint.Foreground="Warn" Visibility="{Binding LacksFolders, Converter={StaticResource Show}}" Text="{Binding FoldersNote}" />
                 <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                     <ItemsControl ItemsSource="{Binding Icons}" Focusable="False">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>

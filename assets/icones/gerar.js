@@ -29,14 +29,13 @@ const simbolos = {
 };
 const simbolo = (nome, x, y, escala, cor, extra = '') => `<g transform="translate(${x} ${y}) scale(${escala})" color="${cor}" ${extra}>${simbolos[nome]}</g>`;
 
-const pasta = (nome, cheia) => s => {
+const pasta = nome => s => {
   const mini = s < 32;
   return `<defs>${comum}${grad('tras', ['#3d9bea', '#2a80d6'])}${grad('frente', ['#8fd0fd', '#4fa9f3', '#3c97ea'])}${sombra(s, '#0b2f5c')}</defs>
   <g filter="url(#sombra)">
     <path d="M30 46 H92 C101 46 105 49 111 55 L119 63 C122 66 126 67 131 67 H226 C238 67 246 75 246 87 V196 C246 208 238 216 226 216 H30 C18 216 10 208 10 196 V66 C10 54 18 46 30 46Z" fill="url(#tras)"/>
-    ${cheia ? '<path d="M36 74 H220 V130 H36Z" fill="#fff"/><path d="M36 74 H220 V82 H36Z" fill="#dce9f7"/>' : ''}
-    <path d="M30 ${cheia ? 94 : 84} H226 C238 ${cheia ? 94 : 84} 246 ${cheia ? 102 : 92} 246 ${cheia ? 114 : 104} V196 C246 208 238 216 226 216 H30 C18 216 10 208 10 196 V${cheia ? 114 : 104} C10 ${cheia ? 102 : 92} 18 ${cheia ? 94 : 84} 30 ${cheia ? 94 : 84}Z" fill="url(#frente)"/>
-    ${mini ? '' : `<path d="M14 ${cheia ? 113 : 103} C14 ${cheia ? 103 : 93} 21 ${cheia ? 97 : 87} 30 ${cheia ? 97 : 87} H226 C235 ${cheia ? 97 : 87} 242 ${cheia ? 103 : 93} 242 ${cheia ? 113 : 103}" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3"/>`}
+    <path d="M30 84 H226 C238 84 246 92 246 104 V196 C246 208 238 216 226 216 H30 C18 216 10 208 10 196 V104 C10 92 18 84 30 84Z" fill="url(#frente)"/>
+    ${mini ? '' : `<path d="M14 103 C14 93 21 87 30 87 H226 C235 87 242 93 242 103" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3"/>`}
   </g>
   ${nome ? (mini ? simbolo(nome, 128, 151, 1.12, '#0f4f96') : simbolo(nome, 128, 152, .86, '#ffffff', 'opacity=".55" transform-origin="0 0"').replace('translate(128 152)', 'translate(128 154.5)') + simbolo(nome, 128, 152, .86, '#1b66b5')) : ''}`;
 };
@@ -79,7 +78,7 @@ const globo = s => `<g fill="none" stroke="#fff" stroke-width="${s < 32 ? 15 : 9
 const pessoa = () => '<circle cx="128" cy="98" r="35" fill="#fff"/><path d="M62 194 C62 156 92 142 128 142 C164 142 194 156 194 194 C194 200 190 203 184 203 H72 C66 203 62 200 62 194Z" fill="#fff"/>';
 
 const icones = {
-  'pasta': pasta(), 'pasta-cheia': pasta(null, true), 'area-de-trabalho': pasta('mesa'), 'documentos': pasta('documento'), 'downloads': pasta('baixar'), 'imagens': pasta('imagem'), 'musicas': pasta('musica'), 'videos': pasta('video'),
+  'pasta': pasta(), 'area-de-trabalho': pasta('mesa'), 'documentos': pasta('documento'), 'downloads': pasta('baixar'), 'imagens': pasta('imagem'), 'musicas': pasta('musica'), 'videos': pasta('video'),
   'computador': computador, 'disco': disco(false, false), 'disco-sistema': disco(false, true), 'disco-externo': disco(true, false), 'lixeira': lixeira(false), 'lixeira-cheia': lixeira(true),
   'usuario': azulejo(['#b7c3d3', '#76879d'], pessoa), 'rede': azulejo(['#5cc3ff', '#1d6fe8'], globo), 'painel': azulejo(['#a3acb9', '#59636f'], s => simbolo('engrenagem', 128, 126, s < 32 ? 1.6 : 1.45, '#fff')), 'inicio': azulejo(['#62c8ff', '#1f7ff0'], s => simbolo('casa', 128, 124, s < 32 ? 1.55 : 1.3, '#fff')),
   'arquivo': folha('linhas', ['#c5cdd8', '#a9b4c2']), 'texto': folha('linhas', ['#7f8b9b', '#66727f'], 'TXT'), 'configuracao': folha('engrenagem', ['#8a95a5', '#66727f']), 'comandos': folha('terminal', ['#4a5563', '#2c343f']), 'sistema': folha('cubos', ['#8a95a5', '#7a8796']),

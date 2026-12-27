@@ -39,6 +39,14 @@ public static class GlassPlan
         return [.. GlassCatalog.Modules.Where(m => m.Parts.Any(chosen.Contains) && (m != GlassCatalog.TaskbarSize || resized) && (m != GlassCatalog.TaskbarZoom || dock is { Zoom: > 0 })).Select(m => new GlassModulePlan(m, Settings(m, level, chosen, dark, dock, resized)))];
     }
 
+    /// <summary>A pasta comum trocada: só os ícones da biblioteca do Windows em que ela mora, e sem a prévia do conteúdo por cima.</summary>
+    /// <param name="library">Biblioteca só de ícones montada pelo T9Boost.</param>
+    public static GlassModulePlan FolderIcons(string library) => new(GlassCatalog.FolderIcons,
+    [
+        new("iconTheme", ""), new("disableThumbnails", "1", IsNumber: true), new("allResourceRedirect", "0", IsNumber: true),
+        new("redirectionResourcePaths[0].original", @"%SystemRoot%\System32\imageres.dll"), new("redirectionResourcePaths[0].redirect", library),
+    ]);
+
     /// <summary>Material do Explorador quando ele não acompanha a barra. No nível leve é o papel de parede desfocado uma única vez, sem desfoque ao vivo.</summary>
     // No tema claro, o acrílico escurece sobre janelas escuras e apaga os textos secundários: só no nível mais forte, com aviso.
     public static string ExplorerMaterial(GlassLevel level, bool dark) => (level, dark) switch
@@ -96,7 +104,7 @@ public static class GlassPlan
             SetNumber("SpacingFactor", 50);
             SetNumber("FocusDuration", 150);
             SetNumber("LerpSpeed", 30);
-            SetNumber("DisableBounce", 1); // Com o ponteiro parado, nada se mexe e nada é redesenhado à toa.
+            SetNumber("DisableBounce", 1); // Com o ponteiro parado sobre a barra, os ícones não ficam pulando.
             foreach (var (name, value) in new[] { ("BounceDelay", 500), ("MirrorForTopTaskbar", 0), ("DisableVerticalBounce", 0), ("TaskbarLabelsMode", 0), ("ExcludeSystemButtonsMode", 0) }) SetNumber(name, value);
             return settings;
         }

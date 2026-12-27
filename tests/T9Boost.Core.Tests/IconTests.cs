@@ -162,7 +162,7 @@ public sealed class IconTests : IDisposable
     {
         var folder = Path.Combine(Root(), "src", "T9Boost.App", "Assets", "Icones");
         var source = File.ReadAllBytes(Path.Combine(folder, "pasta.ico"));
-        var library = IconLibrary.Build(new Dictionary<int, byte[]> { [3] = source, [4] = File.ReadAllBytes(Path.Combine(folder, "pasta-cheia.ico")) }, arm64);
+        var library = IconLibrary.Build(new Dictionary<int, byte[]> { [3] = source, [4] = File.ReadAllBytes(Path.Combine(folder, "documentos.ico")) }, arm64);
         using var reader = new System.Reflection.PortableExecutable.PEReader(new MemoryStream(library));
         var headers = reader.PEHeaders;
         Assert.True(headers.IsDll && headers.PEHeader!.AddressOfEntryPoint == 0 && headers.PEHeader.ImportTableDirectory.Size == 0);

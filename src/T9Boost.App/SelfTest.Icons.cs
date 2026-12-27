@@ -36,13 +36,13 @@ internal sealed partial class SelfTest
             ("Documentos", "shell:Personal", "documentos"), ("Downloads", "shell:Downloads", "downloads"), ("Imagens", "shell:My Pictures", "imagens"), ("Músicas", "shell:My Music", "musicas"), ("Vídeos", "shell:My Video", "videos"),
             ("texto", Path.Combine(folder, "nota.txt"), "texto"), ("configuração", Path.Combine(folder, "ajuste.ini"), "configuracao"), ("compactado", Path.Combine(folder, "pacote.zip"), "compactado"),
         };
-        var before = places.ToDictionary(p => p.Name, p => Shown(p.Path));
+        var before = await ShownAsync();
 
         await icons.ToggleCommand.ExecuteAsync(null);
         Expect(icons is { IsOn: true, Condition: IconCondition.Applied }, "Os ícones não foram trocados: " + icons.Condition);
         await Task.Delay(1500);
         Capture("icones-2-trocados");
-        var now = places.ToDictionary(p => p.Name, p => Shown(p.Path));
+        var now = await ShownAsync();
         foreach (var (name, _, icon) in places)
         {
             Expect(!Same(before[name], now[name]), $"O Windows ainda mostra o ícone antigo: {name}.");
@@ -54,8 +54,27 @@ internal sealed partial class SelfTest
         await icons.ToggleCommand.ExecuteAsync(null);
         Expect(icons is { IsOn: false }, "Os ícones originais não voltaram.");
         await Task.Delay(1500);
-        foreach (var (name, path, _) in places) Expect(Same(before[name], Shown(path)), $"O ícone original não voltou: {name}.");
+        var after = await ShownAsync();
+        foreach (var (name, _, _) in places) Expect(Same(before[name], after[name]), $"O ícone original não voltou: {name}.");
         page.SetTabCommand.Execute("Glass");
+
+        // Em um processo novo, como um programa aberto depois da troca: cada processo guarda os ícones que já viu.
+        async Task<Dictionary<string, byte[]>> ShownAsync()
+        {
+            var file = Path.Combine(output, "icones-vistos.json");
+            await File.WriteAllTextAsync(file, System.Text.Json.JsonSerializer.Serialize(places.ToDictionary(p => p.Name, p => p.Path)));
+            using (var reader = System.Diagnostics.Process.Start(Environment.ProcessPath!, ["--autoteste-icones", file])) await reader.WaitForExitAsync();
+            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, byte[]>>(await File.ReadAllTextAsync(file))!;
+        }
+    }
+
+    /// <summary>Troca cada caminho do arquivo pela imagem que o Windows entrega para ele.</summary>
+    internal static int WriteShownIcons(string file)
+    {
+        if (Environment.GetEnvironmentVariable("CI") != "true") return 87;
+        var paths = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))!;
+        File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(paths.ToDictionary(p => p.Key, p => Shown(p.Value))));
+        return 0;
     }
 
     /// <summary>O ícone de 48 pixels que o Explorador usa, pela mesma função dele.</summary>
