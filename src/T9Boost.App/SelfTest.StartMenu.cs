@@ -10,7 +10,7 @@ namespace T9Boost.App;
 
 /// <summary>
 /// Os cinco menus com a tecla Windows, o mouse e o teclado de verdade: cada um abre no lugar do original, pesquisa, fecha e troca, e o
-/// original volta a responder quando deve. As opções de energia nunca são acionadas aqui.
+/// original volta a responder quando deve. As opções de energia nunca são acionadas aqui. É a parte "menu" do pipeline.
 /// </summary>
 internal sealed partial class SelfTest
 {
