@@ -65,7 +65,7 @@ internal sealed partial class GlassSelfTest
         await _manager.RemoveAsync().ConfigureAwait(false);
     }
 
-    /// <summary>Com ícones grandes, quantos pontos da foto da tela têm o amarelo do Windows e o azul do T9Boost.</summary>
+    /// <summary>Com ícones grandes, quantos pontos da área das pastas, na foto da tela, têm o amarelo do Windows e o azul do T9Boost.</summary>
     /// <param name="ready">Logo depois de recarregar, o Explorador ainda está desenhando: fotografa de novo até isto valer, no máximo quatro vezes.</param>
     private async Task<(int Yellow, int Blue)> FolderColorsAsync(string folder, string photo, Func<(int Yellow, int Blue), bool> ready)
     {
@@ -95,7 +95,9 @@ internal sealed partial class GlassSelfTest
     private static (int Yellow, int Blue) Colors(string photo)
     {
         using var file = File.OpenRead(photo);
-        var image = new FormatConvertedBitmap(BitmapDecoder.Create(file, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0], PixelFormats.Bgr32, null, 0);
+        // Só onde ficam as pastas: a coluna da esquerda, a barra de vidro e o papel de parede também têm azul.
+        var area = new CroppedBitmap(BitmapDecoder.Create(file, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0], new(290, 215, 710, 425));
+        var image = new FormatConvertedBitmap(area, PixelFormats.Bgr32, null, 0);
         var pixels = new byte[image.PixelWidth * image.PixelHeight * 4];
         image.CopyPixels(pixels, image.PixelWidth * 4, 0);
         var (yellow, blue) = (0, 0);

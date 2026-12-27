@@ -36,6 +36,7 @@ internal sealed partial class SelfTest
             ("texto", Path.Combine(folder, "nota.txt"), "texto"), ("configuração", Path.Combine(folder, "ajuste.ini"), "configuracao"), ("compactado", Path.Combine(folder, "pacote.zip"), "compactado"),
         };
         var before = await ShownAsync();
+        var trash = Trash();
 
         await icons.ToggleCommand.ExecuteAsync(null);
         Expect(icons is { IsOn: true, Condition: IconCondition.Applied }, "Os ícones não foram trocados: " + icons.Condition);
@@ -54,8 +55,20 @@ internal sealed partial class SelfTest
         Expect(icons is { IsOn: false }, "Os ícones originais não voltaram.");
         await Task.Delay(1500);
         var after = await ShownAsync();
-        foreach (var (name, _, _) in places) Expect(Same(before[name], after[name]), $"O ícone original não voltou: {name}.");
+        foreach (var (name, _, _) in places.Where(p => p.Name != "Lixeira")) Expect(Same(before[name], after[name]), $"O ícone original não voltou: {name}.");
+        // O Windows troca o valor em uso entre vazia e cheia quando o Explorador recarrega: vale o par original, e o desenho não pode ser o nosso.
+        var (returned, seen) = (Trash(), after["Lixeira"]);
+        var ours = new[] { IconCatalog.TrashEmpty, IconCatalog.TrashFull }.Min(i => Distance(seen, Drawn(i)));
+        Expect(returned.Empty == trash.Empty && returned.Full == trash.Full && (returned.Now == trash.Now || returned.Now == trash.Empty || returned.Now == trash.Full) && !Same(now["Lixeira"], seen) && (ours > 12 || Same(before["Lixeira"], seen)),
+            $"O ícone original não voltou: Lixeira (de {trash} para {returned}, distância {ours:0.0}).");
         page.SetTabCommand.Execute("Glass");
+
+        static (string? Now, string? Empty, string? Full) Trash()
+        {
+            var system = new Windows.Icons.WindowsIconSystem();
+            string? Text(string name) => system.Read(new(IconCatalog.Objects + IconCatalog.Trash + @"\DefaultIcon", name))?.Text;
+            return (Text(""), Text("empty"), Text("full"));
+        }
 
         // Em um processo novo, como um programa aberto depois da troca: cada processo guarda os ícones que já viu.
         async Task<Dictionary<string, byte[]>> ShownAsync()
