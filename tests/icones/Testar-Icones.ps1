@@ -90,7 +90,7 @@ if ($Mecanismos) {
     $vista = 'C:\t9-vista'; 1..6 | ForEach-Object { New-Item "$vista\Pasta $_" -ItemType Directory -Force | Out-Null }; 'a' | Set-Content "$vista\Pasta 1\a.txt"
     Add-Type -AssemblyName System.Windows.Forms
     function Fotografar($nome, $modo) {
-        $casca = New-Object -ComObject Shell.Application; $casca.Open($vista); Start-Sleep 3
+        $casca = New-Object -ComObject Shell.Application; $casca.MinimizeAll(); Start-Sleep 1; $casca.Open($vista); Start-Sleep 3
         $janela = $casca.Windows() | Where-Object { $_.LocationURL -like '*t9-vista*' } | Select-Object -First 1
         if (-not $janela) { "  $nome : sem janela"; return }
         $janela.Document.CurrentViewMode = $modo[0]; $janela.Document.IconSize = $modo[1]; Start-Sleep 3
@@ -104,9 +104,11 @@ if ($Mecanismos) {
     $rosa = "$pasta\rosa.ico"; CriarIcone $rosa ([Drawing.Color]::FromArgb(255, 255, 0, 220))
     $formas = [ordered]@{
         'original' = { }
+        'usuario Classes Directory e Folder' = { foreach ($v in 'Directory', 'Folder') { Gravar "$classes\$v\DefaultIcon" "$rosa,0" } }
         'usuario Shell Icons' = { foreach ($v in '3', '4') { Gravar "$explorador\Shell Icons" "$rosa,0" $v } }
         'maquina Shell Icons' = { Remove-Item "$explorador\Shell Icons" -Recurse; foreach ($v in '3', '4') { Gravar $maquina "$rosa,0" $v } }
     }
-    foreach ($forma in $formas.Keys) { $forma; & $formas[$forma]; Renovar; Fotografar 'detalhes 16' @(4, 16); Fotografar 'grandes 96' @(1, 96) }
+    $itens | Where-Object { $_ -match '^pasta' } | Set-Content "$pasta\lista.txt" -Encoding utf8
+    foreach ($forma in $formas.Keys) { $forma; & $formas[$forma]; Renovar; Fotografar 'detalhes 16' @(4, 16); Fotografar 'grandes 96' @(1, 96); "  pedido ao sistema: $((Ler).Values -join ', ')" }
     throw 'Mecanismos medidos. O ciclo do Windows Glass não precisa rodar nesta medição.'
 }
