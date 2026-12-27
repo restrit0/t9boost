@@ -39,13 +39,13 @@ public static class GlassPlan
         return [.. GlassCatalog.Modules.Where(m => m.Parts.Any(chosen.Contains) && (m != GlassCatalog.TaskbarSize || resized) && (m != GlassCatalog.TaskbarZoom || dock is { Zoom: > 0 })).Select(m => new GlassModulePlan(m, Settings(m, level, chosen, dark, dock, resized)))];
     }
 
-    public static string Thumbnails { get; set; } = "1";
+    public static string All { get; set; } = "0";
 
     /// <summary>A pasta comum trocada: só os ícones da biblioteca do Windows em que ela mora, e sem a prévia do conteúdo por cima.</summary>
     /// <param name="library">Biblioteca só de ícones montada pelo T9Boost.</param>
     public static GlassModulePlan FolderIcons(string library) => new(GlassCatalog.FolderIcons,
     [
-        new("iconTheme", ""), new("disableThumbnails", Thumbnails, IsNumber: true), new("allResourceRedirect", "0", IsNumber: true),
+        new("iconTheme", ""), new("disableThumbnails", "1", IsNumber: true), new("allResourceRedirect", All, IsNumber: true),
         new("redirectionResourcePaths[0].original", @"%SystemRoot%\System32\imageres.dll"), new("redirectionResourcePaths[0].redirect", library),
     ]);
 

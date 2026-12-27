@@ -31,25 +31,27 @@ internal sealed partial class GlassSelfTest
         var ownBefore = await FolderColorsAsync(profile).ConfigureAwait(false);
         await PhotoAsync("barra-pastas-pessoais-original").ConfigureAwait(false);
 
-        // SONDA
-        const string logoKey = @"Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\Bags\AllFolders\Shell";
-        var drawing = Path.Combine(output, "sonda.ico");
-        await using (var target = File.Create(drawing)) await using (var source = AppServices.OpenIcon("pasta")) await source.CopyToAsync(target).ConfigureAwait(false);
+        // SONDA: de que recurso sai a pasta que o Windows desenha por baixo da prévia.
         icons.Apply();
-        foreach (var (probe, module, logo) in new[] { ("1-logo-ico", false, drawing), ("2-modulo-logo-ico", true, drawing), ("3-modulo-logo-nenhum", true, @"C:\nenhum") })
+        static byte[] Art(string name) { using var source = AppServices.OpenIcon(name); using var copy = new MemoryStream(); source.CopyTo(copy); return copy.ToArray(); }
+        var folders = Core.Icons.IconCatalog.FolderResources.ToDictionary(f => f.Number, f => Art(f.Icon));
+        var everything = Enumerable.Range(1, 420).ToDictionary(n => n, n => folders.GetValueOrDefault(n) ?? Art(n switch { 5 => "lixeira", 6 => "video", 1 or 2 => "audio", < 60 => "rede", < 120 => "texto", _ => "disco" }));
+        var original1 = await File.ReadAllBytesAsync(_manager.FolderLibrary).ConfigureAwait(false);
+        foreach (var (probe, all) in new[] { ("1-icones", "0"), ("2-tudo", "1") })
         {
-            Probe = true;
-            using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(logoKey)) key.SetValue("Logo", logo);
-            await _manager.ApplyAsync(_settings with { FolderIcons = module }, null, default).ConfigureAwait(false);
+            GlassPlan.All = all;
+            await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false);
+            await File.WriteAllBytesAsync(_manager.FolderLibrary, Core.Icons.IconLibrary.Build(everything)).ConfigureAwait(false);
+            await _manager.ApplyAsync(_settings with { FolderIcons = true }, null, default).ConfigureAwait(false);
             await ExplorerReload.RunAsync(folderPreviews: true).ConfigureAwait(false);
             await Task.Delay(3000).ConfigureAwait(false);
             _measures["sonda_" + probe] = (await FolderColorsAsync(folder).ConfigureAwait(false)).ToString();
             await PhotoAsync("barra-sonda-" + probe).ConfigureAwait(false);
         }
 
-        using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(logoKey)) key.DeleteValue("Logo");
-        Probe = false;
+        GlassPlan.All = "0";
         await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false);
+        await File.WriteAllBytesAsync(_manager.FolderLibrary, original1).ConfigureAwait(false);
 
         icons.Apply();
         var reading = await _manager.ApplyAsync(_settings with { FolderIcons = true }, null, default).ConfigureAwait(false);
@@ -83,8 +85,6 @@ internal sealed partial class GlassSelfTest
         ExpectActive(_manager.Read(_settings), "o Windows Glass continua depois das duas trocas");
         await _manager.RemoveAsync().ConfigureAwait(false);
     }
-
-    internal static bool Probe { set => GlassPlan.Thumbnails = value ? "0" : "1"; }
 
     /// <summary>Com ícones grandes, quantos pontos da janela têm o amarelo do Windows e o azul do T9Boost.</summary>
     private static async Task<(int Yellow, int Blue)> FolderColorsAsync(string folder)
