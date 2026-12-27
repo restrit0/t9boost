@@ -174,7 +174,7 @@ public sealed class GlassService : IDisposable
         progress?.Report("Atualizando a barra e as pastas...");
         try
         {
-            await ExplorerReload.RunAsync();
+            await ExplorerReload.RunAsync(folderPreviews: HasFolderIcons);
         }
         catch (InvalidOperationException e)
         {

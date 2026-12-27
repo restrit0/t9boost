@@ -49,7 +49,7 @@ public sealed class IconService(IconManager icons, GlassService glass, SettingsS
         }
 
         progress?.Report("Atualizando a barra e as pastas...");
-        await ExplorerReload.RunAsync().ConfigureAwait(false);
+        await ExplorerReload.RunAsync(folderPreviews: false).ConfigureAwait(false);
     }
 
     private void CheckMoment()

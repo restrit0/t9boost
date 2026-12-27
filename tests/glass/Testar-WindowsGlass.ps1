@@ -103,6 +103,9 @@ New-Item -ItemType Directory -Force "$saida\Meus arquivos\Projetos", "$saida\Meu
 1..12 | ForEach-Object { Set-Content "$saida\Meus arquivos\arquivo $_.txt" ('x' * 900 * $_) }
 AbrirPasta; Foto 'original-explorador'
 
+# Primeiro e sozinha: é curta e recarrega o Explorador. Reprovada, não há por que esperar o ciclo inteiro.
+Etapa 'icones' 'C:\t9-glass-icones' 420
+if ($falhas) { Get-Content C:\t9-glass-*\logs\* -Tail 40 -ErrorAction SilentlyContinue; MostrarFotos; throw 'Ícones das pastas reprovados.' }
 Etapa 'completo' 'C:\t9-glass-dados' 1500
 
 '== Usuário comum'

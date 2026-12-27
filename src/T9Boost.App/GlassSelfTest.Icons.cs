@@ -24,10 +24,10 @@ internal sealed partial class GlassSelfTest
         ExpectActive(reading, "ícones das pastas");
         Check(reading.Folders == GlassPartStatus.Applied && File.Exists(_manager.FolderLibrary), $"ícones das pastas: entregues ao Explorador ({reading.Folders})");
         var clock = Stopwatch.StartNew();
-        var alone = await ExplorerReload.RunAsync().ConfigureAwait(false);
+        var back = await ExplorerReload.RunAsync(folderPreviews: true).ConfigureAwait(false);
         _measures["explorador_recarregado_s"] = Math.Round(clock.Elapsed.TotalSeconds, 1);
+        Check(back && clock.Elapsed < TimeSpan.FromSeconds(10), $"a barra volta logo depois de recarregar ({clock.Elapsed.TotalSeconds:0.0} s)");
         await Task.Delay(3000).ConfigureAwait(false);
-        Check(alone, "o Windows reabre o Explorador sozinho");
         Check(VisibleFolder() != 0, "a pasta que estava aberta é reaberta");
         var changed = await FolderColorsAsync(folder).ConfigureAwait(false);
         Check(changed.Yellow < before.Yellow / 4 && changed.Blue > before.Blue + (before.Yellow / 3), $"a pasta comum é a do T9Boost ({before} para {changed})");
@@ -37,11 +37,15 @@ internal sealed partial class GlassSelfTest
         icons.Restore();
         reading = await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false);
         Check(reading.Folders == GlassPartStatus.Off, "ícones das pastas: módulo retirado");
-        await ExplorerReload.RunAsync().ConfigureAwait(false);
+        Check(await ExplorerReload.RunAsync(folderPreviews: false).ConfigureAwait(false), "a barra volta depois de devolver os originais");
         await Task.Delay(3000).ConfigureAwait(false);
-        var back = await FolderColorsAsync(folder).ConfigureAwait(false);
-        Check(back.Yellow > before.Yellow * 3 / 4 && back.Blue < before.Blue + (before.Yellow / 6), $"a pasta comum volta a ser a do Windows ({before} e {back})");
+        var original = await FolderColorsAsync(folder).ConfigureAwait(false);
+        Check(original.Yellow > before.Yellow * 3 / 4 && original.Blue < before.Blue + (before.Yellow / 6), $"a pasta comum volta a ser a do Windows ({before} e {original})");
         CloseFolders();
+        await Task.Delay(5000).ConfigureAwait(false);
+        Check(FindWindow("Shell_TrayWnd", null) != 0 && Buttons().Contains("StartButton"), "a barra continua inteira depois das duas trocas");
+        ExpectActive(_manager.Read(_settings), "o Windows Glass continua depois das duas trocas");
+        await _manager.RemoveAsync().ConfigureAwait(false);
     }
 
     /// <summary>Com ícones grandes, quantos pontos da janela têm o amarelo do Windows e o azul do T9Boost.</summary>
@@ -61,14 +65,18 @@ internal sealed partial class GlassSelfTest
             window.Document.IconSize = 96;
         }
 
-        await Task.Delay(2500).ConfigureAwait(false);
-        if (VisibleFolder() is not 0 and var visible && WindowInterop.GetWindowRect(visible, out var area))
+        // Espera os ícones aparecerem: logo depois de recarregar, o Explorador ainda está desenhando cada um.
+        (int Yellow, int Blue) last = (0, 0);
+        for (var i = 0; i < 12; i++)
         {
+            await Task.Delay(1500).ConfigureAwait(false);
+            if (VisibleFolder() is not (not 0 and var visible) || !WindowInterop.GetWindowRect(visible, out var area)) continue;
             var counts = ScreenPixels.Count(area.Left, area.Top, area.Right, area.Bottom, (r, g, b) => r > 235 && g is > 175 and < 236 && b < 170, (r, g, b) => b > 215 && g is > 125 and < 215 && r < 150);
-            return (counts[0], counts[1]);
+            if (last == (counts[0], counts[1]) && counts[0] + counts[1] > 5000) break;
+            last = (counts[0], counts[1]);
         }
 
-        return (0, 0);
+        return last;
     }
 
     private static void CloseFolders()
