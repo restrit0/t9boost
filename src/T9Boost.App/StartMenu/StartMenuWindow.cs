@@ -29,7 +29,7 @@ namespace T9Boost.App.StartMenu;
 internal sealed partial class StartMenuWindow : Window
 {
     private const int Gap = 12, BlurAmount = 30;
-    private const double OpenMs = 340, CloseMs = 190, Smallest = 0.86, SmallestFull = 0.92, Leaving = 0.95, Below = 190, BelowFull = 60, Appearing = 0.6, SwapMs = 120;
+    private const double OpenMs = 340, CloseMs = 190, Smallest = 0.86, SmallestFull = 0.92, Leaving = 0.95, Below = 190, BelowFull = 60, Appearing = 0.6;
     private static readonly string[] Glasses = ["MenuGlass", "MenuDark", "MenuPanel"];
     private static readonly Curve Even = new(0, 0, 1, 1);
 
@@ -48,8 +48,6 @@ internal sealed partial class StartMenuWindow : Window
     private double _origin = double.NaN;
     private (double Scale, double Opacity, double Drop) _at = (1, 0, 0);
     private bool _moving, _closing, _filming, _hasFilm = true, _hasBlur;
-    private readonly Stopwatch _swap = new();
-    private int _framesLeft;
     private readonly DispatcherTimer _end = new(DispatcherPriority.Send);
     private Brush? _behind, _groundOf;
     private (int Width, int Height, double Radius) _groundSize;
@@ -257,7 +255,6 @@ internal sealed partial class StartMenuWindow : Window
     /// <summary>A janela inteira, no lugar e no tamanho finais.</summary>
     private void Expose()
     {
-        Forget();
         (_grow.ScaleX, _grow.ScaleY, _rise.Y) = (1, 1, 0);
         (_stage.Opacity, _view.Opacity, _stage.Background) = (1, 1, _behind);
     }
@@ -303,27 +300,17 @@ internal sealed partial class StartMenuWindow : Window
     }
 
     /// <summary>
-    /// A janela de verdade volta a aparecer, igual e no mesmo lugar da imagem. A imagem só sai depois que a janela já está na tela, e aos poucos:
-    /// nunca há um instante sem nenhuma das duas. O Windows não avisa quando a janela foi desenhada, e em tela cheia isso demora mais: contar só
-    /// os quadros pedidos deixava o papel de parede sozinho por um instante. Em tela cheia a janela cobre a imagem, e a espera não aparece.
+    /// A janela de verdade, já com o conteúdo de volta, toma o lugar da imagem. O Windows não avisa quando uma janela transparente foi
+    /// desenhada, mas o WPF, ao receber o tamanho dela, desenha na hora e só volta depois de entregar a imagem. Contar quadros ou esperar um tempo
+    /// deixava o papel de parede sozinho por um instante ou o menu desenhado duas vezes, mais claro.
     /// </summary>
-    private void EndFilm()
+    private void Swap()
     {
-        _end.Stop();
-        _filming = false;
-        Expose();
-        _framesLeft = 3;
-        _swap.Restart();
-        CompositionTarget.Rendering += OnSwap;
-    }
-
-    private void OnSwap(object? sender, EventArgs e)
-    {
-        if (--_framesLeft > 0 || _swap.Elapsed.TotalMilliseconds < (IsFull ? 300 : 100)) return;
-        Forget();
+        UpdateLayout();
+        if (GetWindowRect(_handle, out var r)) SendMessage(_handle, SizeMessage, 0, (r.Height << 16) | (r.Width & 0xFFFF)); // Sem bordas, a janela e o conteúdo têm o mesmo tamanho.
         try
         {
-            _blur?.Unload(SwapMs);
+            _blur?.Unload();
         }
         catch (COMException failed)
         {
@@ -331,20 +318,14 @@ internal sealed partial class StartMenuWindow : Window
         }
     }
 
-    private void Forget()
-    {
-        _framesLeft = 0;
-        CompositionTarget.Rendering -= OnSwap;
-    }
-
     private void Settle()
     {
         var filmed = _filming;
         Rest();
         // Fechando, a janela de verdade continua invisível: ela só volta a aparecer na próxima abertura.
-        if (filmed && _to.Opacity > 0) EndFilm();
-        else if (_to.Opacity > 0) Expose();
+        if (_to.Opacity > 0) Expose();
         Draw(_to.Scale, _to.Opacity, _to.Drop);
+        if (filmed && _to.Opacity > 0) Swap();
         if (_to.Opacity > 0)
         {
             _view.IsCalm = true;
@@ -404,7 +385,6 @@ internal sealed partial class StartMenuWindow : Window
     {
         base.OnClosed(e);
         Rest();
-        Forget();
         _model.Leaving -= Leave;
         _model.CloseRequested -= Dismiss;
         _view.Release();
@@ -544,6 +524,9 @@ internal sealed partial class StartMenuWindow : Window
 
     [LibraryImport("user32.dll")]
     private static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static partial nint SendMessage(nint window, int message, nint w, nint l);
 
     [LibraryImport("user32.dll", EntryPoint = "SetPropW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int SetProp(nint window, string name, nint value);

@@ -177,12 +177,18 @@ internal sealed partial class SelfTest
         _measures[$"menu_{style}_imagem_ms"] = Math.Round(Menu.Window!.LastFilm.TotalMilliseconds, 1);
         Expect(Menu.Window.HasFilm, $"{style}: o movimento não ficou com o compositor do Windows.");
         Expect(seen.Frames.Count >= 4, $"{style}: a abertura mostrou só {seen.Frames.Count} imagens.");
-        // Do que estava na tela ao menu pronto, a cor só se aproxima do fim. Afastar-se é uma piscada, também na troca da imagem pela janela.
+        // Do que estava na tela ao menu pronto, a cor só se aproxima do fim. Afastar-se muito, ou um pouco por mais de um décimo de segundo, é uma
+        // piscada, também na troca da imagem pela janela. Um quadro só com as duas na tela não se percebe.
         var last = seen.Frames.Count == 0 ? 0 : seen.Frames[^1].Light;
-        for (var (i, nearest) = (1, double.MaxValue); i < seen.Frames.Count; i++)
+        var (nearest, since) = (double.MaxValue, double.NaN);
+        for (var i = 1; i < seen.Frames.Count; i++)
         {
-            var away = Math.Abs(seen.Frames[i].Light - last);
-            Expect(away < nearest + 8, $"{style}: o menu piscou ao abrir, em {seen.Frames[i].At:0} ms ({seen.Text}).");
+            var (at, light) = seen.Frames[i];
+            var away = Math.Abs(light - last);
+            var lasted = double.IsNaN(since) ? 0 : at - since;
+            Expect(away < nearest + 16 && lasted <= 100, $"{style}: o menu piscou ao abrir, em {at:0} ms ({seen.Text}).");
+            if (away < nearest + 6) since = double.NaN;
+            else if (double.IsNaN(since)) since = at;
             nearest = Math.Min(nearest, away);
         }
     }

@@ -20,7 +20,7 @@ public sealed unsafe partial class BackdropWindow
     {
         public nint Sprite, Drawing;
         public int Width, Height;
-        public bool Shown, Leaving;
+        public bool Shown;
     }
 
     private readonly Layer _film = new(), _ground = new();
@@ -89,25 +89,17 @@ public sealed unsafe partial class BackdropWindow
                 Check(((delegate* unmanaged[Stdcall]<nint, int>)Method(drawing, 4))(drawing));
             }
         });
-        if (layer.Leaving) Halt(layer.Sprite, "Opacity"); // Aberto de novo antes de a imagem anterior sair.
-        (layer.Shown, layer.Leaving) = (true, false);
+        layer.Shown = true;
         SetOpacity(layer.Sprite, _pose.Opacity);
     }
 
-    /// <summary>Tira a imagem da frente da tela aos poucos. O desfoque e o fundo continuam.</summary>
-    public void Unload(double milliseconds)
+    /// <summary>Tira a imagem da frente da tela. O desfoque e o fundo continuam.</summary>
+    public void Unload()
     {
         if (!_film.Shown) return;
-        (_film.Shown, _film.Leaving) = (false, true);
-        var even = Ease(new(0, 0, 1, 1));
-        try
-        {
-            Fade(_film.Sprite, 0, milliseconds, even);
-        }
-        finally
-        {
-            Marshal.Release(even);
-        }
+        _film.Shown = false;
+        Halt(_film.Sprite, "Opacity");
+        SetOpacity(_film.Sprite, 0);
     }
 
     /// <summary>Leva tudo do jeito em que está ao pedido. Um movimento novo no meio de outro parte de onde ele chegou.</summary>
@@ -152,7 +144,7 @@ public sealed unsafe partial class BackdropWindow
             if (layer.Sprite != 0) Vanish(layer.Sprite);
             foreach (var item in new[] { layer.Drawing, layer.Sprite })
                 if (item != 0) Marshal.Release(item);
-            (layer.Drawing, layer.Sprite, layer.Shown, layer.Leaving) = (0, 0, false, false);
+            (layer.Drawing, layer.Sprite, layer.Shown) = (0, 0, false);
         }
 
         foreach (var item in new[] { _graphics, _videoContext, _video })

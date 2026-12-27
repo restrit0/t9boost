@@ -20,7 +20,7 @@ internal static partial class WindowInterop
     public const int ExtendedStyle = -20, NoActivateOnClick = 3;
     public const long NoActivate = 0x08000000, ToolWindow = 0x80, ClickThrough = 0x20;
     public const uint KeepSize = 0x1, KeepPosition = 0x2, KeepOrder = 0x4, WithoutActivating = 0x10;
-    public const int MouseActivate = 0x0021, PositionChanging = 0x0046, PositionChanged = 0x0047, DisplayChange = 0x007E, ScaleChange = 0x02E0, SettingChange = 0x001A, WorkArea = 0x002F;
+    public const int MouseActivate = 0x0021, PositionChanging = 0x0046, PositionChanged = 0x0047, SizeMessage = 0x0005, DisplayChange = 0x007E, ScaleChange = 0x02E0, SettingChange = 0x001A, WorkArea = 0x002F;
     public static readonly nint Bottom = 1, TopMost = -1, NotTopMost = -2;
 
     [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
