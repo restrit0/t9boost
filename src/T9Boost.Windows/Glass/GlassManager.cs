@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using T9Boost.Core.Common;
 using T9Boost.Core.Glass;
+using T9Boost.Core.Icons;
 
 namespace T9Boost.Windows.Glass;
 
@@ -142,6 +143,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
         using var turn = await EnterAsync(cancellation).ConfigureAwait(false);
         _own.CleanLeftovers();
         var state = State;
+        foreach (var retired in GlassCatalog.Retired.Where(m => !state.Created.Contains(m.Id))) GlassFiles.DeleteModule(_own.Store.EngineData, retired);
         if (state.Host == GlassHostKind.Installed)
         {
             // Mudar este exigiria administrador: o próprio serviço dele já manteve o efeito.
@@ -423,11 +425,14 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
     {
         var folders = tokens.Count > 0 && tokens[^1] == FolderIcons;
         var plans = GlassPlan.FromTokens(folders ? [.. tokens.SkipLast(1)] : tokens, resized);
-        return folders && plans is not null && File.Exists(FolderLibrary) ? [.. plans, GlassPlan.FolderIcons(FolderLibrary)] : plans;
+        return folders && plans is not null && File.Exists(FolderLibrary) ? [.. plans, GlassPlan.FolderIcons(FolderLibrary, File.Exists(ExplorerLibrary) ? ExplorerLibrary : null)] : plans;
     }
 
     /// <summary>Montada pela página Ícones. Sem ela, a pasta comum continua a do Windows.</summary>
-    public string FolderLibrary => Path.Combine(directory, "pastas.dll");
+    public string FolderLibrary => Path.Combine(directory, IconCatalog.FolderLibrary);
+
+    /// <summary>O desenho do Explorador na barra de tarefas.</summary>
+    public string ExplorerLibrary => Path.Combine(directory, IconCatalog.ExplorerLibrary);
 
     private static IReadOnlyList<string> CreatedIn(GlassHostKind kind, GlassState state, IGlassModuleStore store) =>
         [.. (kind == GlassHostKind.Installed ? InstalledGlass.Created : state.Host == kind ? state.Created : []).Where(id => !store.Exists(id) || store.IsOurs(id))];

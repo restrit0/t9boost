@@ -21,7 +21,7 @@ O T9Boost não distribui estes programas. Ele os baixa sem modificações, do en
 | --- | --- | --- | --- |
 | Windhawk 1.7.3 | Michael Maltsev (ramensoftware) | GPL 3.0 | https://github.com/ramensoftware/windhawk |
 | Windows 11 File Explorer Styler, Taskbar Styler, Start Menu Styler, Notification Center Styler, Taskbar height and icon size e Resource Redirect | Michael Maltsev (m417z) | GPL 3.0 | https://github.com/ramensoftware/windhawk-mods |
-| Taskbar Dock Animation | Ph0en1x-dev | MIT, a licença padrão do repositório | https://github.com/ramensoftware/windhawk-mods |
+| Taskbar Icon Pop-Up Animation, derivado de Taskbar Dock Animation (Ph0en1x-dev) e Taskbar Dock Animation Plus (incconutwo) | VibeHurt | MIT, a licença padrão do repositório | https://github.com/ramensoftware/windhawk-mods |
 | Explorer Translucent Menus | alkali210 | GPL 3.0 ou posterior | https://github.com/ramensoftware/windhawk-mods |
 
 ## Geração do instalador

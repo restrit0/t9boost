@@ -111,8 +111,8 @@ public sealed partial class GlassViewModel : PageViewModel
     public double DockBottom { get => Dock.Bottom; set => Edit(Dock with { Bottom = (int)value }); }
     public double DockZoom { get => Dock.Zoom; set => Edit(Dock with { Zoom = (int)value }); }
     public string ZoomText => Dock.Zoom == 0 ? "Não" : $"+{Dock.Zoom}%";
-    public string ZoomNote => Dock is { Enabled: true, Zoom: > 0 } && DockStyles.ExtraAbove(Dock.Normalize()) is > 0 and var extra
-        ? $"Os ícones crescem quando o mouse passa, como na Dock do Mac. Com este tamanho, a barra ocupa {extra} px a mais da tela." : "Os ícones crescem quando o mouse passa, como na Dock do Mac.";
+    public string ZoomNote => DockStyles.Scale(Dock.Normalize(), Dock.Enabled) is var scale && scale < 100 + Dock.Zoom
+        ? $"Os ícones saltam da barra quando o mouse passa. Com o espaço atual entre eles, crescem até {scale - 100}%, para um não cobrir o outro." : "Os ícones saltam da barra quando o mouse passa, por cima do que estiver aberto.";
     public double DockGap { get => Dock.TrayGap; set => Edit(Dock with { TrayGap = (int)value }); }
 
     [ObservableProperty] private GlassLevel _level;

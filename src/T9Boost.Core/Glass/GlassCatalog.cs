@@ -76,9 +76,12 @@ public static class GlassCatalog
     public static GlassModule TaskbarSize { get; } = new("taskbar-icon-size", "1.3.11", ["explorer.exe"], [GlassPart.Taskbar],
         "08465FDBA44F98D4DDAAA6FC02CCBB61A4D6AC29540DF051CFBB86B4081DD51A", "C69372338AC4270E3823595988F28180C16A61E294D9D9F9A92235E0CCF44DC3");
 
-    /// <summary>Aumenta os ícones da barra perto do ponteiro. Sem ele, a barra continua igual, só que parada.</summary>
-    public static GlassModule TaskbarZoom { get; } = new("taskbar-dock-animation", "1.9.3", ["explorer.exe"], [GlassPart.Taskbar],
-        "F98085AECA850771F54CA3B6734CBBBA06AE224C8E2733C08DF65A241A110C7B", "2AC503E00331943F81FBD2C52CF973614D3EF08339AC40ECB28BE7611855A301");
+    /// <summary>
+    /// Aumenta os ícones da barra perto do ponteiro, em uma janela só de desenho por cima dos programas: nada é cortado no alto da barra, e os
+    /// botões de verdade não mudam de lugar. Sem ele, a barra continua igual, só que parada.
+    /// </summary>
+    public static GlassModule TaskbarZoom { get; } = new("taskbar-icon-pop-up-animation", "1.1.0", ["explorer.exe"], [GlassPart.Taskbar],
+        "ED0AF8267D93EFA41494849FED7B61452F8E0523349A44C690426F4594ECD7F0", "451572789C29FBC18DCC1B32EDE8769873D235BC306F170343610887FFC0A3B5");
 
     public static GlassModule StartMenu { get; } = new("windows-11-start-menu-styler", "1.8", ["StartMenuExperienceHost.exe", "SearchHost.exe", "SearchApp.exe"], [GlassPart.StartMenu],
         "3C4BDE0F0F13C1AC4D151AAC0E793016E0B7FF4A1B68C8C5D73AA33D1CAAF47A", "D888110C9979852B1EAD0ADF1FF61E7D0BA6107F6A97C6B1A2FAA2871490016B");
@@ -98,13 +101,20 @@ public static class GlassCatalog
 
     public static IReadOnlyList<GlassModule> Modules { get; } = [Explorer, Taskbar, TaskbarSize, TaskbarZoom, StartMenu, Notifications, Menus, FolderIcons];
 
+    /// <summary>Módulos que versões anteriores colocaram. Nunca são baixados nem carregados: a lista só serve para retirá-los.</summary>
+    public static IReadOnlyList<GlassModule> Retired { get; } =
+    [
+        new("taskbar-dock-animation", "1.9.3", ["explorer.exe"], [GlassPart.Taskbar],
+            "F98085AECA850771F54CA3B6734CBBBA06AE224C8E2733C08DF65A241A110C7B", "2AC503E00331943F81FBD2C52CF973614D3EF08339AC40ECB28BE7611855A301"),
+    ];
+
     /// <summary>Únicos processos em que o motor particular do T9Boost pode entrar.</summary>
     public static IReadOnlyList<string> Processes { get; } = [.. Modules.SelectMany(m => m.Processes).Distinct()];
 
     /// <summary>Módulos que só melhoram a barra: quando um deles falta ou não serve, os outros continuam.</summary>
     public static bool IsOptional(GlassModule module) => module == TaskbarSize || module == TaskbarZoom;
 
-    public static GlassModule? Find(string id) => Modules.FirstOrDefault(m => m.Id == id);
+    public static GlassModule? Find(string id) => Modules.Concat(Retired).FirstOrDefault(m => m.Id == id);
     /// <summary>Módulo que dá a aparência da parte. É ele que diz se o efeito dela está em vigor.</summary>
     public static GlassModule For(GlassPart part) => Modules.First(m => m.Parts.Contains(part));
 

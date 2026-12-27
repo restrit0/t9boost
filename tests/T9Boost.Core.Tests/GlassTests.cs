@@ -256,7 +256,7 @@ public sealed class GlassTests
     {
         var tokens = GlassPlan.ToTokens(GlassLevel.Balanced, [GlassPart.Taskbar, GlassPart.Explorer], dark: false);
         Assert.Equal(["Balanced", "light", "Explorer", "Taskbar"], tokens);
-        Assert.Equal(["windows-11-file-explorer-styler", "windows-11-taskbar-styler", "taskbar-dock-animation"], GlassPlan.FromTokens(tokens)!.Select(p => p.Module.Id));
+        Assert.Equal(["windows-11-file-explorer-styler", "windows-11-taskbar-styler", "taskbar-icon-pop-up-animation"], GlassPlan.FromTokens(tokens)!.Select(p => p.Module.Id));
         foreach (var invalid in new[] { "", "Balanced", "Balanced,light", "balanced,light,Taskbar", "1,light,Taskbar", "Balanced,azul,Taskbar", "Balanced,light,cs2.exe", "Balanced,light,0", @"Balanced,light,..\x", "Balanced,light,Taskbar,Taskbar" })
             Assert.Null(GlassPlan.FromTokens(invalid.Split(',')));
     }
@@ -309,25 +309,25 @@ public sealed class GlassTests
     }
 
     [Theory]
-    [InlineData(52, 28, 40, 64, 140, 0)] // O padrão cabe na folga que a barra já tinha.
-    [InlineData(52, 28, 80, 80, 180, 16)]
-    [InlineData(44, 32, 40, 62, 140, 6)]
-    [InlineData(52, 28, 0, 64, 0, 0)]
-    public void O_zoom_nunca_corta_o_icone_no_alto_da_barra(int height, int icon, int zoom, int total, int scale, int extra)
+    [InlineData(28, 18, 40, 140)]
+    [InlineData(28, 18, 80, 177)] // Daí em diante o ícone cobriria o vizinho.
+    [InlineData(40, 8, 80, 124)]
+    [InlineData(28, 18, 0, 0)]
+    public void O_zoom_salta_da_barra_sem_ocupar_tela_nem_cobrir_o_vizinho(int icon, int spacing, int zoom, int scale)
     {
-        var dock = new DockSettings { Height = height, IconSize = icon, Zoom = zoom };
+        var dock = new DockSettings { IconSize = icon, Spacing = spacing, Zoom = zoom };
         var plans = GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock);
-        Assert.Equal(extra, DockStyles.ExtraAbove(dock));
-        Assert.Equal(total.ToString(CultureInfo.InvariantCulture), plans.Single(p => p.Module == GlassCatalog.TaskbarSize).Settings.Single(s => s.Name == "TaskbarHeight").Value);
+        Assert.Equal("64", plans.Single(p => p.Module == GlassCatalog.TaskbarSize).Settings.Single(s => s.Name == "TaskbarHeight").Value);
         var module = plans.SingleOrDefault(p => p.Module == GlassCatalog.TaskbarZoom);
         Assert.Equal(zoom > 0, module is not null); // Desligado, o módulo nem é carregado.
         if (module is null) return;
-        Assert.Equal(scale.ToString(CultureInfo.InvariantCulture), module.Settings.Single(s => s.Name == "MaxScale").Value);
-        Assert.Equal("1", module.Settings.Single(s => s.Name == "DisableBounce").Value);
-        Assert.True((height + icon) / 2.0 * scale / 100 <= total - dock.Bottom);
-        // Na altura do Windows não há folga a criar: o zoom é que diminui.
-        var original = int.Parse(GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock, resized: false).Single(p => p.Module == GlassCatalog.TaskbarZoom).Settings.Single(s => s.Name == "MaxScale").Value, CultureInfo.InvariantCulture);
-        Assert.InRange(original, 101, 135);
+        Assert.Equal(scale.ToString(CultureInfo.InvariantCulture), module.Settings.Single(s => s.Name == "maxScale").Value);
+        Assert.Equal("1", module.Settings.Single(s => s.Name == "hdAppIcons").Value);
+        Assert.Equal("0", module.Settings.Single(s => s.Name == "animateTray").Value);
+        Assert.True(((icon * scale / 100.0) + (icon * (1 + (0.65 * (scale - 100) / 100.0)))) / 2 <= icon + spacing);
+        // Na barra inteira do Windows há espaço de sobra entre os botões: vale o que o usuário pediu.
+        var original = int.Parse(GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], true, dock, resized: false).Single(p => p.Module == GlassCatalog.TaskbarZoom).Settings.Single(s => s.Name == "maxScale").Value, CultureInfo.InvariantCulture);
+        Assert.Equal(100 + zoom, original);
     }
 
     private static List<GlassSetting> Bar(DockSettings dock) => [.. GlassPlan.Build(GlassLevel.Balanced, [GlassPart.Taskbar], true, dock).First().Settings];

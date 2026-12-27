@@ -42,7 +42,11 @@ internal sealed partial class GlassSelfTest(string output)
             {
                 case "completo": await FullAsync().ConfigureAwait(false); break;
                 case "usuario": await PrepareAsync().ConfigureAwait(false); break;
-                case "icones": await FolderIconsAsync().ConfigureAwait(false); break;
+                case "icones":
+                    await FolderIconsAsync().ConfigureAwait(false);
+                    await ZoomAsync().ConfigureAwait(false);
+                    await _manager.RemoveAsync().ConfigureAwait(false);
+                    break;
                 case "existente": await ExistingAsync().ConfigureAwait(false); break;
                 default: _problems.Add("Etapa desconhecida: " + stage); break;
             }
@@ -118,7 +122,6 @@ internal sealed partial class GlassSelfTest(string output)
 
         await ThemeAsync().ConfigureAwait(false);
         await DockAsync().ConfigureAwait(false);
-        await ZoomAsync().ConfigureAwait(false);
         await FoldersAsync().ConfigureAwait(false);
         await PanelBlurAsync().ConfigureAwait(false);
         await PanelMatchAsync().ConfigureAwait(false);

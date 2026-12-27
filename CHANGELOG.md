@@ -2,6 +2,19 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.27
+
+**Zoom da barra refeito**
+
+- O ícone agora **salta da barra e fica por cima de qualquer programa**, como na Dock do Mac. Antes, ele era cortado no alto dela.
+- Os programas crescem com o **desenho grande deles**, sem ficar borrados ou serrilhados.
+- A **previsão do tempo parou de pulsar**: o botão cresce uma vez e fica parado.
+- A barra flutuante não ocupa mais espaço extra da tela por causa do zoom.
+
+**Pasta da barra de tarefas**
+
+- Com os ícones trocados, o **Explorador na barra** também muda. Quem já tinha trocado recebe o novo na primeira abertura, e a barra recarrega **uma única vez**.
+
 ## 0.1.0-beta.26
 
 **Ícones do Windows trocados com um clique**

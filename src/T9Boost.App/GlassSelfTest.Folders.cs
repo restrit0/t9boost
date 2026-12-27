@@ -90,26 +90,27 @@ internal sealed partial class GlassSelfTest
     /// <summary>A mesma classe que o aplicativo usa, em uma linha de interface como a dele.</summary>
     private async Task FollowAsync(GlassSettings settings)
     {
-        if (_interface is null)
-        {
-            var ready = new TaskCompletionSource<Dispatcher>();
-            var thread = new Thread(() =>
-            {
-                ready.SetResult(Dispatcher.CurrentDispatcher);
-                Dispatcher.Run();
-            }) { IsBackground = true };
-            thread.SetApartmentState(ApartmentState.STA);
-            thread.Start();
-            _interface = await ready.Task.ConfigureAwait(false);
-        }
-
-        await (await _interface.InvokeAsync(() =>
+        await (await (await InterfaceAsync().ConfigureAwait(false)).InvokeAsync(() =>
         {
             _shown = settings;
             _folders ??= new(() => FolderGlass.Wanted(_manager, _shown));
             return _folders.RefreshAsync();
         })).ConfigureAwait(false);
         await Task.Delay(3500).ConfigureAwait(false); // Até a última conferência da janela.
+    }
+
+    private async Task<Dispatcher> InterfaceAsync()
+    {
+        if (_interface is not null) return _interface;
+        var ready = new TaskCompletionSource<Dispatcher>();
+        var thread = new Thread(() =>
+        {
+            ready.SetResult(Dispatcher.CurrentDispatcher);
+            Dispatcher.Run();
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return _interface = await ready.Task.ConfigureAwait(false);
     }
 
     /// <summary>

@@ -171,27 +171,23 @@ public static class DockStyles
     public static Metrics Measure(DockSettings dock, bool resized)
     {
         const int original = 48;
-        if (resized)
-        {
-            // O ícone cresce a partir da base do botão. O que passaria do alto da janela seria cortado, por isso a folga acompanha o zoom.
-            var above = Math.Max(Top, (int)Math.Ceiling(((dock.Height + dock.IconSize) / 2.0 * (100 + dock.Zoom) / 100) - dock.Height));
-            return new(dock.Height + dock.Bottom + above, above, dock.Bottom, dock.Radius);
-        }
-
+        if (resized) return new(dock.Height + dock.Bottom + Top, Top, dock.Bottom, dock.Radius);
         var below = Math.Min(dock.Bottom, 6);
         return new(original, 2, below, Math.Min(dock.Radius, (original - 2 - below) / 2));
     }
 
-    /// <summary>Pixels que o zoom reserva acima da barra além da folga normal.</summary>
-    public static int ExtraAbove(DockSettings dock) => Measure(dock, true).Above - Top;
+    /// <summary>Largura de cada botão e do ícone dentro dele. Sem o módulo de altura, são as do Windows.</summary>
+    public static (int Button, int Icon) Pitch(DockSettings dock, bool resized) => resized ? (dock.IconSize + dock.Spacing, dock.IconSize) : (44, 24);
 
-    /// <summary>Escala pedida ao módulo. Sem o módulo de altura não há folga a criar: o limite é o que cabe nos 48 pixels do Windows.</summary>
+    /// <summary>
+    /// Escala pedida ao módulo. O ícone sob o ponteiro cresce por inteiro e o vizinho, uns 65% disso, sem que um empurre o outro: o limite é os
+    /// dois se encostarem.
+    /// </summary>
     public static int Scale(DockSettings dock, bool resized)
     {
-        if (resized) return 100 + dock.Zoom;
-        const int icon = 24;
-        var (total, above, below, _) = dock.Enabled ? Measure(dock, false) : new(48, 0, 0, 0);
-        return Math.Min(100 + dock.Zoom, (total - below) * 200 / (total - above - below + icon));
+        const double neighbor = 0.65;
+        var (button, icon) = Pitch(dock, resized);
+        return Math.Min(100 + dock.Zoom, (int)(100 * ((2.0 * button / icon) - 1 + neighbor) / (1 + neighbor)));
     }
 
     public static IEnumerable<string> Constants(DockSettings dock)

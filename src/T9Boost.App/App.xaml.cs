@@ -248,7 +248,9 @@ public partial class App : Application
 
             await CheckQuarantineAsync();
             await _services.DetectGamesAsync();
+            var renewed = await RenewIconsAsync();
             await _services.Glass.StartAsync();
+            if (renewed) await _services.IconSwitch.ShowRenewedAsync();
             await ExtendIconsAsync();
             foreach (var notice in await _services.CpuBoost.RecoverAsync()) Model.Notify(notice, NoticeKind.Warning);
             if (await _services.Cs2Boost.RecoverAsync() is { } cs2) Model.Notify(cs2, NoticeKind.Warning);
@@ -269,6 +271,19 @@ public partial class App : Application
         {
             LocalLog.Error("Tarefas de abertura.", e);
             if (_main is not null) _main.Recovering = null;
+        }
+    }
+
+    private async Task<bool> RenewIconsAsync()
+    {
+        try
+        {
+            return await Task.Run(_services.IconSwitch.Renew);
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            LocalLog.Error("Desenho das pastas.", e);
+            return false;
         }
     }
 

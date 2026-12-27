@@ -9,6 +9,7 @@ Um clique em **Aparência > Ícones** troca os ícones do Windows por outros, no
 | Este Computador, Lixeira vazia e cheia, sua pasta, Rede, Painel de Controle, Início | Área de trabalho e Explorador |
 | Discos do Windows, outros discos e pen drives | Explorador |
 | Pastas comuns, Área de Trabalho, Documentos, Downloads, Imagens, Músicas e Vídeos, com o Windows Glass ligado | Área de trabalho e Explorador |
+| Explorador de Arquivos, com o Windows Glass ligado | Barra de tarefas |
 | Texto, imagens, áudio, vídeo, compactados, código, configuração, comandos e sistema | Arquivos que abrem no próprio Windows |
 
 **Os ícones dos seus programas não mudam**, nem os dos arquivos que abrem neles: um `.jpg` que abre no Photoshop continua com o ícone do Photoshop. A lista completa está em `IconCatalog.cs`.
@@ -19,9 +20,10 @@ Os desenhos foram feitos para o T9Boost, em `assets/icones/gerar.js`. São só i
 
 - O T9Boost grava os valores em que o próprio Windows procura os ícones, só no registro do seu usuário (`HKCU`). Não precisa de administrador e nenhum arquivo do Windows é tocado.
 - Os desenhos ficam em `%LocalAppData%\T9Boost\Icones`. Depois da troca é o Windows que os mostra, inclusive ao reiniciar: nada fica aberto por causa deles.
-- As pastas usam o módulo **Resource Redirect 1.3** do Windhawk, que já roda com o Windows Glass. Ele recebe uma biblioteca só de ícones, sem nenhum código, montada no seu computador (`IconLibrary.cs`), e entra apenas em `explorer.exe`. A parte dele que baixa temas da internet fica desligada, sem tema escolhido.
+- As pastas usam o módulo **Resource Redirect 1.3** do Windhawk, que já roda com o Windows Glass. Ele recebe uma biblioteca só de ícones, sem nenhum código, montada no seu computador (`IconLibrary.cs`), e entra apenas em `explorer.exe`. O ícone do Explorador na barra vem de uma segunda biblioteca igual, no lugar do que existe em `explorer.exe`; o arquivo do Windows não é tocado. A parte dele que baixa temas da internet fica desligada, sem tema escolhido.
 - Ao trocar e ao voltar, o T9Boost apaga a memória de ícones do Windows (`iconcache_*.db`) e a de miniaturas (`thumbcache_*.db`), em que ficam as pastas com o desenho antigo, e reinicia o Explorador. O Windows refaz as duas sozinho. As de fotos e vídeos são refeitas conforme você abre as pastas, e nenhum arquivo seu é tocado.
 - O valor de antes é guardado antes de cada mudança, e a troca é lida de volta. Se o Windows não confirmar, tudo volta ao que era.
+- Se uma atualização do T9Boost traz um desenho novo dessas bibliotecas, a barra recarrega uma única vez na primeira abertura, nunca durante um jogo ou uma cópia.
 - Com os ícones trocados, um disco novo recebe o dele quando o T9Boost abre.
 
 ## Desfazer

@@ -59,6 +59,12 @@ public static class IconCatalog
     public static IReadOnlyList<(int Number, string Icon)> FolderResources { get; } =
         [(3, "pasta"), (4, "pasta"), (18, "pasta"), (108, "musicas"), (112, "documentos"), (113, "imagens"), (115, "pasta"), (162, "pasta"), (181, "pasta"), (183, "area-de-trabalho"), (184, "downloads"), (185, "pasta"), (186, "pasta"), (189, "videos")];
 
+    /// <summary>O Explorador na barra de tarefas. O número dele vem do Windows do usuário.</summary>
+    public const string ExplorerIcon = "pasta";
+
+    /// <summary>Bibliotecas só de ícones que o Windows Glass entrega ao Explorador, na pasta dele.</summary>
+    public const string FolderLibrary = "pastas.dll", ExplorerLibrary = "explorador.dll";
+
     /// <summary>Tipos que o próprio Windows registra. Um arquivo que abre em outro programa mostra o ícone desse programa, e continua assim.</summary>
     public static bool IsWindowsType(string type, string? package) =>
         WindowsTypes.Contains(type) || type.StartsWith("WMP11.AssocFile.", StringComparison.OrdinalIgnoreCase) || (type.StartsWith("AppX", StringComparison.Ordinal) && package?.StartsWith("Microsoft.", StringComparison.Ordinal) == true);

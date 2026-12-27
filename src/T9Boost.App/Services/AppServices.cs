@@ -102,7 +102,7 @@ public sealed class AppServices : IDisposable
     public IconService IconSwitch { get; }
 
     internal static Core.Icons.IconManager CreateIcons(AppPaths paths, ChangeStore changes) =>
-        new(new Windows.Icons.WindowsIconSystem(), changes, Path.Combine(paths.DataDirectory, "Icones"), OpenIcon, Path.Combine(paths.DataDirectory, "Glass", "pastas.dll"));
+        new(new Windows.Icons.WindowsIconSystem(), changes, Path.Combine(paths.DataDirectory, "Icones"), OpenIcon, Path.Combine(paths.DataDirectory, "Glass"));
 
     internal static Stream OpenIcon(string icon) => typeof(AppServices).Assembly.GetManifestResourceStream("Icones/" + icon) ?? throw new InvalidOperationException($"Falta o desenho {icon}.");
 

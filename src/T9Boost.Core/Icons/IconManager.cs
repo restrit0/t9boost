@@ -19,6 +19,9 @@ public interface IIconSystem
     /// <summary>Tipo do Windows em que a extensão abre, ou nulo quando ela é de outro programa.</summary>
     string? TypeOf(string extension);
 
+    /// <summary>Números, dentro de explorer.exe, do ícone que o Explorador mostra na barra de tarefas. Vazio quando não dá para saber.</summary>
+    IReadOnlyList<int> ExplorerIcons();
+
     /// <summary>Pede ao Windows que redesenhe os ícones agora.</summary>
     void Refresh();
 }
@@ -37,8 +40,8 @@ public enum IconCondition
 /// que lê os arquivos, inclusive ao reiniciar. Nenhum arquivo do Windows é tocado, e o valor de antes é gravado antes de cada mudança.
 /// </summary>
 /// <param name="open">Abre um desenho que vem com o T9Boost.</param>
-/// <param name="library">Onde fica a biblioteca com o desenho das pastas comuns, usada pelo Windows Glass.</param>
-public sealed class IconManager(IIconSystem system, ChangeStore changes, string directory, Func<string, Stream> open, string? library = null)
+/// <param name="libraries">Onde ficam as bibliotecas com o desenho das pastas comuns e do Explorador, usadas pelo Windows Glass.</param>
+public sealed class IconManager(IIconSystem system, ChangeStore changes, string directory, Func<string, Stream> open, string? libraries = null)
 {
     private const string Target = "Ícones do Windows deste usuário";
     private readonly Lock _gate = new();
@@ -79,6 +82,13 @@ public sealed class IconManager(IIconSystem system, ChangeStore changes, string 
         }
     }
 
+    /// <summary>Uma versão nova do T9Boost pode trazer uma biblioteca que a anterior não tinha.</summary>
+    /// <returns>Verdadeiro quando, com os ícones já trocados, há um desenho novo que o Explorador ainda não mostrou.</returns>
+    public bool RenewLibraries()
+    {
+        lock (_gate) return Recorded() is not null && BuildLibraries();
+    }
+
     /// <returns>Falso quando não havia nada a desfazer.</returns>
     public bool Restore()
     {
@@ -97,7 +107,7 @@ public sealed class IconManager(IIconSystem system, ChangeStore changes, string 
     {
         var slots = Slots().Where(s => only?.Contains(s.Key) != false).ToDictionary();
         foreach (var icon in slots.Values.Append(IconCatalog.TrashFull).Distinct()) Extract(icon);
-        BuildLibrary();
+        BuildLibraries();
         var before = slots.Keys.ToDictionary(s => s, system.Read);
         var recorded = Recorded();
         var first = recorded is null ? [] : (Parse(recorded.Original) ?? []).ToDictionary(e => e.Slot, e => e.Value);
@@ -168,15 +178,24 @@ public sealed class IconManager(IIconSystem system, ChangeStore changes, string 
         File.Move(pending, path, overwrite: true); // Um arquivo pela metade nunca recebe o nome definitivo.
     }
 
-    private void BuildLibrary()
+    private bool BuildLibraries()
     {
-        if (library is null) return;
-        var content = IconLibrary.Build(IconCatalog.FolderResources.ToDictionary(f => f.Number, f => Read(f.Icon)));
-        if (File.Exists(library) && File.ReadAllBytes(library).AsSpan().SequenceEqual(content)) return;
-        Directory.CreateDirectory(Path.GetDirectoryName(library)!);
-        var pending = $"{library}.{Guid.NewGuid():N}";
-        File.WriteAllBytes(pending, content);
-        File.Move(pending, library, overwrite: true);
+        if (libraries is null) return false;
+        var folders = Build(IconCatalog.FolderLibrary, IconCatalog.FolderResources);
+        return Build(IconCatalog.ExplorerLibrary, [.. system.ExplorerIcons().Select(n => (n, IconCatalog.ExplorerIcon))]) || folders;
+
+        bool Build(string name, IReadOnlyList<(int Number, string Icon)> icons)
+        {
+            if (icons.Count == 0) return false;
+            var library = Path.Combine(libraries, name);
+            var content = IconLibrary.Build(icons.ToDictionary(f => f.Number, f => Read(f.Icon)));
+            if (File.Exists(library) && File.ReadAllBytes(library).AsSpan().SequenceEqual(content)) return false;
+            Directory.CreateDirectory(libraries);
+            var pending = $"{library}.{Guid.NewGuid():N}";
+            File.WriteAllBytes(pending, content);
+            File.Move(pending, library, overwrite: true);
+            return true;
+        }
 
         byte[] Read(string icon)
         {

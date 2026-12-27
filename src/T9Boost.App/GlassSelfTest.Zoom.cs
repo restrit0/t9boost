@@ -1,19 +1,42 @@
 using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using T9Boost.Core.Glass;
 using T9Boost.App.Services;
 
 namespace T9Boost.App;
 
-/// <summary>O zoom da barra com o ponteiro de verdade: cresce sob ele, cabe inteiro na barra, volta ao sair e não gasta nada parado.</summary>
+/// <summary>
+/// O zoom da barra com o ponteiro de verdade, medido na tela: o ícone salta por cima de uma janela maximizada, os botões não saem do lugar, a
+/// imagem fica parada com o ponteiro parado, volta ao sair e não gasta nada depois.
+/// </summary>
 internal sealed partial class GlassSelfTest
 {
+    /// <summary>Uma parte da tela, em 0xRRGGBB.</summary>
+    private sealed record Picture(int Left, int Top, int Width, int Height, uint[] Pixels)
+    {
+        public int Changed(Picture other, Int32Rect area)
+        {
+            var count = 0;
+            for (var y = area.Y; y < area.Y + area.Height; y++)
+                for (var x = area.X; x < area.X + area.Width; x++)
+                    if (Differs(Pixels[(y * Width) + x], other.Pixels[(y * Width) + x])) count++;
+            return count;
+        }
+    }
+
     private async Task ZoomAsync()
     {
+        var full = new DockSettings().Preset(TaskbarMode.Glass, GlassLevel.Light);
+        var maximum = DockSettings.ZoomRange.Maximum;
+        var window = await OpenMaximizedAsync().ConfigureAwait(false);
         foreach (var (name, dock) in new[]
         {
-            ("barra-zoom", new DockSettings()), ("barra-zoom-maximo", new DockSettings { Zoom = DockSettings.ZoomRange.Maximum }),
-            ("barra-zoom-inteira", new DockSettings().Preset(TaskbarMode.Glass, GlassLevel.Light)), ("barra-sem-zoom", new DockSettings { Zoom = 0 }),
+            ("barra-zoom-inteira", full), ("barra-zoom-inteira-maximo", full with { Zoom = maximum }), ("barra-zoom", new DockSettings()),
+            ("barra-zoom-maximo", new DockSettings { Zoom = maximum }), ("barra-sem-zoom", full with { Zoom = 0 }),
         })
         {
             var reading = await _manager.ApplyAsync(_settings with { Dock = dock }, null, default).ConfigureAwait(false);
@@ -22,32 +45,73 @@ internal sealed partial class GlassSelfTest
             await LeaveAsync().ConfigureAwait(false);
             await Task.Delay(1500).ConfigureAwait(false);
             WindowInterop.GetWindowRect(FindWindow("Shell_TrayWnd", null), out var bar);
-            var rest = Button();
-            var before = Column(rest, bar.Top, bar.Bottom);
+            var targets = Elements().Select(e => (Id: e.Current.AutomationId, Area: e.Current.BoundingRectangle)).Where(e => e.Id is "StartButton" or "WidgetsButton").ToList();
+            var (rest, height) = (Button(), bar.Bottom - bar.Top);
+            var before = Around(rest, bar.Top, bar.Bottom);
             await HoverAsync(rest).ConfigureAwait(false);
-            var grown = Button();
-            var after = Column(rest, bar.Top, bar.Bottom);
-            GetCursorPos(out var pointer);
-            var changed = Enumerable.Range(0, before.Length).Where(i => Differs(before[i], after[i])).ToList();
-            _measures[name + "_zoom"] = $"parado {rest.Width:0}x{rest.Height:0}, sob o ponteiro {grown.Width:0}x{grown.Height:0}; barra {bar.Top}-{bar.Bottom}, desenho mudou em {(changed.Count == 0 ? "nada" : $"{bar.Top + changed[0]}-{bar.Top + changed[^1]}")}; ponteiro {pointer.X},{pointer.Y} sobre {ProcessOf(WindowFromPoint(pointer))}, botão em {rest.Left:0},{rest.Top:0}";
-            await PhotoAsync(name).ConfigureAwait(false);
-            // Pela largura: a altura que o Windows informa é cortada na borda da barra.
-            if (dock.Zoom > 0)
+            var after = Around(rest, bar.Top, bar.Bottom);
+            Save(after, name, 3);
+            // Logo acima da barra, na largura do ícone: é onde ele era cortado.
+            const int strip = 10;
+            var over = new Int32Rect((before.Width / 2) - 14, before.Height - height - strip, 28, strip);
+            var risen = Math.Round(100.0 * before.Changed(after, over) / (over.Width * over.Height));
+            var moved = before.Changed(after, new(0, 0, before.Width, before.Height));
+            _measures[name + "_zoom"] = $"barra {bar.Top}-{bar.Bottom}, botão {rest}, mudaram {moved} pontos, {risen}% da faixa logo acima da barra";
+            var held = Button();
+            Check(Math.Abs(held.Width - rest.Width) < 1 && Math.Abs(held.Left - rest.Left) < 1, $"{name}: o botão de verdade não sai do lugar ({rest.Left:0} e {held.Left:0})");
+            if (dock.Zoom == 0)
             {
-                Check(grown.Width > rest.Width * 1.1, $"{name}: o ícone cresce sob o ponteiro ({rest.Width:0} para {grown.Width:0})");
-                await ConsumptionAsync(name, rest).ConfigureAwait(false);
-            }
-            else
-            {
-                Check(Math.Abs(grown.Width - rest.Width) < 1, $"{name}: desligado, o ícone não cresce");
+                Check(risen < 10, $"{name}: desligado, nada salta da barra ({risen}%)");
+                await LeaveAsync().ConfigureAwait(false);
+                continue;
             }
 
-            await LeaveAsync().ConfigureAwait(false);
-            await Task.Delay(1500).ConfigureAwait(false);
-            var back = Button();
-            Check(Math.Abs(back.Width - rest.Width) < 1 && Math.Abs(back.Left - rest.Left) < 2, $"{name}: volta ao tamanho de antes ({rest.Width:0} e {back.Width:0})");
+            if (dock.Zoom == maximum) Check(risen > 60, $"{name}: o ícone passa por cima da janela maximizada ({risen}% da faixa)");
+            await StillAsync($"{name}: programa", rest, bar.Top, bar.Bottom).ConfigureAwait(false);
+            foreach (var (id, area) in targets)
+            {
+                await HoverAsync(area).ConfigureAwait(false);
+                Save(Around(area, bar.Top, bar.Bottom), $"{name}-{id}", 3);
+                await StillAsync($"{name}: {id}", area, bar.Top, bar.Bottom).ConfigureAwait(false);
+            }
+
+            await ConsumptionAsync(name, rest).ConfigureAwait(false);
+            var back = before.Changed(Around(rest, bar.Top, bar.Bottom), new(0, 0, before.Width, before.Height));
+            Check(back < moved / 10, $"{name}: ao sair, a barra volta a ser a de antes ({back} de {moved} pontos)");
         }
+
+        await _interface!.InvokeAsync(window.Close);
     }
+
+    /// <summary>Com o ponteiro parado, a imagem também para: um tamanho que alimenta o outro faria o botão pulsar sem fim.</summary>
+    private async Task StillAsync(string name, Rect button, int top, int bottom)
+    {
+        await Task.Delay(1200).ConfigureAwait(false); // O nome do programa aparece neste intervalo.
+        var worst = 0;
+        var last = Around(button, top, bottom);
+        for (var i = 0; i < 6; i++)
+        {
+            await Task.Delay(230).ConfigureAwait(false);
+            var now = Around(button, top, bottom);
+            // Só a faixa da barra: o nome do programa some sozinho acima dela.
+            worst = Math.Max(worst, last.Changed(now, new(0, now.Height - (bottom - top), now.Width, bottom - top)));
+            last = now;
+        }
+
+        Check(worst < 40, $"{name} fica parado com o ponteiro parado ({worst} pontos mudaram)");
+    }
+
+    /// <summary>Uma janela comum, lisa e maximizada, como um navegador: é por cima dela que o ícone precisa aparecer.</summary>
+    private async Task<Window> OpenMaximizedAsync() => await (await InterfaceAsync().ConfigureAwait(false)).InvokeAsync(() =>
+    {
+        var window = new Window { Title = "Janela maximizada", WindowState = WindowState.Maximized, Background = new SolidColorBrush(Color.FromRgb(0x30, 0x30, 0x30)), ShowInTaskbar = false, Topmost = true };
+        window.Show();
+        window.Topmost = false;
+        return window;
+    });
+
+    /// <summary>O botão e os vizinhos, da base da barra até bem acima dela.</summary>
+    private static Picture Around(Rect button, int top, int bottom) => Capture(Math.Max(0, (int)(button.Left + (button.Width / 2)) - 130), top - 60, 260, bottom - top + 60);
 
     /// <summary>O ponteiro percorre a barra como a mão faria, e depois fica fora dela.</summary>
     private async Task ConsumptionAsync(string name, Rect button)
@@ -108,29 +172,70 @@ internal sealed partial class GlassSelfTest
     /// <summary>O primeiro programa da barra.</summary>
     private static Rect Button() => Elements().Where(e => e.Current.AutomationId.StartsWith("Appid:", StringComparison.OrdinalIgnoreCase)).Select(e => e.Current.BoundingRectangle).OrderBy(r => r.Left).FirstOrDefault();
 
-    /// <summary>As cores de uma coluna da tela, de cima a baixo da barra, no meio do botão.</summary>
-    private static uint[] Column(Rect button, int top, int bottom)
+    private static bool Differs(uint a, uint b) => Enumerable.Range(0, 3).Any(i => Math.Abs((int)((a >> (8 * i)) & 255) - (int)((b >> (8 * i)) & 255)) > 24);
+
+    /// <summary>A tela como aparece para o usuário, com todas as janelas.</summary>
+    private static Picture Capture(int left, int top, int width, int height)
     {
+        const uint copy = 0x00CC0020;
         var screen = GetDC(0);
+        var memory = CreateCompatibleDC(screen);
+        // Cabeçalho BITMAPINFOHEADER de 32 bits, de cima para baixo.
+        var pixels = new uint[width * height];
+        var bitmap = CreateDIBSection(screen, [40, width, -height, 1 | (32 << 16), 0, 0, 0, 0, 0, 0], 0, out var bits, 0, 0);
         try
         {
-            return [.. Enumerable.Range(top, bottom - top).Select(y => GetPixel(screen, (int)(button.Left + (button.Width / 2)), y))];
+            var previous = SelectObject(memory, bitmap);
+            _ = BitBlt(memory, 0, 0, width, height, screen, left, top, copy);
+            _ = GdiFlush();
+            var raw = new int[pixels.Length];
+            Marshal.Copy(bits, raw, 0, raw.Length);
+            for (var i = 0; i < raw.Length; i++) pixels[i] = (uint)raw[i] & 0xFFFFFF;
+            _ = SelectObject(memory, previous);
         }
         finally
         {
+            _ = DeleteObject(bitmap);
+            _ = DeleteDC(memory);
             _ = ReleaseDC(0, screen);
         }
+
+        return new(left, top, width, height, pixels);
     }
 
-    private static bool Differs(uint a, uint b) => Enumerable.Range(0, 3).Any(i => Math.Abs((int)((a >> (8 * i)) & 255) - (int)((b >> (8 * i)) & 255)) > 24);
-
-    private static string ProcessOf(nint window)
+    /// <summary>Recorte ampliado sem suavizar, para conferir a nitidez.</summary>
+    private void Save(Picture picture, string name, int zoom)
     {
-        _ = GetWindowThreadProcessId(window, out var id);
-        using var process = Process.GetProcessById((int)id);
-        return process.ProcessName;
+        var (width, height) = (picture.Width * zoom, picture.Height * zoom);
+        var pixels = new uint[width * height];
+        for (var i = 0; i < pixels.Length; i++) pixels[i] = picture.Pixels[(i / width / zoom * picture.Width) + (i % width / zoom)];
+        var encoder = new JpegBitmapEncoder { QualityLevel = 92 };
+        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr32, null, pixels, width * 4)));
+        using var file = File.Create(Path.Combine(output, $"recorte-{name}.jpg"));
+        encoder.Save(file);
     }
 
-    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [LibraryImport("user32.dll")]
     private static partial int GetCursorPos(out ScreenPoint point);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial nint CreateCompatibleDC(nint screen);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial nint CreateDIBSection(nint screen, [In] int[] header, uint usage, out nint bits, nint section, uint offset);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial nint SelectObject(nint target, nint item);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial int BitBlt(nint target, int x, int y, int width, int height, nint source, int left, int top, uint operation);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial int GdiFlush();
+
+    [LibraryImport("gdi32.dll")]
+    private static partial int DeleteObject(nint item);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial int DeleteDC(nint target);
 }

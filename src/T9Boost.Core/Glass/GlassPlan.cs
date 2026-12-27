@@ -15,7 +15,7 @@ public static class GlassPlan
     private const string Brush = "T9Glass";
 
     /// <summary>Aumente quando o mesmo pedido passar a gerar outra configuração: quem atualiza recebe a nova na próxima abertura.</summary>
-    public const int Revision = 2;
+    public const int Revision = 3;
 
     /// <summary>Fundo transparente para a cor da barra, aplicada por <see cref="FolderFill"/>. Sem o T9Boost aberto, fica o vidro escuro do módulo.</summary>
     private const string FollowingMaterial = "acrylicblur";
@@ -41,10 +41,12 @@ public static class GlassPlan
 
     /// <summary>A pasta comum trocada: só os ícones da biblioteca do Windows em que ela mora, e sem a prévia do conteúdo por cima.</summary>
     /// <param name="library">Biblioteca só de ícones montada pelo T9Boost.</param>
-    public static GlassModulePlan FolderIcons(string library) => new(GlassCatalog.FolderIcons,
+    /// <param name="explorer">A mesma coisa para o ícone do próprio Explorador, que aparece na barra. Nulo o deixa como está.</param>
+    public static GlassModulePlan FolderIcons(string library, string? explorer = null) => new(GlassCatalog.FolderIcons,
     [
         new("iconTheme", ""), new("disableThumbnails", "1", IsNumber: true), new("allResourceRedirect", "0", IsNumber: true),
         new("redirectionResourcePaths[0].original", @"%SystemRoot%\System32\imageres.dll"), new("redirectionResourcePaths[0].redirect", library),
+        .. explorer is null ? Array.Empty<GlassSetting>() : [new("redirectionResourcePaths[1].original", @"%SystemRoot%\explorer.exe"), new("redirectionResourcePaths[1].redirect", explorer)],
     ]);
 
     /// <summary>Material do Explorador quando ele não acompanha a barra. No nível leve é o papel de parede desfocado uma única vez, sem desfoque ao vivo.</summary>
@@ -97,15 +99,11 @@ public static class GlassPlan
 
         if (module == GlassCatalog.TaskbarZoom)
         {
-            SetNumber("AnimationType", 0);
-            SetNumber("MaxScale", DockStyles.Scale(dock!, resized));
+            SetNumber("maxScale", DockStyles.Scale(dock!, resized));
             // Alcança os dois vizinhos de cada lado, como na Dock do Mac.
-            SetNumber("EffectRadius", (resized ? dock!.IconSize + dock.Spacing : 44) * 5 / 2);
-            SetNumber("SpacingFactor", 50);
-            SetNumber("FocusDuration", 150);
-            SetNumber("LerpSpeed", 30);
-            SetNumber("DisableBounce", 1); // Com o ponteiro parado sobre a barra, os ícones não ficam pulando.
-            foreach (var (name, value) in new[] { ("BounceDelay", 500), ("MirrorForTopTaskbar", 0), ("DisableVerticalBounce", 0), ("TaskbarLabelsMode", 0), ("ExcludeSystemButtonsMode", 0) }) SetNumber(name, value);
+            SetNumber("effectRadius", DockStyles.Pitch(dock!, resized).Button * 5 / 2);
+            // O relógio e os ícones da bandeja ficam parados. Os programas usam o desenho grande deles, e não o pequeno esticado.
+            foreach (var (name, value) in new[] { ("animateSystemButtons", 1), ("animateTray", 0), ("trayTextHD", 0), ("enlargeNotificationIcons", 0), ("magnify", 1), ("hdAppIcons", 1) }) SetNumber(name, value);
             return settings;
         }
 

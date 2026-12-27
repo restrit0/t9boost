@@ -87,9 +87,11 @@ internal sealed class GlassFiles(HttpClient http)
     /// <summary>Remove a biblioteca de um módulo. Se ainda estiver em uso, ela sai na próxima oportunidade.</summary>
     public static void DeleteModule(string engineData, GlassModule module)
     {
+        var file = Path.Combine(engineData, "Mods", WindhawkLocator.IsArm64 ? "arm64" : "64", module.FileName);
+        if (!File.Exists(file)) return;
         try
         {
-            File.Delete(Path.Combine(engineData, "Mods", WindhawkLocator.IsArm64 ? "arm64" : "64", module.FileName));
+            File.Delete(file);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

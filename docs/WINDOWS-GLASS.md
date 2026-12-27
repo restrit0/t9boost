@@ -7,7 +7,7 @@ Barra de tarefas flutuante, transparência e desfoque na interface do Windows 11
 | Componente | Módulo do Windhawk | Processos |
 | --- | --- | --- |
 | Explorador de Arquivos | Windows 11 File Explorer Styler 1.7.2 | `explorer.exe` |
-| Barra de tarefas | Windows 11 Taskbar Styler 1.11.2; só com a barra flutuante, Taskbar height and icon size 1.3.11; só com zoom, Taskbar Dock Animation 1.9.3 | `explorer.exe` |
+| Barra de tarefas | Windows 11 Taskbar Styler 1.11.2; só com a barra flutuante, Taskbar height and icon size 1.3.11; só com zoom, Taskbar Icon Pop-Up Animation 1.1.0 | `explorer.exe` |
 | Menu Iniciar e pesquisa | Windows 11 Start Menu Styler 1.8 | `StartMenuExperienceHost.exe`, `SearchHost.exe`, `SearchApp.exe` |
 | Notificações e configurações rápidas | Windows 11 Notification Center Styler 1.8 | `ShellExperienceHost.exe`, `ShellHost.exe` |
 | Menus clássicos ("Mostrar mais opções") | Explorer Translucent Menus 1.4.1 | `explorer.exe` |
@@ -28,9 +28,12 @@ Os estilos são do T9Boost. Fora da barra, eles só mudam fundos. O tema WindowG
 
 Os ícones crescem sob o ponteiro, e os vizinhos acompanham, como na Dock do Mac. Vem em 40%, vai até 80%, e 0 desliga. Vale para os seis modos, menos Original.
 
-- Quem anima é o módulo Taskbar Dock Animation, dentro do próprio Explorador. O código-fonte da versão fixada foi lido por inteiro: ele não acessa rede, arquivos nem registro.
+- Quem anima é o módulo Taskbar Icon Pop-Up Animation, dentro do próprio Explorador. O código-fonte da versão fixada foi lido por inteiro: ele não acessa a rede nem o registro, não grava nada e só lê, dos programas da barra, o ícone deles.
+- O ícone ampliado é desenhado em uma janela por cima dos programas, que não recebe cliques. Os botões de verdade não mudam de tamanho nem de lugar, e a barra não ocupa mais espaço da tela.
+- Os programas usam o desenho de 48 pixels deles. O botão Iniciar, a pesquisa e a previsão do tempo não têm outro tamanho e crescem a partir da imagem da barra.
 - A animação só roda com o ponteiro sobre a barra. Ao sair, tudo volta ao lugar e ela para.
-- Na barra flutuante, a janela da barra ganha a altura que falta para o ícone ampliado caber. Na barra inteira, o zoom é limitado ao que cabe na altura do Windows, e a página avisa.
+- Com ícones grandes e pouco espaço entre eles, o zoom para antes de um cobrir o vizinho, e a página avisa.
+- Até a beta 26 o módulo era o Taskbar Dock Animation, que desenhava dentro da barra e por isso cortava o ícone. Ele é retirado na atualização.
 - Se este módulo não servir para a sua versão do Windows, a barra funciona do mesmo jeito, sem o zoom, e a página avisa.
 
 ### Modos

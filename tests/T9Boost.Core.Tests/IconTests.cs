@@ -40,6 +40,8 @@ public sealed class IconTests : IDisposable
         public IconValue? Read(IconSlot slot) => Values.GetValueOrDefault(slot);
         public IReadOnlyList<(char Letter, DriveKind Kind)> Drives() => [.. Units];
         public string? TypeOf(string extension) => extension switch { ".txt" or ".log" => "txtfile", ".zip" => "CompressedFolder", _ => null };
+        public IReadOnlyList<int> Explorer { get; set; } = [100];
+        public IReadOnlyList<int> ExplorerIcons() => Explorer;
         public void Refresh() => Refreshes++;
 
         public void Write(IconSlot slot, IconValue? value)
@@ -170,6 +172,24 @@ public sealed class IconTests : IDisposable
                 Assert.True(source.AsSpan().IndexOf(single.AsSpan(22)) > 0);
             }
         }
+    }
+
+    [Fact]
+    public void Quem_ja_trocou_recebe_o_desenho_do_Explorador_na_atualizacao()
+    {
+        var (folder, assets) = (Path.Combine(_sandbox.Root, "Glass"), Path.Combine(Root(), "src", "T9Boost.App", "Assets", "Icones"));
+        var manager = new IconManager(_system, _changes, Path.Combine(_sandbox.Root, "Icones"), name => File.OpenRead(Path.Combine(assets, name + ".ico")), folder);
+        Assert.False(manager.RenewLibraries()); // Com os ícones originais, nada é preparado.
+        Assert.False(Directory.Exists(folder));
+        _system.Explorer = []; // A versão anterior não montava esta biblioteca.
+        manager.Apply();
+        Assert.Equal([Path.Combine(folder, IconCatalog.FolderLibrary)], Directory.GetFiles(folder));
+        _system.Explorer = [100];
+        Assert.True(manager.RenewLibraries());
+        Assert.True(File.Exists(Path.Combine(folder, IconCatalog.ExplorerLibrary)));
+        Assert.False(manager.RenewLibraries()); // Uma vez só.
+        manager.Restore();
+        Assert.False(manager.RenewLibraries());
     }
 
     [Theory]

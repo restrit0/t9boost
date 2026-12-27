@@ -35,6 +35,16 @@ public sealed class IconService(IconManager icons, GlassService glass, SettingsS
         await RefreshAsync(progress, default).ConfigureAwait(false);
     }
 
+    /// <summary>Antes de o Windows Glass começar: prepara os desenhos que esta versão do T9Boost trouxe.</summary>
+    /// <returns>Verdadeiro quando o Explorador precisa recarregar para mostrá-los.</returns>
+    public bool Renew() => !settings.Current.SimulationMode && icons.RenewLibraries();
+
+    /// <summary>Depois de uma atualização com desenho novo, mostra-o uma única vez. Nunca durante um jogo ou uma cópia: aí, fica para quando a barra recarregar.</summary>
+    public async Task ShowRenewedAsync()
+    {
+        if (HasFolders && glass.Manager.State is { Suspended: false } && guard.RunningGame is null && !ExplorerReload.IsCopying) await ExplorerReload.RunAsync().ConfigureAwait(false);
+    }
+
     private async Task RefreshAsync(IProgress<string>? progress, CancellationToken cancellation)
     {
         try

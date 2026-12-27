@@ -29,6 +29,9 @@ internal sealed partial class GlassSelfTest
             Check((key?.GetValue("Icon") as string)?.EndsWith($"imageres.dll,-{number}", StringComparison.OrdinalIgnoreCase) == true, $"o Windows usa o ícone {number} em {key?.GetValue("Name")} ({key?.GetValue("Icon")})");
         }
 
+        using (var app = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(@"CLSID\{52205FD8-5DFB-447D-801A-D0B52F2E83E1}\DefaultIcon")) _measures["explorador_icones"] = $"{string.Join(", ", WindowsIconSystem.ExplorerGroups())}; registro {app?.GetValue("")}; usado {string.Join(", ", new WindowsIconSystem().ExplorerIcons())}";
+        var barBefore = await BarColorsAsync("original").ConfigureAwait(false);
+        Check(barBefore.Yellow > 40, $"o Explorador está na barra, com a pasta amarela do Windows ({barBefore})");
         var before = await FolderColorsAsync(folder, "pastas-originais", c => c.Yellow > 15000).ConfigureAwait(false);
         var ownBefore = await FolderColorsAsync(profile, "pastas-pessoais-originais", c => c.Yellow > 15000).ConfigureAwait(false);
 
@@ -45,6 +48,8 @@ internal sealed partial class GlassSelfTest
         bool Changed((int Yellow, int Blue) now, (int Yellow, int Blue) was, int more) => now.Yellow < was.Yellow / 4 && now.Blue > was.Blue + more;
         var changed = await FolderColorsAsync(folder, "pastas-trocadas", c => Changed(c, before, before.Yellow / 3)).ConfigureAwait(false);
         Check(Changed(changed, before, before.Yellow / 3), $"a pasta comum é a do T9Boost ({before} para {changed})");
+        var barChanged = await BarColorsAsync("trocado").ConfigureAwait(false);
+        Check(barChanged.Yellow < barBefore.Yellow / 4 && barChanged.Blue > barBefore.Yellow / 3, $"o Explorador da barra é o do T9Boost ({barBefore} para {barChanged})");
         var ownChanged = await FolderColorsAsync(profile, "pastas-pessoais-trocadas", c => Changed(c, ownBefore, 8000)).ConfigureAwait(false);
         Check(Changed(ownChanged, ownBefore, 8000), $"as pastas pessoais são as do T9Boost ({ownBefore} para {ownChanged})");
         ExpectActive(_manager.Read(_settings), "o Windows Glass continua depois de recarregar o Explorador");
@@ -57,12 +62,32 @@ internal sealed partial class GlassSelfTest
         bool Original((int Yellow, int Blue) now) => now.Yellow > before.Yellow * 3 / 4 && now.Blue < before.Blue + (before.Yellow / 6);
         var original = await FolderColorsAsync(folder, "pastas-devolvidas", Original).ConfigureAwait(false);
         Check(Original(original), $"a pasta comum volta a ser a do Windows ({before} e {original})");
+        var barBack = await BarColorsAsync("devolvido").ConfigureAwait(false);
+        Check(barBack.Yellow > barBefore.Yellow * 3 / 4 && barBack.Blue <= barBefore.Blue + 20, $"o Explorador da barra volta a ser o do Windows ({barBefore} e {barBack})");
         CloseFolders();
         await Task.Delay(5000).ConfigureAwait(false);
         var bar = FindWindow("Shell_TrayWnd", null);
         Check(bar != 0 && Buttons().Contains("StartButton"), $"a barra continua inteira depois das duas trocas ({bar}: {(bar == 0 ? "" : string.Join(", ", Buttons()))})");
         ExpectActive(_manager.Read(_settings), "o Windows Glass continua depois das duas trocas");
-        await _manager.RemoveAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>As cores do botão do Explorador na barra. O desenho chega alguns segundos depois de a barra voltar.</summary>
+    private async Task<(int Yellow, int Blue)> BarColorsAsync(string name)
+    {
+        await Task.Delay(1500).ConfigureAwait(false);
+        var button = Elements().FirstOrDefault(e => e.Current.AutomationId.Contains("Windows.Explorer", StringComparison.OrdinalIgnoreCase));
+        if (button is null)
+        {
+            _measures["barra_explorador_" + name] = "ausente: " + string.Join(", ", Buttons());
+            return default;
+        }
+
+        var area = button.Current.BoundingRectangle;
+        var picture = Capture((int)area.Left, (int)area.Top, (int)area.Width, (int)area.Height);
+        Save(picture, "barra-explorador-" + name, 6);
+        var counts = Count(picture.Pixels);
+        _measures["barra_explorador_" + name] = $"{button.Current.AutomationId}: {counts}";
+        return counts;
     }
 
     /// <summary>Com ícones grandes, quantos pontos da área das pastas, na foto da tela, têm o amarelo do Windows e o azul do T9Boost.</summary>
@@ -100,10 +125,15 @@ internal sealed partial class GlassSelfTest
         var image = new FormatConvertedBitmap(area, PixelFormats.Bgr32, null, 0);
         var pixels = new byte[image.PixelWidth * image.PixelHeight * 4];
         image.CopyPixels(pixels, image.PixelWidth * 4, 0);
+        return Count(System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(pixels));
+    }
+
+    private static (int Yellow, int Blue) Count(ReadOnlySpan<uint> pixels)
+    {
         var (yellow, blue) = (0, 0);
-        for (var i = 0; i < pixels.Length; i += 4)
+        foreach (var pixel in pixels)
         {
-            var (r, g, b) = (pixels[i + 2], pixels[i + 1], pixels[i]);
+            var (r, g, b) = ((pixel >> 16) & 255, (pixel >> 8) & 255, pixel & 255);
             if (r > 235 && g is > 175 and < 236 && b < 170) yellow++;
             else if (b > 215 && g is > 125 and < 215 && r < 150) blue++;
         }
