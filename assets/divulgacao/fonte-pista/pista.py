@@ -346,7 +346,7 @@ poli = np.interp(tt, [kt[-1] - VOLTA] + kt + [kt[0] + VOLTA], [kx[-1] - L] + kx 
 fr = np.fft.fftfreq(N, VOLTA / N); res = np.real(np.fft.ifft(np.fft.fft(res) * np.exp(-2 * (math.pi * fr * .30) ** 2)))
 def cam_x(t): u = (t % VOLTA) / VOLTA * N; i = int(u); f = u - i; return L * t / VOLTA + mix(res[i % N], res[(i + 1) % N], f)
 hz = np.array([heroi(q)[1] for q in tt]); hz = np.real(np.fft.ifft(np.fft.fft(hz) * np.exp(-2 * (math.pi * fr * .30) ** 2)))
-def cam_z(t): return hz[int((t % VOLTA) / VOLTA * N) % N]
+def cam_z(t): u = (t % VOLTA) / VOLTA * N; i = int(u); return mix(hz[i % N], hz[(i + 1) % N], u - i)
 DIST, LARG_Q = 15.0, 12.9
 CAM.data.sensor_width = 36; CAM.data.lens = 36 * DIST / LARG_Q; CAM.data.dof.use_dof = True; CAM.data.dof.aperture_fstop = .11
 def camera(t):
