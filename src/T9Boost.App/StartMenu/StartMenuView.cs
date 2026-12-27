@@ -17,6 +17,8 @@ public sealed class StartMenuView : ContentControl
     private readonly StartMenuModel _model;
     private StartEntry? _pressed;
     private ContextMenu? _menu;
+    private ToolTip? _tip;
+    private Point _still;
 
     /// <param name="hasBlur">Sem o desfoque do Windows, o fundo fica quase opaco para o texto continuar legível.</param>
     public StartMenuView(StartMenuModel model, bool hasBlur)
@@ -30,6 +32,7 @@ public sealed class StartMenuView : ContentControl
         ContentTemplate = (DataTemplate)Resources[$"Style{model.Style}"];
         FontFamily = (FontFamily)Application.Current.Resources["UiFont"];
         AddHandler(Button.ClickEvent, new RoutedEventHandler(OnClick));
+        AddHandler(ToolTipService.ToolTipOpeningEvent, new ToolTipEventHandler(OnTip));
         model.PropertyChanged += OnModel;
     }
 
@@ -43,6 +46,7 @@ public sealed class StartMenuView : ContentControl
     {
         foreach (var area in All<ScrollViewer>(this)) area.ScrollToHome();
         Find<ScrollViewer>(this, "Cards")?.ScrollToLeftEnd();
+        HideTip();
         FocusSearch();
     }
 
@@ -172,8 +176,30 @@ public sealed class StartMenuView : ContentControl
         menu.Items.Add(item);
     }
 
+    /// <summary>O nome inteiro só aparece quando está cortado, e só depois que o mouse anda: o menu pode abrir ou mudar embaixo dele.</summary>
+    private void OnTip(object sender, ToolTipEventArgs e)
+    {
+        if (e.OriginalSource is not Button { ToolTip: ToolTip tip, DataContext: StartEntry } tile) return;
+        if (Mouse.GetPosition(this) != _still && All<TextBlock>(tile).Any(IsCut)) _tip = tip;
+        else e.Handled = true;
+    }
+
+    private void HideTip()
+    {
+        if (_tip is { } tip) tip.IsOpen = false;
+        (_tip, _still) = (null, Mouse.GetPosition(this));
+    }
+
+    private static bool IsCut(TextBlock text)
+    {
+        var whole = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight };
+        whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return whole.DesiredSize.Width > text.ActualWidth + 0.5;
+    }
+
     private void OnModel(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(StartMenuModel.ShowsAll) or nameof(StartMenuModel.Query)) HideTip();
         if (e.PropertyName == nameof(StartMenuModel.ShowsAll)) FocusSearch();
         if (e.PropertyName is not nameof(StartMenuModel.Selected) || _model.Selected is not { } selected) return;
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>

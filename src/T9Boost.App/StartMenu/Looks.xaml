@@ -34,7 +34,7 @@
     </Style>
     <Style x:Key="Tile" TargetType="Button" BasedOn="{StaticResource Flat}">
         <Setter Property="Background" Value="{DynamicResource MenuTile}" /><Setter Property="BorderBrush" Value="{DynamicResource MenuLine}" />
-        <Style.Triggers><DataTrigger Binding="{Binding IsSelected, FallbackValue=False}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Accent}" /></DataTrigger></Style.Triggers>
+        <Style.Triggers><DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Accent}" /></DataTrigger></Style.Triggers>
     </Style>
     <Style x:Key="Round" TargetType="Button">
         <Setter Property="Width" Value="38" /><Setter Property="Height" Value="38" /><Setter Property="Background" Value="{DynamicResource MenuTile}" /><Setter Property="Foreground" Value="{DynamicResource MenuInk}" />
@@ -51,7 +51,8 @@
             </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
     </Style>
-    <Style x:Key="AllButton" TargetType="Button" BasedOn="{StaticResource Tile}">
+    <Style x:Key="AllButton" TargetType="Button" BasedOn="{StaticResource Flat}">
+        <Setter Property="Background" Value="{DynamicResource MenuTile}" /><Setter Property="BorderBrush" Value="{DynamicResource MenuLine}" />
         <Setter Property="Padding" Value="14,5" /><Setter Property="Content" Value="{Binding AllText}" /><Setter Property="Command" Value="{Binding ToggleAllCommand}" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="FontSize" Value="12" />
     </Style>
 
@@ -65,7 +66,7 @@
 
     <!-- Avatar com a inicial -->
     <DataTemplate x:Key="Avatar">
-        <Grid><Ellipse Fill="{DynamicResource MenuClock}" /><Viewbox Margin="9"><TextBlock Text="{Binding Initial}" FontWeight="Bold" Foreground="White" /></Viewbox></Grid>
+        <Grid><Ellipse Fill="{DynamicResource MenuClock}" /><Viewbox Margin="9"><TextBlock FontFamily="{StaticResource UiFont}" Text="{Binding Initial}" FontWeight="Bold" Foreground="White" /></Viewbox></Grid>
     </DataTemplate>
 
     <!-- Rodapé com o usuário, as configurações e a energia -->
@@ -147,22 +148,26 @@
 
     <!-- Quadros com ícone e nome -->
     <DataTemplate x:Key="PlainTile">
-        <Button Style="{StaticResource Flat}" Height="98" Padding="4,8" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+        <Button Style="{StaticResource Flat}" Height="98" Padding="4,8" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+            <Button.ToolTip><ToolTip Content="{Binding Name}" /></Button.ToolTip>
             <StackPanel><ContentPresenter Width="44" Height="44" Content="{Binding}" ContentTemplate="{StaticResource Picture}" /><TextBlock Style="{StaticResource Label}" Margin="0,8,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
         </Button>
     </DataTemplate>
     <DataTemplate x:Key="BoxTile">
-        <Button Style="{StaticResource Tile}" Height="112" Margin="4" Padding="6,10" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+        <Button Style="{StaticResource Tile}" Height="112" Margin="4" Padding="6,10" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+            <Button.ToolTip><ToolTip Content="{Binding Name}" /></Button.ToolTip>
             <StackPanel><ContentPresenter Width="42" Height="42" Content="{Binding}" ContentTemplate="{StaticResource Picture}" /><TextBlock Style="{StaticResource Label}" Margin="0,10,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
         </Button>
     </DataTemplate>
     <DataTemplate x:Key="SmallTile">
-        <Button Style="{StaticResource Tile}" Height="88" Margin="4,0" Padding="4,8" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+        <Button Style="{StaticResource Tile}" Height="88" Margin="4,0" Padding="4,8" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+            <Button.ToolTip><ToolTip Content="{Binding Name}" /></Button.ToolTip>
             <StackPanel><ContentPresenter Width="36" Height="36" Content="{Binding}" ContentTemplate="{StaticResource Picture}" /><TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,7,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
         </Button>
     </DataTemplate>
     <DataTemplate x:Key="LargeTile">
-        <Button Style="{StaticResource Flat}" Height="138" Padding="6,12" Margin="6,4" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+        <Button Style="{StaticResource Flat}" Height="138" Padding="6,12" Margin="6,4" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+            <Button.ToolTip><ToolTip Content="{Binding Name}" /></Button.ToolTip>
             <StackPanel><ContentPresenter Width="68" Height="68" Content="{Binding}" ContentTemplate="{StaticResource Picture}" /><TextBlock Style="{StaticResource Label}" FontSize="13.5" Margin="0,12,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
         </Button>
     </DataTemplate>
@@ -196,15 +201,19 @@
                     <Grid><TextBlock Style="{StaticResource Head}" Text="Fixados" Visibility="{Binding IsHome, Converter={StaticResource Show}}" /><TextBlock Style="{StaticResource Head}" Text="{Binding ListText}" Visibility="{Binding IsListing, Converter={StaticResource Show}}" /></Grid>
                 </DockPanel>
                 <Grid>
-                    <DockPanel Visibility="{Binding IsHome, Converter={StaticResource Show}}">
-                        <StackPanel DockPanel.Dock="Bottom" Margin="-4,16,-4,0" Visibility="{Binding Suggestions, Converter={StaticResource Show}}">
+                    <StackPanel Visibility="{Binding IsHome, Converter={StaticResource Show}}">
+                        <Border CornerRadius="18" Padding="8">
+                            <Border.Style><Style TargetType="Border" BasedOn="{StaticResource Box}">
+                                <Setter Property="Background" Value="{DynamicResource MenuTileHover}" /><Setter Property="MaxHeight" Value="368" />
+                                <Style.Triggers><DataTrigger Binding="{Binding Suggestions.Count}" Value="0"><Setter Property="MaxHeight" Value="540" /></DataTrigger></Style.Triggers>
+                            </Style></Border.Style>
+                            <ScrollViewer Style="{StaticResource Area}"><ItemsControl ItemsSource="{Binding Pins}" ItemTemplate="{StaticResource PlainTile}" ItemsPanel="{StaticResource Six}" /></ScrollViewer>
+                        </Border>
+                        <StackPanel Margin="-4,16,-4,0" Visibility="{Binding Suggestions, Converter={StaticResource Show}}">
                             <TextBlock Style="{StaticResource Head}" Margin="6,0,0,8" Text="Sugestões" />
                             <ItemsControl ItemsSource="{Binding Suggestions}" ItemTemplate="{StaticResource Suggestion}" ItemsPanel="{StaticResource Two}" />
                         </StackPanel>
-                        <Border Style="{StaticResource Box}" Background="{DynamicResource MenuTileHover}" CornerRadius="18" Padding="8" VerticalAlignment="Top">
-                            <ScrollViewer Style="{StaticResource Area}"><ItemsControl ItemsSource="{Binding Pins}" ItemTemplate="{StaticResource PlainTile}" ItemsPanel="{StaticResource Six}" /></ScrollViewer>
-                        </Border>
-                    </DockPanel>
+                    </StackPanel>
                     <ListBox Style="{StaticResource Rows}" Visibility="{Binding IsListing, Converter={StaticResource Show}}" />
                 </Grid>
             </DockPanel>
@@ -365,7 +374,7 @@
     </DataTemplate>
     <DataTemplate x:Key="StyleGames">
         <Grid Width="1080" Height="612">
-            <Path Fill="{DynamicResource MenuGame}" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.98" Data="M32,0.5 H1079.5 V580 L1048,611.5 H0.5 V32 Z" />
+            <Path Fill="{DynamicResource MenuGame}" Stroke="{DynamicResource Accent}" StrokeThickness="1" Data="M32,0.5 H1079.5 V580 L1048,611.5 H0.5 V32 Z" />
             <Path Stroke="{DynamicResource Accent}" StrokeThickness="3" Data="M32,1.5 H190 M890,610.5 H1048" />
             <DockPanel Margin="32,24,32,18">
                 <DockPanel DockPanel.Dock="Top">

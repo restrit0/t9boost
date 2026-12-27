@@ -495,7 +495,7 @@
                                                 <Border x:Name="Sample" CornerRadius="8" Background="{DynamicResource Raised}">
                                                     <Border.Height><Binding RelativeSource="{RelativeSource Self}" Path="ActualWidth" Converter="{x:Static c:Aspect.Wide}" /></Border.Height>
                                                     <Grid>
-                                                        <TextBlock x:Name="Logo" Style="{StaticResource Glyph}" FontSize="44" HorizontalAlignment="Center" VerticalAlignment="Center" Text="&#xE782;" Visibility="{Binding IsOriginal, Converter={StaticResource Show}}" />
+                                                        <Path x:Name="Logo" Fill="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,0 H22 V22 H0 Z M25,0 H47 V22 H25 Z M0,25 H22 V47 H0 Z M25,25 H47 V47 H25 Z" Visibility="{Binding IsOriginal, Converter={StaticResource Show}}" />
                                                         <Border CornerRadius="8" Background="{Binding Picture}" />
                                                     </Grid>
                                                 </Border>

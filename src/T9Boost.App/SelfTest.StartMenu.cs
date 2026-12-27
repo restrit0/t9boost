@@ -57,13 +57,30 @@ internal sealed partial class SelfTest
             if (style is StartStyle.Glass or StartStyle.Columns or StartStyle.Panel) Expect(Menu.Window.HasBlur, $"{style}: sem o desfoque do Windows.");
             CheckPlace(style);
 
-            foreach (var key in "NOTEP"u8) Tap(key);
-            await Task.Delay(700);
-            Expect(model.Query.Equals("notep", StringComparison.OrdinalIgnoreCase) && model.Selected is StartItem { Name: "Notepad" }, $"{style}: digitei \"notep\", a pesquisa ficou \"{model.Query}\" e o primeiro é {model.Selected?.Name}.");
-            CaptureScreen($"{(int)style}-{style}-pesquisa");
-            Tap(EscapeKey);
-            await Task.Delay(300);
-            Expect(Menu.Window.IsOpen && model.IsHome, $"{style}: Esc não limpou a pesquisa.");
+            for (var turn = 0; ; turn++)
+            {
+                foreach (var key in "NOTEP"u8) Tap(key);
+                await Task.Delay(700);
+                var (found, query, first) = (model.Selected is StartItem { Name: "Notepad" }, model.Query, model.Selected?.Name);
+                if (found) CaptureScreen($"{(int)style}-{style}-pesquisa");
+                Tap(EscapeKey);
+                await Task.Delay(300);
+                // Um programa da própria máquina pode abrir por cima, e o menu fecha, como deve. Só nesse caso o passo é refeito.
+                _ = GetWindowThreadProcessId(GetForegroundWindow(), out var front);
+                if (turn < 3 && !Menu.Window.IsOpen && front != Environment.ProcessId && !IsOriginalInFront())
+                {
+                    _measures[$"menu_{style}_interrompido_{turn + 1}"] = Front();
+                    await Task.Delay(1500);
+                    Tap(WinKey);
+                    await Task.Delay(900);
+                    continue;
+                }
+
+                Expect(found && query.Equals("notep", StringComparison.OrdinalIgnoreCase), $"{style}: digitei \"notep\", a pesquisa ficou \"{query}\" e o primeiro é {first}.");
+                Expect(Menu.Window.IsOpen && model.IsHome, $"{style}: Esc não limpou a pesquisa ({Front()}).");
+                break;
+            }
+
             if (style is StartStyle.Glass)
             {
                 model.ToggleAllCommand.Execute(null);
@@ -71,6 +88,10 @@ internal sealed partial class SelfTest
                 CaptureScreen($"{(int)style}-{style}-todos");
                 Tap(EscapeKey);
                 await Task.Delay(300);
+                // A máquina de testes nunca abriu um programa pelo Windows. Os quatro abaixo servem só para conferir o desenho.
+                model.Suggestions = [.. Menu.Library.All.Where(a => !model.IsPinned(a)).Take(4)];
+                await Task.Delay(700);
+                CaptureScreen($"{(int)style}-{style}-sugestoes");
             }
 
             Tap(EscapeKey);

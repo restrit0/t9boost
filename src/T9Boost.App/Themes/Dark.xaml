@@ -52,7 +52,7 @@
     <SolidColorBrush x:Key="MenuGlass" Color="#73171420" />
     <SolidColorBrush x:Key="MenuDark" Color="#C7101218" />
     <SolidColorBrush x:Key="MenuPanel" Color="#A6181C24" />
-    <SolidColorBrush x:Key="MenuGame" Color="#F50A0A0E" />
+    <SolidColorBrush x:Key="MenuGame" Color="#0A0A0E" />
     <SolidColorBrush x:Key="MenuPlain" Color="#F216181F" />
     <SolidColorBrush x:Key="MenuShade" Color="#59000000" />
     <SolidColorBrush x:Key="MenuRail" Color="#40000000" />
