@@ -501,7 +501,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
 
     internal void Show(TaskbarWeather? shown, WeatherReport? report, WeatherCity? city, string? alert)
     {
-        (HasWeather, NeedsCity, City) = (shown is not null || report is not null, city is null, city?.Name ?? "Agora");
+        (HasWeather, NeedsCity, City) = (shown is not null || report is not null, city is null, city?.Name ?? (shown is null ? "Previsão do tempo" : "Agora"));
         var now = report is null ? default : OpenMeteo.Describe(report.Code);
         Weather = shown?.Temperature ?? (report is null ? "" : $"{report.Temperature:0}°");
         Condition = shown is { Condition.Length: > 0 } ? shown.Condition : report is null ? city is null || shown is not null ? "" : "Sem previsão agora" : now.Text;

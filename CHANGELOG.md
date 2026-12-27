@@ -2,6 +2,27 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.32
+
+**Barra de tarefas**
+
+- Sem os **quadros cinza** atrás dos ícones: só o ícone cresce.
+- Bordas **limpas** no zoom, sem o contorno branco serrilhado.
+
+**Painel do seu jeito**
+
+- **Arraste** os fixados para mudar a ordem e leve qualquer programa de **Fixados** para **Jogos**, e de volta. O botão direito agora também funciona nos jogos.
+- A coluna **Jogos** só mostra o que você escolher. Ela começa com o **CS2** e os jogos que você já tinha fixado; o **+** adiciona outros. Nenhum deles se repete nos fixados.
+- **CS2 com o ícone oficial**, e ícones pequenos, como o do San Andreas Multiplayer, no tamanho dos outros e sem moldura branca.
+- **Previsão completa**: ícone, máxima e mínima, alerta do Windows e as **próximas cinco horas** com chance de chuva. Escolha sua cidade uma vez para ver as horas.
+- O **céu de agora** fica atrás da hora: sol, nuvens, chuva ou noite, em movimento lento.
+- Medidores menores, agora com a **GPU** e as **temperaturas**.
+- Calendário e usuário mais **enxutos**, menu mais estreito e compacto, em **preto e cinza**, sem contornos nos quadros e sem a linha que separava os jogos.
+
+**Abertura**
+
+- Os menus **sobem da barra** ao abrir e **descem** ao fechar.
+
 ## 0.1.0-beta.31
 
 **Atualizações mais rápidas**

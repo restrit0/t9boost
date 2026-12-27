@@ -33,6 +33,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Cinco menus Iniciar com troca em um clique (beta.29, [detalhes](docs/MENU-INICIAR.md))
 - [x] Menus saindo do botão Iniciar, previsão igual à da barra do Windows e coluna de jogos no Painel (beta.30)
 - [x] Fast, Smart e Safe Build: testes conforme o risco, em paralelo, e publicação automática (beta.31, [detalhes](docs/PUBLICACAO.md))
+- [x] Painel organizado pelo usuário, com céu, próximas horas, GPU e temperaturas; barra sem quadros e com bordas limpas (beta.32)
 - [x] Janelas de pastas com a mesma opacidade, desfoque e estilo da barra; macOS Experience retirado a pedido do dono (beta.18; a beta.16 e a beta.17 foram reprovadas na publicação e não saíram; [detalhes](docs/WINDOWS-GLASS.md#janelas-de-pastas))
 
 ## 1.0: central de análise e otimização

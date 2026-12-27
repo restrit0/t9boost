@@ -40,6 +40,7 @@ public sealed partial class StartMenuView : ContentControl
         Application.Current.Resources["MenuOut"] = new Duration(TimeSpan.FromMilliseconds(moves ? 220 : 0));
         Resources.MergedDictionaries.Add(Load("Themes/Dark"));
         Resources.MergedDictionaries.Add(Load("StartMenu/Looks"));
+        Neutral(Resources);
         if (!hasBlur) foreach (var key in new[] { "MenuGlass", "MenuDark", "MenuPanel" }) Resources[key] = Resources["MenuPlain"];
         (DataContext, Content, Focusable) = (model, model, false);
         (HorizontalContentAlignment, VerticalContentAlignment) = (HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
@@ -248,9 +249,13 @@ public sealed partial class StartMenuView : ContentControl
     {
         var menu = new ContextMenu { PlacementTarget = this };
         menu.Resources.MergedDictionaries.Add(Load("Themes/Dark"));
+        Neutral(menu.Resources);
         menu.Closed += (_, _) => FocusSearch();
         return _menu = menu;
     }
+
+    /// <summary>Os menus do botão direito e os nomes seguem o preto e cinza do menu Iniciar, e não o grafite azulado da janela.</summary>
+    private static void Neutral(ResourceDictionary resources) => (resources["CardTop"], resources["BorderStrong"]) = (resources["MenuPlain"], resources["MenuLine"]);
 
     private static void Add(ContextMenu menu, string text, Action action)
     {

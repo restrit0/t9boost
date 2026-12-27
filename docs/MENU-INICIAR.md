@@ -6,7 +6,7 @@ Cinco menus do T9Boost no lugar do menu Iniciar do Windows, escolhidos em **Pers
 | --- | --- |
 | Vidro | Pesquisa, fixados em seis colunas e sugestões |
 | Duas colunas | Todos os aplicativos em ordem alfabética, fixados e atalhos de pastas |
-| Painel | Hora, previsão do tempo, T9Boost, calendário, fixados, últimos jogos, música, CPU e RAM |
+| Painel | Hora com o céu de agora, previsão das próximas horas, calendário, fixados, seus jogos, música, CPU, GPU e RAM com temperaturas, T9Boost |
 | Tela cheia | Todos os aplicativos com ícones grandes sobre o papel de parede desfocado |
 | Jogos | Jogos instalados primeiro, com um botão para jogar, e outros aplicativos |
 
@@ -17,9 +17,12 @@ Cinco menus do T9Boost no lugar do menu Iniciar do Windows, escolhidos em **Pers
 - **Só a tecla Windows interessa.** Nenhuma outra tecla é guardada, contada ou registrada. O mouse só é observado perto da barra de tarefas. Durante os jogos nada é observado. `Win` com outra tecla continua sendo do Windows.
 - Os aplicativos, nomes e ícones vêm da lista do próprio Windows (`shell:AppsFolder`), e os fixados são copiados do menu original na primeira vez, pelo comando `Export-StartLayout`.
 - A janela fica pronta e escondida entre uma abertura e outra. Escondida, não lê hora, música, previsão nem uso do computador.
-- **Abertura.** O menu cresce a partir do botão Iniciar em 0,28 segundo e volta para ele em 0,15. O desfoque é outra janela e recebe o mesmo tamanho e a mesma opacidade a cada quadro (`BackdropWindow.Pose`). O lugar do botão é lido depois de cada abertura, nunca antes, para não atrasar. Com "Efeitos de animação" desligado no Windows, nada se move, a menos que o usuário peça na página o movimento só dos menus.
-- **Previsão.** É a que a barra do Windows mostra, lida do texto que ela oferece aos leitores de tela (`WidgetsButton`), sem internet. Avisos e notícias que se revezam no mesmo botão não viram temperatura: vale a última leitura, por até uma hora. Sem previsão na barra, entra a cidade dos widgets do T9Boost, pelo Open-Meteo.
-- **Últimos jogos.** A ordem vem do registro da própria Steam, das partidas vistas pelo T9Boost e das aberturas que o Windows guarda. Lojas e launchers não entram. Os jogos da coluna e o T9Boost não se repetem nos fixados do Painel.
+- **Abertura.** O menu sobe de trás da barra, crescendo a partir do botão Iniciar, em 0,34 segundo, e desce de volta em 0,19. A janela vai até a barra com um vão transparente, para o menu sumir atrás dela. O desfoque é outra janela e recebe o mesmo tamanho, altura e opacidade a cada quadro (`BackdropWindow.Pose`). O lugar do botão é lido depois de cada abertura, nunca antes, para não atrasar. Com "Efeitos de animação" desligado no Windows, nada se move, a menos que o usuário peça na página o movimento só dos menus.
+- **Previsão.** Temperatura e condição são as que a barra do Windows mostra, lidas do texto que ela oferece aos leitores de tela (`WidgetsButton`), sem internet. Sem previsão na barra, entra a cidade escolhida no T9Boost, pelo Open-Meteo. As próximas horas a barra não informa: só aparecem depois que o usuário escolhe uma cidade, no relógio dela.
+- **Alertas.** O vermelho é o alerta que o Windows mostra na barra, com as palavras dele, por até uma hora depois da última vez em que apareceu. O amarelo é uma conta simples sobre a previsão das próximas 12 horas (tempestade, 35° ou mais, chuva a partir de 60%, 5° ou menos) e nunca é apresentado como alerta oficial.
+- **Céu.** `SkyPainter` calcula as imagens, sem nenhum arquivo pronto e sem nada da Apple. Elas são pintadas uma vez por condição e depois só deslizam, com o menu aberto. Sem previsão, fica um fundo liso: nenhum céu é inventado.
+- **Jogos do Painel.** A coluna só tem o que o usuário escolheu (`StartMenuSettings.Games`). Antes da primeira mudança, ela traz o CS2 e os jogos que já estavam fixados, nunca tudo o que está instalado. Um jogo da coluna não se repete nos fixados, e removê-lo dela também o desafixa. Um jogo desinstalado some da tela e volta ao mesmo lugar se for reinstalado.
+- **Ícones.** O de um jogo da Steam é o que ela usa no atalho. Ícones que o Windows entrega sem a cor multiplicada pela opacidade são corrigidos (`IconPixels`), para não sobrar contorno claro; os pequenos são pedidos em um tamanho que o Windows não emoldura.
 - Desligar, reiniciar e sair usam o `shutdown.exe` do Windows, sem forçar o fechamento de programas com trabalho não salvo.
 - Os jogos abrem pela própria loja. As capas são as que a Steam já guardou no computador; sem capa, o cartão usa a cor do ícone.
 - O desfoque é o do Windows, o mesmo do painel flutuante. Sem ele, o fundo fica quase opaco.
@@ -28,21 +31,25 @@ Cinco menus do T9Boost no lugar do menu Iniciar do Windows, escolhidos em **Pers
 
 Digite para pesquisar aplicativos e páginas das Configurações, ou para procurar nos arquivos. As setas e Enter funcionam em todos. O botão direito fixa, desafixa, leva para o início, abre o local do arquivo e executa como administrador. `Esc` volta e depois fecha.
 
+Nos menus Vidro, Duas colunas e Painel, segure e arraste um fixado para mudar a ordem. No Painel, arraste entre **Fixados** e **Jogos**, ou da lista de todos os apps para um dos dois; o **+** de Jogos mostra os jogos encontrados e deixa escolher outro programa. Soltar fora de uma área, ou apertar `Esc`, não muda nada.
+
 ## Limites
 
 - O menu é do T9Boost: para valer desde que o PC liga, o T9Boost precisa iniciar com o Windows. A página avisa quando isso está desligado.
 - Com um programa **executado como administrador** na frente, o Windows não mostra a tecla a outros programas. Nesse caso abre o menu original.
 - Com o botão de widgets do Windows desligado ou escondido, a previsão usa a cidade dos widgets do T9Boost. Sem cidade, o Painel oferece a escolha.
+- Um jogo sem atalho no Windows fica só na coluna de jogos: não há o que fixar.
 
 ## Testes
 
-No Windows 11 e no Windows Server, com teclado e mouse de verdade (`--autoteste-menu`): cada menu abre, fecha, pesquisa e fica na frente; o original não abre junto; o clique no botão Iniciar; abrir um programa; `Win+D`; tecla presa; pausa por jogo; interface travada; consumo escondido; escolha e restauração pela página. As opções de energia são conferidas só pelos argumentos, nunca acionadas.
+No Windows 11 e no Windows Server, com teclado e mouse de verdade (`--autoteste-menu`): cada menu abre, fecha, pesquisa e fica na frente; o original não abre junto; o clique no botão Iniciar; abrir um programa; `Win+D`; tecla presa; pausa por jogo; interface travada; consumo escondido; no Painel, adicionar pelo +, arrastar a ordem e entre os dois lados, desistir, remover com o botão direito e o céu em quatro condições; escolha e restauração pela página. As opções de energia são conferidas só pelos argumentos, nunca acionadas.
 
 ## Conferir no seu computador
 
 1. Escolha cada um dos cinco e aperte a tecla Windows.
 2. Clique no botão Iniciar com a barra flutuante ligada.
 3. No Painel, toque uma música e confira a capa e os botões.
-4. No Painel, compare a previsão com a da barra e veja se o último jogo aberto está no alto da coluna.
-5. No Jogos, abra o CS2 pelo cartão. Dentro do jogo, a tecla Windows deve abrir o menu original.
-6. Reinicie o PC e aperte a tecla Windows.
+4. No Painel, escolha sua cidade na previsão, compare a temperatura com a da barra e confira os ícones do CS2 e do San Andreas Multiplayer na coluna de jogos.
+5. Arraste um fixado para outro lugar e um programa para os jogos.
+6. No Jogos, abra o CS2 pelo cartão. Dentro do jogo, a tecla Windows deve abrir o menu original.
+7. Reinicie o PC e aperte a tecla Windows.

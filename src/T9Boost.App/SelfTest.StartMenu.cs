@@ -202,7 +202,8 @@ internal sealed partial class SelfTest
         Expect(new[] { weather, calendar }.All(r => Math.Abs(r.Left - clock.Left) < 0.6 && Math.Abs(r.Right - clock.Right) < 0.6) && clock.Bottom < weather.Top && weather.Bottom < calendar.Top, $"Painel: a coluna da esquerda está desalinhada ({clock}, {weather}, {calendar}).");
         Expect(Math.Abs(gauges.Left - user.Left) < 0.6 && Math.Abs(calendar.Bottom - user.Bottom) < 0.6, $"Painel: as colunas não terminam juntas ({calendar}, {user}).");
         Expect(calendar.Height < 215 && user.Height < 60, $"Painel: o calendário ({calendar.Height:0}) e o usuário ({user.Height:0}) continuam grandes.");
-        Expect(!StartMenuView.All<System.Windows.Controls.Button>(view).Any(b => b.BorderBrush is System.Windows.Media.SolidColorBrush { Color.A: > 0 } && b.BorderThickness.Left > 0), "Painel: ainda há contorno nos quadros.");
+var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b.BorderThickness.Left + b.BorderThickness.Right > 0 && b.BorderBrush is System.Windows.Media.SolidColorBrush { Color.A: > 0 }).Select(b => $"{b.ActualWidth:0}x{b.ActualHeight:0}").ToList();
+        Expect(lines.Count <= 1, $"Painel: além do contorno do menu, há outros ({string.Join(", ", lines)}).");
 
         await SkiesAsync(model);
         await ArrangeAsync(model);
@@ -327,12 +328,13 @@ internal sealed partial class SelfTest
         }
 
         await Task.Delay(150);
-        Expect(Menu.Window!.View.IsDragging, "Painel: segurar e mover o mouse não começou a arrastar.");
+        Expect(Menu.Window!.View is { IsDragging: true, Ghosts: 1 }, $"Painel: segurar e mover o mouse não começou a arrastar ({Menu.Window.View.Ghosts} imagens).");
         if (photo is not null) CaptureScreen(photo);
         if (cancel) Tap(EscapeKey);
         await Task.Delay(100);
         mouse_event(0x0004, 0, 0, 0, 0);
         await Task.Delay(500);
+        Expect(Menu.Window.View is { IsDragging: false, Ghosts: 0 }, $"Painel: depois de soltar, sobraram {Menu.Window.View.Ghosts} imagens do arraste.");
     }
 
     /// <summary>Dentro da área visível, sem cobrir a barra de tarefas.</summary>

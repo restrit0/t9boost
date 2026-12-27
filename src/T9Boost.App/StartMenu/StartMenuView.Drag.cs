@@ -17,10 +17,14 @@ public sealed partial class StartMenuView
     private object? _grabbed;
     private Point _grabbedAt;
     private Ghost? _ghost;
+    private bool _starting;
 
     private sealed record Landing(bool IsGame, object? Before, Rect Mark);
 
     internal bool IsDragging => _ghost is not null;
+
+    /// <summary>Imagens de arraste na tela: uma durante o movimento, nenhuma depois.</summary>
+    internal int Ghosts => AdornerLayer.GetAdornerLayer(this)?.GetAdorners(this)?.Length ?? 0;
 
     /// <summary>Solta sem mudar nada. Verdadeiro quando havia um arraste.</summary>
     public bool CancelDrag()
@@ -63,8 +67,13 @@ public sealed partial class StartMenuView
 
     private void StartDrag()
     {
-        // O botão embaixo do mouse perde a captura e não conta como clique.
-        if (AdornerLayer.GetAdornerLayer(this) is not { } layer || !CaptureMouse()) return;
+        if (_starting || AdornerLayer.GetAdornerLayer(this) is not { } layer) return;
+        // O botão embaixo do mouse perde a captura e não conta como clique. Pedir a captura avisa de um movimento na mesma hora: sem a marca,
+        // o arraste começaria duas vezes e uma das imagens ficaria na tela.
+        _starting = true;
+        var captured = CaptureMouse();
+        _starting = false;
+        if (!captured || _grabbed is null) return;
         _pressed = null;
         HideTip();
         if (_model.IsListing) _model.GoHome(); // Vindo da lista, mostra os lugares onde pode ser solto.
