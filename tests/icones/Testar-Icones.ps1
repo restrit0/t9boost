@@ -78,13 +78,30 @@ if ($Mecanismos) {
         'maquina Shell Icons' = { param($i) foreach ($v in '3', '4') { Gravar 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Shell Icons' $i $v } }
         'desktop.ini conhecidas' = { param($i) foreach ($c in $conhecidas.Keys) { $p = ($itens | Where-Object { $_ -like "$c|*" }) -replace '^[^|]*\|', ''; $a = "$p\desktop.ini"; "[.ShellClassInfo]`r`nIconResource=$i,0" | ForEach-Object { if (Test-Path -LiteralPath $a) { Remove-Item -LiteralPath $a -Force }; [IO.File]::WriteAllText($a, $_, [Text.Encoding]::Unicode) }; attrib +h +s $a; attrib +r $p } }
     }
+    function Renovar {
+        Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 700
+        Remove-Item "$env:LOCALAPPDATA\IconCache.db", "$env:LOCALAPPDATA\Microsoft\Windows\Explorer\iconcache*" -Force -ErrorAction SilentlyContinue
+        if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }; Start-Sleep 4
+    }
+    # Só as pastas comuns, com a memória de ícones apagada a cada forma.
+    $maquina = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Shell Icons'
+    $itens | Where-Object { $_ -match '^(pasta|usuario|disco)' } | Set-Content "$pasta\lista.txt" -Encoding utf8
+    $formas = [ordered]@{
+        'usuario Shell Icons' = { param($i) foreach ($v in '3', '4') { Gravar "$explorador\Shell Icons" $i $v } }
+        'usuario Classes Directory e Folder' = { param($i) foreach ($v in 'Directory', 'Folder') { Gravar "$classes\$v\DefaultIcon" $i } }
+        'usuario CLSID da pasta' = { param($i) foreach ($r in "$explorador\CLSID", "$classes\CLSID") { Gravar "$r\{F3364BA0-65B9-11CE-A9BA-00AA004AE837}\DefaultIcon" "$i,0" } }
+        'maquina Shell Icons' = { param($i) foreach ($v in '3', '4') { Gravar $maquina $i $v } }
+        'maquina Shell Icons com indice' = { param($i) foreach ($v in '3', '4') { Gravar $maquina "$i,0" $v } }
+    }
+    Renovar; $antes = Ler
     foreach ($forma in $formas.Keys) {
         $n++; $cor = [Drawing.Color]::FromArgb(255, (13 * $n), 255, (250 - 13 * $n)); $icone = "$pasta\cor$n.ico"; CriarIcone $icone $cor
         & $formas[$forma] $icone
-        $depois = Ler; $texto = '{0:X2}{1:X2}{2:X2}' -f $cor.R, $cor.G, $cor.B
+        $memoria = Ler; Renovar; $depois = Ler; $texto = '{0:X2}{1:X2}{2:X2}' -f $cor.R, $cor.G, $cor.B
         "$forma ($texto)"
-        foreach ($k in $depois.Keys) { if ($depois[$k] -ne $antes[$k]) { "  $k : $($antes[$k]) -> $($depois[$k]) $(if ($depois[$k] -eq $texto) { 'TROCOU' })" } }
+        foreach ($k in $depois.Keys) { "  $k : $($antes[$k]) -> $($memoria[$k]) -> $($depois[$k])" }
         $antes = $depois
     }
+    foreach ($lado in 16, 32, 96, 256) { "tamanho $lado"; powershell -NoProfile -ExecutionPolicy Bypass -File "$pasta\ler.ps1" "$pasta\lista.txt" $lado }
     throw 'Mecanismos medidos. O ciclo do Windows Glass não precisa rodar nesta medição.'
 }
