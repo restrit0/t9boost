@@ -155,6 +155,23 @@ public sealed class IconTests : IDisposable
         }
     }
 
+    [Fact]
+    public void A_amostra_abre_so_o_tamanho_pedido()
+    {
+        foreach (var file in Directory.GetFiles(Path.Combine(Root(), "src", "T9Boost.App", "Assets", "Icones"), "*.ico"))
+        {
+            var source = File.ReadAllBytes(file);
+            foreach (var size in new[] { 48, 128 })
+            {
+                var single = IconLibrary.Single(source, size);
+                Assert.Equal([0, 0, 1, 0, 1, 0, (byte)size], single[..7]);
+                Assert.Equal(22, BitConverter.ToInt32(single, 18));
+                Assert.Equal(single.Length - 22, BitConverter.ToInt32(single, 14));
+                Assert.True(source.AsSpan().IndexOf(single.AsSpan(22)) > 0);
+            }
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

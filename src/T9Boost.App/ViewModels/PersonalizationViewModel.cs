@@ -64,6 +64,7 @@ public sealed partial class PersonalizationViewModel : PageViewModel
         _shown = false;
         Glass.OnHidden();
         Widgets.OnHidden();
+        Icons.OnHidden();
     }
 
     [RelayCommand] private void SetTab(string tab) => Tab = tab;
@@ -106,6 +107,7 @@ public sealed partial class PersonalizationViewModel : PageViewModel
         else Widgets.OnHidden();
         if (value == "Cursor") Cursor.OnShown();
         if (value == "Icons") Icons.OnShown();
+        else Icons.OnHidden();
     }
 
     private void OnPart(object? sender, PropertyChangedEventArgs e)

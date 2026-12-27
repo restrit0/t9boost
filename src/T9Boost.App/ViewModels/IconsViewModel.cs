@@ -13,6 +13,7 @@ public sealed record IconSample(string Name, ImageSource Image);
 /// <summary>Troca e devolve todos os ícones do Windows com um clique. A amostra vem dos mesmos arquivos que o Windows vai mostrar.</summary>
 public sealed partial class IconsViewModel(AppServices services, IUserInterface ui) : PageViewModel(services, ui)
 {
+    private bool _shown;
     [ObservableProperty] private IReadOnlyList<IconSample> _icons = [];
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsOn)), NotifyPropertyChangedFor(nameof(HasOthers)), NotifyPropertyChangedFor(nameof(LacksFolders)), NotifyPropertyChangedFor(nameof(StatusText)), NotifyPropertyChangedFor(nameof(StatusColor))]
@@ -30,8 +31,16 @@ public sealed partial class IconsViewModel(AppServices services, IUserInterface 
 
     public override void OnShown()
     {
+        _shown = true;
         Refresh();
         if (Icons.Count == 0) _ = LoadAsync();
+    }
+
+    /// <summary>As amostras só ocupam memória enquanto a aba está na tela.</summary>
+    public override void OnHidden()
+    {
+        _shown = false;
+        Icons = [];
     }
 
     public void Refresh()
@@ -78,16 +87,20 @@ public sealed partial class IconsViewModel(AppServices services, IUserInterface 
         return true;
     }
 
-    private async Task LoadAsync() => Icons = await Task.Run(() => IconCatalog.Icons.Select(i => new IconSample(i.Name, Picture(i.Icon))).ToList());
+    private async Task LoadAsync()
+    {
+        // 128 pontos: o dobro do que a página mostra, para telas com escala.
+        var samples = await Task.Run(() => IconCatalog.Icons.Select(i => new IconSample(i.Name, Picture(i.Icon, 128))).ToList());
+        if (_shown) Icons = samples;
+    }
 
-    /// <summary>A imagem do tamanho mais próximo do que a página mostra em telas com escala.</summary>
-    private static BitmapFrame Picture(string icon)
+    internal static BitmapFrame Picture(string icon, int size)
     {
         using var source = AppServices.OpenIcon(icon);
         using var copy = new MemoryStream();
         source.CopyTo(copy);
-        copy.Position = 0;
-        var frame = BitmapDecoder.Create(copy, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.Where(f => f.PixelWidth >= 128).MinBy(f => f.PixelWidth)!;
+        using var single = new MemoryStream(IconLibrary.Single(copy.ToArray(), size));
+        var frame = BitmapFrame.Create(single, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
         frame.Freeze();
         return frame;
     }

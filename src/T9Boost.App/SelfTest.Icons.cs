@@ -16,15 +16,18 @@ internal sealed partial class SelfTest
 {
     private async Task IconsAsync()
     {
+        double Settled() { T9Boost.Windows.OwnMemory.Release(); return PrivateMegabytes(); }
         app.Model.Navigate("Glass");
         var page = (PersonalizationViewModel)app.Model.Page;
         await IdleAsync(page);
+        var memory = $"antes {Settled()}";
         page.SetTabCommand.Execute("Icons");
         var icons = page.Icons;
         for (var i = 0; i < 50 && icons.Icons.Count == 0; i++) await Task.Delay(100);
         Expect(icons.Icons.Count == IconCatalog.Icons.Count && !icons.IsOn, "A página de ícones não começou nos originais ou está sem amostras.");
         await Task.Delay(300);
         Capture("icones-1-originais");
+        memory += $", na aba {Settled()}";
 
         var folder = Directory.CreateDirectory(Path.Combine(output, "vista")).FullName;
         Directory.CreateDirectory(Path.Combine(folder, "pasta"));
@@ -62,6 +65,9 @@ internal sealed partial class SelfTest
         Expect(returned.Empty == trash.Empty && returned.Full == trash.Full && (returned.Now == trash.Now || returned.Now == trash.Empty || returned.Now == trash.Full) && !Same(now["Lixeira"], seen) && (ours > 12 || Same(before["Lixeira"], seen)),
             $"O ícone original não voltou: Lixeira (de {trash} para {returned}, distância {ours:0.0}).");
         page.SetTabCommand.Execute("Glass");
+        await IdleAsync(page);
+        Expect(icons.Icons.Count == 0, "As amostras dos ícones continuam na memória fora da aba.");
+        _measures["memoria_icones_mb"] = memory + $", depois {Settled()}";
 
         static (string? Now, string? Empty, string? Full) Trash()
         {
@@ -112,14 +118,7 @@ internal sealed partial class SelfTest
         }
     }
 
-    private static byte[] Drawn(string icon)
-    {
-        using var source = AppServices.OpenIcon(icon);
-        using var copy = new MemoryStream();
-        source.CopyTo(copy);
-        copy.Position = 0;
-        return Pixels(BitmapDecoder.Create(copy, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.Single(f => f.PixelWidth == 48));
-    }
+    private static byte[] Drawn(string icon) => Pixels(IconsViewModel.Picture(icon, 48));
 
     /// <summary>Só o miolo, que é opaco: as duas origens tratam a borda transparente de formas diferentes.</summary>
     private static byte[] Pixels(BitmapSource source)

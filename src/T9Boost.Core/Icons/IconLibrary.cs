@@ -11,6 +11,28 @@ public static class IconLibrary
     private const int IconType = 3, GroupType = 14, Language = 1033;
     private const int HeaderSize = 0x200, Section = 0x1000, FileAlign = 0x200, OptionalHeaderSize = 240;
 
+    /// <summary>Um arquivo .ico só com o tamanho pedido: abrir o original descompactaria os dez tamanhos para usar um.</summary>
+    /// <param name="size">Um dos tamanhos do arquivo, abaixo de 256.</param>
+    public static byte[] Single(byte[] file, int size)
+    {
+        var count = BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(4));
+        for (var i = 0; i < count; i++)
+        {
+            var entry = file.AsSpan(6 + (16 * i), 16);
+            if (entry[0] != size) continue;
+            var content = file.AsSpan(BinaryPrimitives.ReadInt32LittleEndian(entry[12..]), BinaryPrimitives.ReadInt32LittleEndian(entry[8..]));
+            var single = new byte[22 + content.Length];
+            file.AsSpan(0, 4).CopyTo(single);
+            single[4] = 1;
+            entry[..12].CopyTo(single.AsSpan(6));
+            single[18] = 22;
+            content.CopyTo(single.AsSpan(22));
+            return single;
+        }
+
+        throw new InvalidOperationException($"O desenho não tem o tamanho {size}.");
+    }
+
     /// <param name="groups">Número do ícone na biblioteca e o conteúdo de um arquivo .ico.</param>
     /// <param name="arm64">Só identifica a arquitetura; o conteúdo é o mesmo.</param>
     public static byte[] Build(IReadOnlyDictionary<int, byte[]> groups, bool arm64 = false)
