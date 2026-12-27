@@ -20,7 +20,10 @@ namespace T9Boost.App.StartMenu;
 
 public sealed record StartDay(string Text, bool IsToday);
 
-/// <summary>Cartão do estilo Jogos. A capa e o ícone chegam depois, dos arquivos que já estão no computador.</summary>
+/// <summary>Uma das próximas horas da previsão.</summary>
+public sealed record StartHour(string Time, WeatherSky Sky, bool IsDay, string Temperature, string Rain);
+
+/// <summary>Cartão do estilo Jogos e da coluna de jogos do Painel. A capa e o ícone chegam depois, dos arquivos que já estão no computador.</summary>
 public sealed partial class StartGameCard(StartGame game, bool first) : ObservableObject
 {
     public StartGame Game { get; } = game;
@@ -37,7 +40,7 @@ public sealed partial class StartGameCard(StartGame game, bool first) : Observab
 /// <summary>O que os menus mostram. As leituras de hora, clima, música e uso do computador só acontecem com o menu aberto.</summary>
 public sealed partial class StartMenuModel : ObservableObject, IDisposable
 {
-    private const int PanelGames = 8;
+    private const int HoursShown = 5;
     private static readonly TimeSpan WeatherValidity = TimeSpan.FromMinutes(30), WeatherPace = TimeSpan.FromSeconds(20);
     private readonly AppServices _services;
     private readonly StartLibrary _library;
@@ -48,7 +51,8 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     private byte[]? _cover;
     private DateOnly _day;
     private DateTime _weatherAt;
-    private bool _open, _readingMedia, _readingWeather, _gamesRead, _fromWindows;
+    private IReadOnlyList<InstalledGame> _installed = [];
+    private bool _open, _readingMedia, _readingWeather, _gamesRead, _gamesListed, _fromWindows;
 
     public StartMenuModel(AppServices services, StartLibrary library, StartStyle style)
     {
@@ -87,6 +91,9 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     [ObservableProperty] private IReadOnlyList<StartGameCard> _games = [];
     [ObservableProperty] private bool _hasNoGames;
 
+    /// <summary>O menu terminou de abrir: o céu pode se mover. Escondido, nada se move.</summary>
+    [ObservableProperty] private bool _isLive;
+
     /// <summary>Os fixados do Painel, sem o que já tem lugar próprio nele: o T9Boost e os jogos da coluna ao lado.</summary>
     [ObservableProperty] private IReadOnlyList<StartItem> _panelPins = [];
 
@@ -96,13 +103,16 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Rows)), NotifyPropertyChangedFor(nameof(IsHome)), NotifyPropertyChangedFor(nameof(IsListing)), NotifyPropertyChangedFor(nameof(AllText))]
     private bool _showsAll;
 
+    /// <summary>A lista está aberta para escolher um jogo da coluna: o clique adiciona em vez de abrir.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ListText))] private bool _isPicking;
+
     private IReadOnlyList<StartEntry> _results = [];
     private StartEntry? _selected;
 
     public bool IsSearching => Query.Trim().Length > 0;
     public bool IsHome => !IsSearching && !ShowsAll;
     public bool IsListing => !IsHome;
-    public string ListText => IsSearching ? "Resultados" : "Todos os apps";
+    public string ListText => IsPicking ? "Escolha o jogo" : IsSearching ? "Resultados" : "Todos os apps";
     public string AllText => ShowsAll ? "‹  Voltar" : "Todos  ›";
 
     /// <summary>A lista no lugar dos fixados: os resultados da pesquisa ou todos os aplicativos.</summary>
@@ -128,6 +138,12 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     [ObservableProperty] private IReadOnlyList<StartDay> _days = [];
     [ObservableProperty] private string _weather = "";
     [ObservableProperty] private string _city = "";
+    [ObservableProperty] private string _condition = "";
+    [ObservableProperty] private string _range = "";
+    [ObservableProperty] private string _notice = "";
+    [ObservableProperty] private bool _isAlert;
+    [ObservableProperty] private IReadOnlyList<StartHour> _hours = [];
+    [ObservableProperty] private bool _needsCity;
     [ObservableProperty] private WeatherSky _sky;
     [ObservableProperty] private bool _isDay = true;
     [ObservableProperty] private bool _hasWeather;
@@ -141,8 +157,13 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _isPlaying;
     [ObservableProperty] private double _cpu;
     [ObservableProperty] private double _memory;
+    [ObservableProperty] private double _gpu;
     [ObservableProperty] private string _cpuText = "";
     [ObservableProperty] private string _memoryText = "";
+    [ObservableProperty] private string _gpuText = "";
+    [ObservableProperty] private string _cpuHeat = "";
+    [ObservableProperty] private string _gpuHeat = "";
+    [ObservableProperty] private string _memoryUse = "";
 
     /// <summary>Volta ao começo e liga as leituras que o estilo mostra.</summary>
     public void Open()
@@ -195,7 +216,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         if (Style != StartStyle.Panel) return;
         await ReadWeatherAsync();
         if (_services.Performance.Latest?.Sample is { } sample) ShowUse(sample);
-        else (Cpu, Memory, CpuText, MemoryText) = (0, 0, "—", "—");
+        else (CpuText, MemoryText, GpuText) = ("—", "—", "—");
     }
 
     /// <summary>Anda pela lista com as setas, pulando as letras.</summary>
@@ -211,14 +232,69 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     }
 
     public bool IsPinned(StartItem item) => _library.IsPinned(item);
-    public void Pin(StartItem item) => _library.Pin(item);
-    public void Unpin(StartItem item) => _library.Unpin(item);
+    public void Unpin(StartItem item) => _library.Unpin(item.App);
     public void PinFirst(StartItem item) => _library.PinFirst(item);
+
+    /// <summary>Fixa ou muda de lugar. Um jogo que estava na coluna do Painel sai dela.</summary>
+    public void Pin(StartItem item, StartItem? before = null) => _library.Pin(item.App, before);
+
+    // Coluna de jogos do Painel: só entra e sai o que o usuário quer, na ordem dele.
+    private IReadOnlyList<string> GameKeys => _services.Settings.Current.StartMenu.Games ?? StartGames.First(_installed, [.. _library.Pinned.Select(p => p.App)]);
+
+    public void AddGame(StartItem item, StartGameCard? before = null) => _library.SaveGames(StartOrder.Place(GameKeys, StartGames.KeyOf(item.App, _installed), Key(before)));
+    public void AddGame(StartGame game) => _library.SaveGames(StartOrder.Place(GameKeys, StartGames.KeyOf(game), null));
+    public void MoveGame(StartGameCard card, StartGameCard? before) => _library.SaveGames(StartOrder.Place(GameKeys, Key(card)!, Key(before)));
+    public void MoveGameFirst(StartGameCard card) => MoveGame(card, Games.Count > 0 ? Games[0] : null);
+
+    /// <summary>Tira o jogo do Painel. O atalho dele também sai dos fixados, para não reaparecer do outro lado.</summary>
+    public void RemoveGame(StartGameCard card)
+    {
+        var app = ItemOf(card);
+        _library.SaveGames(StartOrder.Without(GameKeys, Key(card)!));
+        if (app is not null && _library.IsPinned(app)) _library.Unpin(app.App);
+    }
+
+    /// <summary>Passa um jogo para os fixados. Só os que têm atalho no Windows podem ir.</summary>
+    public void PinGame(StartGameCard card, StartItem? before = null)
+    {
+        if (ItemOf(card) is not { } app) return;
+        _library.SaveGames(StartOrder.Without(GameKeys, Key(card)!));
+        _library.Pin(app.App, before);
+    }
+
+    public StartItem? ItemOf(StartGameCard card)
+    {
+        var name = StartCatalog.Normalize(card.Name);
+        return _library.All.FirstOrDefault(i => card.Game.App is { } app ? i.App.Id == app.Id : StartCatalog.Normalize(i.Name) == name);
+    }
+
+    /// <summary>Jogos encontrados no computador que ainda não estão na coluna.</summary>
+    public IReadOnlyList<StartGame> GamesToAdd()
+    {
+        var keys = GameKeys;
+        return [.. StartGames.Build(_installed, _library.Apps, _ => null).Where(g => !StartGames.IsStore(g) && !StartOrder.Has(keys, StartGames.KeyOf(g))).OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    /// <summary>Abre a lista de todos os aplicativos para escolher um que o T9Boost não reconhece como jogo.</summary>
+    public void PickGame() => (Query, IsPicking, ShowsAll) = ("", true, true);
+
+    /// <summary>Volta aos fixados e aos jogos.</summary>
+    public void GoHome() => (Query, ShowsAll) = ("", false);
+
+    private static string? Key(StartGameCard? card) => card is null ? null : StartGames.KeyOf(card.Game);
 
     [RelayCommand]
     private void Launch(StartEntry? entry)
     {
         if (entry is null or StartHeader) return;
+        if (IsPicking)
+        {
+            if (entry is not StartItem chosen) return;
+            GoHome();
+            AddGame(chosen);
+            return;
+        }
+
         Leave(() => _ = entry switch
         {
             StartItem item => StartActions.Open(item.App), StartPage page => StartActions.OpenSettings(page.Address), StartFind find => StartActions.FindFiles(find.Text), _ => false,
@@ -262,6 +338,8 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         else Leave(() => CityRequested?.Invoke(), here: true);
     }
 
+    [RelayCommand] private void ChooseCity() => Leave(() => CityRequested?.Invoke(), here: true);
+
     [RelayCommand]
     private void Media(string command)
     {
@@ -284,12 +362,17 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
             return;
         }
 
-        _results = [.. _library.Items(StartCatalog.Search(_library.Apps, value)), .. StartCatalog.SearchPages(value).Select(p => new StartPage(p)), new StartFind(value.Trim())];
-        Selected = _results[0];
+        _results = [.. _library.Items(StartCatalog.Search(_library.Apps, value))];
+        if (!IsPicking) _results = [.. _results, .. StartCatalog.SearchPages(value).Select(p => new StartPage(p)), new StartFind(value.Trim())];
+        Selected = _results.Count > 0 ? _results[0] : null;
         OnPropertyChanged(nameof(Rows));
     }
 
-    partial void OnShowsAllChanged(bool value) => Selected = null;
+    partial void OnShowsAllChanged(bool value)
+    {
+        Selected = null;
+        if (!value) IsPicking = false;
+    }
 
     private void Fill()
     {
@@ -313,7 +396,8 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     {
         if (Style != StartStyle.Panel) return;
         var games = Games.Select(g => StartCatalog.Normalize(g.Name)).ToHashSet();
-        var pins = Pins.Where(p => StartCatalog.Normalize(p.Name) is var name && name != "t9boost" && !games.Contains(name)).ToList();
+        var keys = _services.Settings.Current.StartMenu.Games ?? [];
+        var pins = Pins.Where(p => StartCatalog.Normalize(p.Name) is var name && name != "t9boost" && !games.Contains(name) && (_gamesListed || !(StartGames.IsGame(p.App) || StartOrder.Has(keys, p.App.Id)))).ToList();
         if (!pins.SequenceEqual(PanelPins)) PanelPins = pins;
     }
 
@@ -345,8 +429,12 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     {
         (Cpu, CpuText) = (sample.CpuPercent ?? 0, Percent(sample.CpuPercent));
         (Memory, MemoryText) = (sample.Memory?.UsedPercent ?? 0, Percent(sample.Memory?.UsedPercent));
+        (Gpu, GpuText) = (sample.GpuPercent ?? 0, Percent(sample.GpuPercent));
+        (CpuHeat, GpuHeat) = (Heat(sample.CpuTemperature), Heat(sample.GpuTemperature));
+        MemoryUse = sample.Memory is { } memory ? string.Create(Format.Culture, $"{memory.Used / 1073741824.0:0.0} GB") : "N/D";
 
         static string Percent(double? value) => value is { } v ? $"{v:0}%" : "N/D";
+        static string Heat(double? value) => value is { } v ? $"{v:0} °C" : "N/D";
     }
 
     private async void ReadMedia()
@@ -382,37 +470,21 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         await ReadWeatherAsync();
     }
 
-    /// <summary>A mesma previsão da barra do Windows. A cidade escolhida no T9Boost só entra quando a barra não mostra nenhuma.</summary>
+    /// <summary>
+    /// A temperatura é a mesma da barra do Windows; sem ela, a da cidade escolhida. As próximas horas a barra não informa: só aparecem depois que
+    /// o usuário escolhe uma cidade.
+    /// </summary>
     private async Task ReadWeatherAsync()
     {
-        if (_readingWeather) return;
+        if (_readingWeather || HoldsWeather) return;
         (_readingWeather, _weatherAt) = (true, DateTime.UtcNow);
         try
         {
-            var shown = await Task.Run(WindowsWeather.Read);
+            var (shown, alert) = await Task.Run(WindowsWeather.Read);
             _fromWindows = shown is not null;
-            if (shown is not null)
-            {
-                (HasWeather, Weather, City, HasSky) = (true, shown.Temperature, shown.Condition.Length > 0 ? shown.Condition : "Agora", shown.Sky is not null);
-                (Sky, IsDay) = (shown.Sky ?? WeatherSky.Clear, shown.IsDay ?? DateTime.Now.Hour is >= 6 and < 18);
-                return;
-            }
-
-            HasSky = false;
-            if (_services.Settings.Current.Desktop.City is not { } city)
-            {
-                (HasWeather, Weather, City) = (false, "Previsão", "Escolher cidade");
-                return;
-            }
-
-            City = city.Name;
-            if (await _services.Widgets.Weather.GetAsync(city, WeatherValidity, _stop.Token) is not { } report)
-            {
-                (HasWeather, Weather) = (false, "Sem previsão");
-                return;
-            }
-
-            (HasWeather, HasSky, Weather, Sky, IsDay) = (true, true, $"{report.Temperature:0}°", OpenMeteo.Describe(report.Code).Sky, report.IsDay);
+            var city = _services.Settings.Current.Desktop.City;
+            if (shown is not null) Show(shown, null, city, alert); // A consulta da cidade pode demorar.
+            Show(shown, city is null ? null : await _services.Widgets.Weather.GetAsync(city, WeatherValidity, _stop.Token), city, alert);
         }
         catch (OperationCanceledException)
         {
@@ -424,8 +496,54 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Usado só pelo autoteste, para fotografar um céu que a máquina de testes não tem.</summary>
+    internal bool HoldsWeather { get; set; }
+
+    internal void Show(TaskbarWeather? shown, WeatherReport? report, WeatherCity? city, string? alert)
+    {
+        (HasWeather, NeedsCity, City) = (shown is not null || report is not null, city is null, city?.Name ?? "Agora");
+        var now = report is null ? default : OpenMeteo.Describe(report.Code);
+        Weather = shown?.Temperature ?? (report is null ? "" : $"{report.Temperature:0}°");
+        Condition = shown is { Condition.Length: > 0 } ? shown.Condition : report is null ? city is null || shown is not null ? "" : "Sem previsão agora" : now.Text;
+        HasSky = shown?.Sky is not null || report is not null;
+        (Sky, IsDay) = (shown?.Sky ?? now.Sky, shown?.IsDay ?? report?.IsDay ?? DateTime.Now.Hour is >= 6 and < 18);
+        if (report is null && city is not null && shown is not null && Hours.Count > 0) return; // As horas lidas antes continuam até a resposta nova.
+        var utc = DateTime.UtcNow;
+        Range = report is { Days: [var today, ..] } ? $"Máx. {today.Maximum:0}°  Mín. {today.Minimum:0}°" : "";
+        var notice = alert is not null ? new(alert, true) : report is null ? null : WeatherOutlook.Notice(report, utc);
+        (Notice, IsAlert) = (notice?.Text ?? "", notice?.IsAlert == true);
+        IReadOnlyList<StartHour> hours = report is null ? [] : [.. WeatherOutlook.Next(report, utc, HoursShown).Select(h => new StartHour($"{h.Hour}h", OpenMeteo.Describe(h.Code).Sky, h.IsDay, $"{h.Temperature:0}°", h.RainChance is { } rain ? $"{rain}%" : ""))];
+        if (!hours.SequenceEqual(Hours)) Hours = hours;
+    }
+
+    /// <summary>A coluna do Painel, só com o que o usuário escolheu.</summary>
+    private async Task ReadPanelGamesAsync()
+    {
+        _gamesRead = true;
+        _installed = await _services.DetectGamesAsync();
+        var games = GameKeys.Select(k => StartGames.Find(k, _installed, _library.Apps)).OfType<StartGame>().DistinctBy(g => StartCatalog.Normalize(g.Name)).ToList();
+        (_gamesListed, HasNoGames) = (true, games.Count == 0);
+        if (!games.SequenceEqual(Games.Select(g => g.Game)))
+        {
+            var known = Games;
+            var cards = games.Select(g => known.FirstOrDefault(c => c.Game == g) ?? new StartGameCard(g, false)).ToList();
+            Games = cards;
+            FillPanel();
+            await Task.WhenAll(cards.Except(known).Select(DressAsync));
+            return;
+        }
+
+        FillPanel();
+    }
+
     private async Task ReadGamesAsync()
     {
+        if (Style == StartStyle.Panel)
+        {
+            await ReadPanelGamesAsync();
+            return;
+        }
+
         _gamesRead = true;
         var installed = await _services.DetectGamesAsync();
         var (apps, opened) = (_library.Apps, _library.Launches);
@@ -433,14 +551,12 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         {
             var launches = opened.GroupBy(l => l.Target, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Max(l => l.LastUtc), StringComparer.OrdinalIgnoreCase);
             var sessions = _services.Sessions.Recent(50).GroupBy(s => s.Game).ToDictionary(g => g.Key, g => g.Max(s => s.StartedUtc), StringComparer.OrdinalIgnoreCase);
-            var all = StartGames.Build(installed, apps, g => new[] { sessions.TryGetValue(g.Name, out var played) ? played : (DateTime?)null, Opened(g, launches) }.Max());
-            return Style == StartStyle.Panel ? [.. all.Where(g => !StartGames.IsStore(g)).Take(PanelGames)] : all;
+            return StartGames.Build(installed, apps, g => new[] { sessions.TryGetValue(g.Name, out var played) ? played : (DateTime?)null, Opened(g, launches) }.Max());
         });
         HasNoGames = games.Count == 0;
         if (games.SequenceEqual(Games.Select(g => g.Game))) return;
         var cards = games.Select((g, i) => new StartGameCard(g, i == 0)).ToList();
         Games = cards;
-        FillPanel();
         await Task.WhenAll(cards.Select(DressAsync));
 
         // O registro da Steam vale para jogos abertos por ela; o do Windows, para os abertos por atalho ou pelo próprio executável.
@@ -454,7 +570,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
 
     private async Task DressAsync(StartGameCard card)
     {
-        var source = card.Game.App?.Id ?? await Task.Run(() => GameArt.Executable(card.Game.Installed!));
+        var source = card.Game.App?.Id ?? await Task.Run(() => GameArt.IconSource(card.Game.Installed!));
         var picture = source is null ? null : await _library.PictureAsync(source, 256);
         var (red, green, blue) = StartGames.ColorOf(picture is null ? [] : picture.Pixels);
         var fill = new LinearGradientBrush(Color.FromRgb(red, green, blue), Color.FromRgb((byte)(red * 0.45), (byte)(green * 0.45), (byte)(blue * 0.45)), 90);

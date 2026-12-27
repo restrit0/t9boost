@@ -171,7 +171,7 @@ internal sealed partial class SelfTest
         var sample = new WidgetFeed
         {
             City = new("Exemplo do autoteste", "", 0, 0),
-            Weather = new(DateTime.UtcNow, 24, 25, 61, 9, 2, true, [new(today, 2, 28, 18, 10), new(today.AddDays(1), 61, 24, 17, 80), new(today.AddDays(2), 0, 30, 18, 0), new(today.AddDays(3), 95, 26, 19, 90)]),
+            Weather = new(DateTime.UtcNow, 24, 25, 61, 9, 2, true, [new(today, 2, 28, 18, 10), new(today.AddDays(1), 61, 24, 17, 80), new(today.AddDays(2), 0, 30, 18, 0), new(today.AddDays(3), 95, 26, 19, 90)], []),
             Media = new("Música do autoteste", "Artista", true, true, true, true, null), Network = (42_300_000, 5_100_000), HasNetwork = true,
         };
         WidgetKind[] shown = [WidgetKind.Weather, WidgetKind.Media, WidgetKind.Network];

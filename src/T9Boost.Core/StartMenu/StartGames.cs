@@ -10,7 +10,7 @@ public static class StartGames
     private static readonly HashSet<string> Known = new(StringComparer.Ordinal)
     {
         "steam", "valorant", "roblox player", "roblox", "fivem", "redm", "riot client", "league of legends", "epic games launcher", "minecraft launcher", "minecraft", "battle.net", "ea", "ea app",
-        "ubisoft connect", "gog galaxy", "rockstar games launcher", "xbox", "faceit", "faceit ac", "geforce now", "overwatch", "osu!", "genshin impact", "wuthering waves", "honkai: star rail", "gamers club", "medal",
+        "ubisoft connect", "gog galaxy", "rockstar games launcher", "xbox", "faceit", "faceit ac", "geforce now", "overwatch", "osu!", "san andreas multiplayer", "sa-mp", "gta san andreas", "grand theft auto san andreas", "open.mp launcher", "genshin impact", "wuthering waves", "honkai: star rail", "gamers club", "medal",
     };
 
     // Só para proteger o jogo, não para jogar.
@@ -21,6 +21,29 @@ public static class StartGames
     {
         "steam", "riot client", "epic games launcher", "battle.net", "ea", "ea app", "ubisoft connect", "gog galaxy", "rockstar games launcher", "xbox", "faceit", "geforce now", "gamers club",
     };
+
+    /// <summary>Como um item é guardado nas listas do Painel: o identificador do aplicativo ou, para um jogo sem atalho, a loja e o número dele.</summary>
+    public static string KeyOf(StartGame game) => game.Installed is { } g ? $"{g.Launcher}:{g.Id}" : game.App!.Id;
+
+    /// <summary>A coluna antes de o usuário escolher: o Counter-Strike 2 e os jogos que ele já tinha fixado. Nunca tudo o que está instalado.</summary>
+    /// <param name="pins">Fixados, na ordem.</param>
+    public static IReadOnlyList<string> First(IReadOnlyList<InstalledGame> installed, IReadOnlyList<StartApp> pins)
+    {
+        var names = installed.Select(g => StartCatalog.Normalize(g.Name)).ToHashSet();
+        var pinned = pins.Where(p => !IsStore(new(p.Name, null, p)) && (IsGame(p) || names.Contains(StartCatalog.Normalize(p.Name)))).Select(p => KeyOf(p, installed));
+        return [.. installed.Where(g => g.IsCounterStrike2).Select(g => KeyOf(new(g.Name, g, null))).Concat(pinned).Distinct(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>O jogo de uma chave guardada, ou nulo quando ele não está mais no computador.</summary>
+    public static StartGame? Find(string key, IReadOnlyList<InstalledGame> installed, IReadOnlyList<StartApp> apps)
+    {
+        if (installed.FirstOrDefault(g => key.Equals($"{g.Launcher}:{g.Id}", StringComparison.OrdinalIgnoreCase)) is { } game) return new(game.Name, game, null);
+        return apps.FirstOrDefault(a => key.Equals(a.Id, StringComparison.OrdinalIgnoreCase)) is { } app ? new(app.Name, null, app) : null;
+    }
+
+    /// <summary>A chave de um aplicativo levado para os jogos: a da loja, quando ele é o atalho de um jogo instalado por ela.</summary>
+    public static string KeyOf(StartApp app, IReadOnlyList<InstalledGame> installed) =>
+        installed.FirstOrDefault(g => StartCatalog.Normalize(g.Name) == StartCatalog.Normalize(app.Name)) is { } game ? KeyOf(new(game.Name, game, null)) : app.Id;
 
     public static bool IsStore(StartGame game) => game.Installed is null && Stores.Contains(StartCatalog.Normalize(game.Name));
 

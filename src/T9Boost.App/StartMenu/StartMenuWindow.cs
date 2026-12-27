@@ -20,20 +20,22 @@ namespace T9Boost.App.StartMenu;
 
 /// <summary>
 /// Janela do menu. Fica pronta e escondida entre uma abertura e outra, para aparecer na hora, sem ler nada enquanto está escondida.
-/// Abre crescendo a partir do botão Iniciar e fecha voltando para ele, junto com o desfoque; sem as animações do Windows, só aparece e some.
+/// Abre subindo de trás da barra, a partir do botão Iniciar, e fecha descendo de volta, junto com o desfoque; sem as animações do Windows, só
+/// aparece e some.
 /// </summary>
 internal sealed partial class StartMenuWindow : Window
 {
     private const int Gap = 12, BlurAmount = 30;
-    private const double OpenMs = 280, CloseMs = 150, Smallest = 0.74, SmallestFull = 0.88, Leaving = 0.94;
+    private const double OpenMs = 340, CloseMs = 190, Smallest = 0.86, SmallestFull = 0.92, Leaving = 0.95, Below = 190, BelowFull = 60;
     private readonly StartMenuModel _model;
     private readonly StartMenuView _view;
     private readonly WallpaperGlass _wallpaper = new();
     private readonly ScaleTransform _zoom = new(1, 1);
     private readonly Grid _stage = new() { Opacity = 0 };
     private readonly ScaleTransform _grow = new(1, 1);
+    private readonly TranslateTransform _rise = new();
     private readonly Stopwatch _clock = new();
-    private (double Scale, double Opacity) _from, _to;
+    private (double Scale, double Opacity, double Drop) _from, _to;
     private double _origin = double.NaN;
     private bool _moving, _closing;
     private BackdropWindow? _blur;
@@ -52,7 +54,9 @@ internal sealed partial class StartMenuWindow : Window
         if (!IsFull) (Topmost, SizeToContent) = (true, SizeToContent.WidthAndHeight);
         (Left, Top, Width, Height) = (-20000, -20000, double.NaN, double.NaN);
         _stage.Children.Add(_view);
-        Grower.RenderTransform = _grow;
+        Grower.RenderTransform = new TransformGroup { Children = { _grow, _rise } };
+        // A janela vai até a barra, com um vão transparente: descendo, o menu some atrás dela, e não no ar.
+        if (!IsFull) _stage.Margin = new(0, 0, 0, Gap);
         Content = _stage;
         SourceInitialized += OnSourceInitialized;
         SizeChanged += (_, _) => Place();
@@ -64,11 +68,12 @@ internal sealed partial class StartMenuWindow : Window
 
     public bool IsOpen => _open;
 
-    /// <summary>Quanto do menu já apareceu, de 0 a 1.</summary>
-    internal (double Scale, double Opacity) Pose => (_grow.ScaleX, _stage.Opacity);
+    /// <summary>Quanto do menu já apareceu, de 0 a 1, e quanto falta subir.</summary>
+    internal (double Scale, double Opacity, double Drop) Pose => (_grow.ScaleX, _stage.Opacity, _rise.Y);
     internal nint Handle => _handle;
     internal StartMenuView View => _view;
     internal bool HasBlur => _blur is not null;
+    private double Lowest => IsFull ? BelowFull : Below;
     private bool IsFull => _model.Style == StartStyle.FullScreen;
 
     /// <summary>Em tela cheia só o conteúdo cresce: o papel de parede fica parado e apenas aparece.</summary>
@@ -82,7 +87,7 @@ internal sealed partial class StartMenuWindow : Window
         var again = _closing; // Pedido de novo no meio do fechamento: volta de onde está.
         (_open, _closing, _screen, _origin) = (true, false, screen, button ?? double.NaN);
         (_stage.IsHitTestVisible, _view.IsCalm) = (true, false);
-        if (!again) Draw(IsFull ? SmallestFull : Smallest, 0);
+        if (!again) Draw(IsFull ? SmallestFull : Smallest, 0, Lowest);
         _model.Open();
         if (IsFull)
         {
@@ -96,7 +101,7 @@ internal sealed partial class StartMenuWindow : Window
         Place();
         ComeForward();
         _view.Start();
-        Move(1, 1);
+        Move(1, 1, 0);
     }
 
     /// <summary>Monta os quadros antes do primeiro pedido, ainda sem aparecer.</summary>
@@ -125,15 +130,15 @@ internal sealed partial class StartMenuWindow : Window
     /// </summary>
     private void Leave()
     {
-        (_stage.IsHitTestVisible, _view.IsCalm) = (false, false);
-        Move(Leaving, 0);
+        (_stage.IsHitTestVisible, _view.IsCalm, _model.IsLive) = (false, false, false);
+        Move(Leaving, 0, Lowest * 0.6);
     }
 
     /// <summary>Leva o menu do jeito em que está ao pedido.</summary>
-    private void Move(double scale, double opacity)
+    private void Move(double scale, double opacity, double drop)
     {
-        if (_moving && _to == (scale, opacity)) return;
-        (_from, _to) = (Pose, (scale, opacity));
+        if (_moving && _to == (scale, opacity, drop)) return;
+        (_from, _to) = (Pose, (scale, opacity, drop));
         _clock.Reset(); // Só começa a contar no primeiro quadro: uma abertura demorada não corta o começo do movimento.
         if (_moving) return;
         if (!_model.IsAnimated || _from == _to)
@@ -162,16 +167,17 @@ internal sealed partial class StartMenuWindow : Window
         // Rápido no começo e cada vez mais devagar até parar. A imagem aparece antes de o tamanho terminar.
         var moved = opening ? 1 - Math.Pow(1 - at, 4) : at * at;
         var shown = opening ? 1 - Math.Pow(1 - Math.Min(1, at / 0.6), 2) : at;
-        Draw(_from.Scale + (_to.Scale - _from.Scale) * moved, _from.Opacity + (_to.Opacity - _from.Opacity) * shown);
+        Draw(_from.Scale + (_to.Scale - _from.Scale) * moved, _from.Opacity + (_to.Opacity - _from.Opacity) * shown, _from.Drop + (_to.Drop - _from.Drop) * moved);
     }
 
     private void Settle()
     {
         Rest();
-        Draw(_to.Scale, _to.Opacity);
+        Draw(_to.Scale, _to.Opacity, _to.Drop);
         if (_to.Opacity > 0)
         {
             _view.IsCalm = true;
+            _model.IsLive = _model.IsAnimated;
             return;
         }
 
@@ -180,7 +186,7 @@ internal sealed partial class StartMenuWindow : Window
         _closing = false;
         Hide();
         // Volta ao começo já escondida, para a próxima abertura não piscar com a pesquisa anterior.
-        (_model.Query, _model.ShowsAll) = ("", false);
+        _model.GoHome();
     }
 
     private void Rest()
@@ -191,9 +197,10 @@ internal sealed partial class StartMenuWindow : Window
         Grower.CacheMode = null;
     }
 
-    private void Draw(double scale, double opacity)
+    private void Draw(double scale, double opacity, double drop)
     {
         _grow.ScaleX = _grow.ScaleY = scale;
+        _rise.Y = drop;
         _stage.Opacity = opacity;
         PoseBlur();
     }
@@ -204,7 +211,8 @@ internal sealed partial class StartMenuWindow : Window
         if (!_open) e.Handled = true; // Já está fechando.
         if (e.Handled || e.Key != Key.Escape) return;
         e.Handled = true;
-        if (_model.IsListing) (_model.Query, _model.ShowsAll) = ("", false);
+        if (_view.CancelDrag()) return;
+        if (_model.IsListing) _model.GoHome();
         else Dismiss();
     }
 
@@ -277,7 +285,7 @@ internal sealed partial class StartMenuWindow : Window
 
         if (!GetWindowRect(_handle, out var r)) return;
         var x = area.Left + (area.Right - area.Left - r.Width) / 2;
-        var y = area.Bottom - r.Height - (int)(Gap * area.Scale);
+        var y = area.Bottom - r.Height;
         SetWindowPos(_handle, 0, x, y, 0, 0, KeepSize | KeepOrder | WithoutActivating);
         Aim(x, r.Width, r.Height, area.Bottom - y);
         FollowBlur();
@@ -292,7 +300,7 @@ internal sealed partial class StartMenuWindow : Window
 
     private Size Natural() => _model.Style switch
     {
-        StartStyle.Glass => new(660, 764), StartStyle.Columns => new(900, 712), StartStyle.Panel => new(1186, 652), _ => new(1080, 612),
+        StartStyle.Glass => new(660, 764), StartStyle.Columns => new(900, 712), StartStyle.Panel => new(1080, 668), _ => new(1080, 612),
     };
 
     private void FollowBlur(bool hide = false)
@@ -303,7 +311,7 @@ internal sealed partial class StartMenuWindow : Window
             if (hide) SetWindowPos(_blur.Handle, 0, 0, 0, 0, 0, KeepSize | KeepPosition | KeepOrder | WithoutActivating | 0x80);
             else
             {
-                _blur.Follow(_handle, StartMenuView.RadiusOf(_model.Style) * _zoom.ScaleX * _screen.Scale);
+                _blur.Follow(_handle, StartMenuView.RadiusOf(_model.Style) * _zoom.ScaleX * _screen.Scale, IsFull ? 0 : (int)Math.Round(Gap * _screen.Scale));
                 PoseBlur();
             }
         }
@@ -318,7 +326,7 @@ internal sealed partial class StartMenuWindow : Window
         if (_blur is null || _handle == 0) return;
         try
         {
-            _blur.Pose(_grow.ScaleX, _grow.CenterX * _screen.Scale, _grow.CenterY * _screen.Scale, _stage.Opacity);
+            _blur.Pose(_grow.ScaleX, _grow.CenterX * _screen.Scale, _grow.CenterY * _screen.Scale, _stage.Opacity, _rise.Y * _screen.Scale);
         }
         catch (Exception e) when (e is COMException or InvalidCastException or ArgumentException)
         {

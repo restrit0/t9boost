@@ -161,6 +161,78 @@ public sealed class StartMenuTests
     }
 
     [Fact]
+    public void A_coluna_de_jogos_comeca_so_com_o_cs2_e_os_jogos_ja_fixados()
+    {
+        InstalledGame Steam(string name, string id) => new(name, "Steam", id, @"C:\x", null);
+        StartApp samp = new("samp", "San Andreas Multiplayer", @"D:\Jogos\samp.exe"), bridge = new("ponte", "Poly Bridge");
+        var installed = new[] { Steam("Counter-Strike 2", "730"), Steam("Poly Bridge", "367450"), Steam("Strikers Club", "9") };
+        Assert.True(StartGames.IsGame(samp));
+        Assert.Equal(["Steam:730", "samp"], StartGames.First(installed, [samp]));
+        Assert.Equal(["Steam:730", "riot"], StartGames.First(installed, Apps));
+        Assert.DoesNotContain("steam", StartGames.First(installed, Apps)); // A loja não é um jogo.
+        Assert.DoesNotContain("Steam:9", StartGames.First(installed, [samp]));
+        Assert.Equal(["Steam:730", "Steam:367450"], StartGames.First(installed, [bridge])); // O atalho fixado de um jogo da Steam.
+        Assert.Equal("Counter-Strike 2", StartGames.Find("steam:730", installed, Apps)!.Name);
+        Assert.Equal(samp, StartGames.Find("SAMP", installed, [samp])!.App);
+        Assert.Null(StartGames.Find("Steam:1", installed, Apps)); // Desinstalado: fica guardado, sem aparecer.
+        Assert.Empty(StartGames.First([], []));
+    }
+
+    [Fact]
+    public void Mover_um_item_nao_perde_nem_repete_nenhum()
+    {
+        string[] keys = ["a", "some", "b", "c"];
+        Assert.Equal(["some", "b", "a", "c"], StartOrder.Place(keys, "A", "c").Select(k => k.ToLowerInvariant()));
+        Assert.Equal(["a", "some", "b", "c", "d"], StartOrder.Place(keys, "d", null));
+        Assert.Equal(["c", "a", "some", "b"], StartOrder.Place(keys, "c", "a"));
+        Assert.Same(keys, StartOrder.Place(keys, "b", "B"));
+        Assert.Equal(["a", "some", "c", "b"], StartOrder.Place(keys, "b", "não existe"));
+        Assert.Equal(["a", "some", "c"], StartOrder.Without(keys, "B"));
+        Assert.True(StartOrder.Has(keys, "SOME"));
+    }
+
+    [Theory]
+    [InlineData("Alerta de calor extremo", "Widgets 26°C Parc ensolarado", "Alerta de calor extremo")]
+    [InlineData("Onda de calor", "Onda de calor")]
+    [InlineData("Heat advisory", "Widgets, Heat advisory")]
+    [InlineData(null, "Parc ensolarado", "26°C")]
+    [InlineData(null, "Alerta: a bolsa de valores caiu e os analistas dizem o que esperar")]
+    [InlineData(null)]
+    public void O_alerta_da_barra_vem_com_as_palavras_do_windows(string? alert, params string[] texts) => Assert.Equal(alert, TaskbarWeather.AlertIn(texts));
+
+    [Fact]
+    public void Um_icone_com_a_cor_inteira_perde_o_contorno_claro()
+    {
+        byte[] straight = [242, 101, 88, 128, 242, 101, 88, 255, 0, 0, 0, 0];
+        IconPixels.Premultiply(straight);
+        Assert.Equal<byte>([121, 51, 44, 128, 242, 101, 88, 255, 0, 0, 0, 0], straight);
+        var ready = straight.ToArray();
+        IconPixels.Premultiply(ready); // Já pronto, não muda.
+        Assert.Equal(straight, ready);
+    }
+
+    [Fact]
+    public void A_moldura_do_windows_em_um_icone_pequeno_e_reconhecida()
+    {
+        const int size = 96;
+        byte[] Draw(Func<int, int, bool> shown)
+        {
+            var pixels = new byte[size * size * 4];
+            for (var i = 0; i < size * size; i++) if (shown(i % size, i / size)) pixels.AsSpan(i * 4, 4).Fill(255);
+            return pixels;
+        }
+
+        static bool Line(int x, int y) => x is 0 or 95 || y is 0 or 95;
+        static bool Middle(int x, int y) => x is >= 32 and < 64 && y is >= 32 and < 64;
+        Assert.True(IconPixels.IsFramed(Draw((x, y) => Line(x, y) || Middle(x, y)), size, size));
+        Assert.False(IconPixels.IsFramed(Draw(Middle), size, size));
+        Assert.False(IconPixels.IsFramed(Draw((_, _) => true), size, size)); // Um quadrado cheio.
+        Assert.False(IconPixels.IsFramed(Draw((x, y) => ((x - 48) * (x - 48)) + ((y - 48) * (y - 48)) is < 2300 and > 1900), size, size)); // Um anel.
+        Assert.False(IconPixels.IsFramed(Draw((x, y) => Line(x, y) || (x > 3 && y > 60)), size, size)); // Um desenho com contorno próprio.
+        Assert.False(IconPixels.IsFramed(new byte[size * size * 4], size, size));
+    }
+
+    [Fact]
     public void A_cor_do_cartao_vem_do_icone()
     {
         byte[] Fill(params (byte B, byte G, byte R, byte A)[] points) => [.. Enumerable.Range(0, 64).Select(i => points[i % points.Length]).SelectMany(p => new[] { p.B, p.G, p.R, p.A })];
@@ -178,9 +250,10 @@ public sealed class StartMenuTests
         var store = new SettingsStore(box.Database);
         Assert.Equal(StartStyle.Original, store.Current.StartMenu.Style);
         Assert.Null(store.Current.StartMenu.Pins);
-        store.Update(s => s with { StartMenu = new() { Style = StartStyle.Games, Pins = ["a", "b"] } });
+        store.Update(s => s with { StartMenu = new() { Style = StartStyle.Games, Pins = ["a", "b"], Games = ["Steam:730"] } });
         var saved = new SettingsStore(box.Database).Current.StartMenu;
         Assert.Equal(StartStyle.Games, saved.Style);
         Assert.Equal(["a", "b"], saved.Pins!);
+        Assert.Equal(["Steam:730"], saved.Games!);
     }
 }

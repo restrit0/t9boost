@@ -30,4 +30,7 @@ public sealed record StartMenuSettings
 
     /// <summary>Aplicativos fixados, na ordem. Nulo enquanto os do Windows ainda não foram trazidos.</summary>
     public IReadOnlyList<string>? Pins { get; init; }
+
+    /// <summary>Jogos da coluna do Painel, na ordem escolhida. Nulo enquanto o usuário não mexe nela: valem os de <see cref="StartGames.First"/>.</summary>
+    public IReadOnlyList<string>? Games { get; init; }
 }

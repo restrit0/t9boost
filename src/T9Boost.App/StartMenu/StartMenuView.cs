@@ -13,7 +13,7 @@ using T9Boost.Windows.StartMenu;
 namespace T9Boost.App.StartMenu;
 
 /// <summary>O desenho de um dos menus. Digitar sempre pesquisa, as setas andam, Enter abre e o botão direito fixa, desafixa e reordena.</summary>
-public sealed class StartMenuView : ContentControl
+public sealed partial class StartMenuView : ContentControl
 {
     private const int GridColumns = 7;
     private readonly StartMenuModel _model;
@@ -28,7 +28,7 @@ public sealed class StartMenuView : ContentControl
     /// <summary>O aviso de que um nome vai aparecer não sobe até o menu: ele é recebido no próprio quadro.</summary>
     static StartMenuView() => EventManager.RegisterClassHandler(typeof(Button), ToolTipService.ToolTipOpeningEvent, new ToolTipEventHandler((sender, e) =>
     {
-        if (sender is Button { ToolTip: ToolTip tip, DataContext: StartEntry } tile && Above<StartMenuView>(tile) is { } view) view.OnTip(tile, tip, e);
+        if (sender is Button { ToolTip: ToolTip tip, DataContext: StartEntry or StartGameCard } tile && Above<StartMenuView>(tile) is { } view) view.OnTip(tile, tip, e);
     }));
 
     /// <param name="hasBlur">Sem o desfoque do Windows, o fundo fica quase opaco para o texto continuar legível.</param>
@@ -71,10 +71,13 @@ public sealed class StartMenuView : ContentControl
         search.CaretIndex = search.Text.Length;
     }
 
+    internal ContextMenu? OpenedMenu => _menu is { IsOpen: true } menu ? menu : null;
+
     public void CloseMenu()
     {
         if (_menu is { } menu) menu.IsOpen = false;
         _menu = null;
+        CancelDrag();
     }
 
     public void Release() => _model.PropertyChanged -= OnModel;
@@ -119,11 +122,19 @@ public sealed class StartMenuView : ContentControl
     {
         base.OnPreviewMouseLeftButtonDown(e);
         _pressed = RowAt(e.OriginalSource);
+        Grab(e);
     }
 
     protected override void OnPreviewMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         base.OnPreviewMouseLeftButtonUp(e);
+        if (EndDrag(e))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        _grabbed = null;
         if (_pressed is not { } pressed || RowAt(e.OriginalSource) != pressed) return;
         _pressed = null;
         e.Handled = true;
@@ -143,8 +154,24 @@ public sealed class StartMenuView : ContentControl
     protected override void OnPreviewMouseRightButtonUp(MouseButtonEventArgs e)
     {
         base.OnPreviewMouseRightButtonUp(e);
-        if ((e.OriginalSource as FrameworkElement)?.DataContext is not StartItem item) return;
+        if (_model.IsPicking || e.OriginalSource is not DependencyObject source) return;
+        var menu = ThingAt(source) switch
+        {
+            StartItem item => MenuOf(item), StartGameCard card => MenuOf(card), _ when Within(source, "PlayedArea") => MenuOfGames(), _ when Within(source, "Forecast") => MenuOfForecast(), _ => null,
+        };
+        if (menu is null) return;
         e.Handled = true;
+        menu.IsOpen = true;
+
+        static bool Within(DependencyObject? at, string name)
+        {
+            for (; at is not null; at = at is Visual ? VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at)) if (at is FrameworkElement e && e.Name == name) return true;
+            return false;
+        }
+    }
+
+    private ContextMenu MenuOf(StartItem item)
+    {
         var menu = NewMenu();
         if (_model.IsPinned(item))
         {
@@ -156,13 +183,56 @@ public sealed class StartMenuView : ContentControl
             Add(menu, "Fixar", () => _model.Pin(item));
         }
 
-        if (item.App.Target is { } target && System.IO.File.Exists(target)) Add(menu, "Abrir local do arquivo", () => _model.Leave(() => Shell.ShowInFolder(target)));
-        if (StartActions.CanElevate(item.App)) Add(menu, "Executar como administrador", () => _model.Leave(() => StartActions.OpenAsAdministrator(item.App)));
-        menu.IsOpen = true;
+        if (_model.Style == StartStyle.Panel) Add(menu, "Colocar nos jogos", () => _model.AddGame(item));
+        AddFile(menu, item.App);
+        return menu;
+    }
+
+    /// <summary>Os jogos do Painel são escolhidos à mão. No estilo Jogos, a lista é a de todos os encontrados.</summary>
+    private ContextMenu? MenuOf(StartGameCard card)
+    {
+        if (_model.Style != StartStyle.Panel) return null;
+        var menu = NewMenu();
+        Add(menu, "Mover para o início", () => _model.MoveGameFirst(card));
+        if (_model.ItemOf(card) is not null) Add(menu, "Passar para os fixados", () => _model.PinGame(card));
+        Add(menu, "Remover dos jogos", () => _model.RemoveGame(card));
+        if (_model.ItemOf(card) is { } item) AddFile(menu, item.App);
+        return menu;
+    }
+
+    /// <summary>Os jogos encontrados no computador e, por último, qualquer outro programa.</summary>
+    private ContextMenu MenuOfGames()
+    {
+        const int most = 14;
+        var menu = NewMenu();
+        foreach (var game in _model.GamesToAdd().Take(most)) Add(menu, $"Adicionar {game.Name}", () => _model.AddGame(game));
+        Add(menu, "Escolher outro programa…", _model.PickGame);
+        return menu;
+    }
+
+    private ContextMenu MenuOfForecast()
+    {
+        var menu = NewMenu();
+        Add(menu, _model.NeedsCity ? "Escolher cidade" : "Trocar cidade", () => _model.ChooseCityCommand.Execute(null));
+        return menu;
+    }
+
+    private void AddFile(ContextMenu menu, StartApp app)
+    {
+        if (app.Target is { } target && System.IO.File.Exists(target)) Add(menu, "Abrir local do arquivo", () => _model.Leave(() => Shell.ShowInFolder(target)));
+        if (StartActions.CanElevate(app)) Add(menu, "Executar como administrador", () => _model.Leave(() => StartActions.OpenAsAdministrator(app)));
     }
 
     private void OnClick(object sender, RoutedEventArgs e)
     {
+        if (e.OriginalSource is Button { Name: "AddGame" } add)
+        {
+            var games = MenuOfGames();
+            (games.PlacementTarget, games.Placement) = (add, System.Windows.Controls.Primitives.PlacementMode.Bottom);
+            games.IsOpen = true;
+            return;
+        }
+
         if (e.OriginalSource is not Button { Name: "Power" } power) return;
         var menu = NewMenu();
         (menu.PlacementTarget, menu.Placement) = (power, System.Windows.Controls.Primitives.PlacementMode.Top);
@@ -184,7 +254,7 @@ public sealed class StartMenuView : ContentControl
 
     private static void Add(ContextMenu menu, string text, Action action)
     {
-        var item = new MenuItem { Header = text };
+        var item = new MenuItem { Header = text.Replace("_", "__", StringComparison.Ordinal) }; // O traço baixo viraria atalho de teclado.
         item.Click += (_, _) => action();
         menu.Items.Add(item);
     }
@@ -245,7 +315,7 @@ public sealed class StartMenuView : ContentControl
         area.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, time) { EasingFunction = ease });
     }
 
-    private Button? FirstTile() => All<Button>(this).FirstOrDefault(b => b is { IsVisible: true, IsEnabled: true } && b.DataContext is StartItem or StartGameCard);
+    private Button? FirstTile() => All<Button>(this).FirstOrDefault(b => b is { IsVisible: true, IsEnabled: true, DataContext: StartItem or StartGameCard });
     private static StartEntry? RowAt(object source) => source is DependencyObject o && Above<ListBoxItem>(o) is { DataContext: StartEntry entry and not StartHeader } ? entry : null;
     private static ResourceDictionary Load(string name) => new() { Source = new Uri($"pack://application:,,,/{name}.xaml") };
 

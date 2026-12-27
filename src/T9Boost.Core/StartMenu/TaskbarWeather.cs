@@ -44,6 +44,17 @@ public sealed partial record TaskbarWeather(string Temperature, string Condition
         return null;
     }
 
+    private static readonly string[] Alerts = ["alerta", "aviso", "onda de calor", "onda de frio", "alert", "warning", "advisory", "heat wave", "watch"];
+
+    /// <summary>O alerta que o Windows mostra no lugar da previsão, com as palavras dele. Notícias e textos longos ficam de fora.</summary>
+    public static string? AlertIn(IReadOnlyList<string> texts)
+    {
+        foreach (var text in texts)
+            foreach (var line in Clean(text).Split(['\r', '\n', '|'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                if (Clean(line) is { Length: > 4 and <= 44 } alert && !Degrees().IsMatch(alert) && StartCatalog.Normalize(alert) is var plain && Alerts.Any(a => WordStarts(plain, a))) return alert;
+        return null;
+    }
+
     internal static WeatherSky? SkyOf(string text)
     {
         var plain = StartCatalog.Normalize(text);

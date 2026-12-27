@@ -49,11 +49,11 @@
     </LinearGradientBrush>
     <SolidColorBrush x:Key="CursorTile" Color="#7D8798" />
     <!-- Menus Iniciar: sempre escuros, sobre o desfoque do Windows. MenuPlain é o fundo quando não há desfoque. -->
-    <SolidColorBrush x:Key="MenuGlass" Color="#73171420" />
-    <SolidColorBrush x:Key="MenuDark" Color="#C7101218" />
-    <SolidColorBrush x:Key="MenuPanel" Color="#A6181C24" />
-    <SolidColorBrush x:Key="MenuGame" Color="#0A0A0E" />
-    <SolidColorBrush x:Key="MenuPlain" Color="#F216181F" />
+    <SolidColorBrush x:Key="MenuGlass" Color="#80161616" />
+    <SolidColorBrush x:Key="MenuDark" Color="#CC101010" />
+    <SolidColorBrush x:Key="MenuPanel" Color="#C7131313" />
+    <SolidColorBrush x:Key="MenuGame" Color="#0A0A0A" />
+    <SolidColorBrush x:Key="MenuPlain" Color="#F2161616" />
     <SolidColorBrush x:Key="MenuShade" Color="#59000000" />
     <SolidColorBrush x:Key="MenuRail" Color="#40000000" />
     <SolidColorBrush x:Key="MenuField" Color="#66000000" />
@@ -61,11 +61,22 @@
     <SolidColorBrush x:Key="MenuTileHover" Color="#2BFFFFFF" />
     <SolidColorBrush x:Key="MenuLine" Color="#24FFFFFF" />
     <SolidColorBrush x:Key="MenuEdge" Color="#66FFFFFF" />
-    <SolidColorBrush x:Key="MenuInk" Color="#F4F7FB" />
-    <SolidColorBrush x:Key="MenuSoft" Color="#C2C9D4" />
+    <SolidColorBrush x:Key="MenuInk" Color="#F5F5F5" />
+    <SolidColorBrush x:Key="MenuSoft" Color="#C4C4C4" />
+    <!-- Atrás da hora e da inicial do usuário, enquanto não há previsão para desenhar o céu. -->
     <LinearGradientBrush x:Key="MenuClock" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#2B8CFF" Offset="0" />
-        <GradientStop Color="#0F5FCC" Offset="1" />
+        <GradientStop Color="#4A4A4A" Offset="0" />
+        <GradientStop Color="#262626" Offset="1" />
+    </LinearGradientBrush>
+    <!-- Escurece o céu do lado do texto, para o branco ser lido até sobre nuvens claras. -->
+    <LinearGradientBrush x:Key="MenuSkyShade" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#73000000" Offset="0" />
+        <GradientStop Color="#59000000" Offset="0.6" />
+        <GradientStop Color="#1A000000" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="MenuPlay" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#33FFFFFF" Offset="0" />
+        <GradientStop Color="#0DFFFFFF" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="MenuFade" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#00000000" Offset="0.35" />

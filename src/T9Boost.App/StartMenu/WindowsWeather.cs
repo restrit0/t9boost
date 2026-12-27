@@ -14,15 +14,19 @@ internal static class WindowsWeather
     // O botão alterna a previsão com avisos e notícias. Enquanto eles aparecem, vale a última leitura.
     private static readonly TimeSpan Validity = TimeSpan.FromHours(1);
     private static (TaskbarWeather Weather, DateTime At)? _last;
+    private static (string Text, DateTime At)? _alert;
     private static bool _noted;
 
-    public static TaskbarWeather? Read()
+    /// <summary>A previsão e, quando o Windows avisa de um, o alerta com as palavras dele.</summary>
+    public static (TaskbarWeather? Weather, string? Alert) Read()
     {
         var texts = Texts();
+        if (TaskbarWeather.AlertIn(texts) is { } alert) _alert = (alert, DateTime.UtcNow);
+        else if (texts.Count == 0) _alert = null;
         if (TaskbarWeather.Parse(texts) is { } now) _last = (now, DateTime.UtcNow);
         else if (texts.Count == 0) _last = null; // O botão saiu da barra.
         else if (!Interlocked.Exchange(ref _noted, true)) LocalLog.Info($"A barra não mostra a previsão agora: {string.Join(" | ", texts.Take(6))}");
-        return _last is { } last && DateTime.UtcNow - last.At < Validity ? last.Weather : null;
+        return (_last is { } last && DateTime.UtcNow - last.At < Validity ? last.Weather : null, _alert is { } seen && DateTime.UtcNow - seen.At < Validity ? seen.Text : null);
     }
 
     /// <summary>Aperta o botão da barra, que abre os widgets do Windows.</summary>

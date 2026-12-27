@@ -159,26 +159,37 @@ public sealed partial class StartApps : IDisposable
         return (id, RecentFiles.Target(link));
     }
 
+    /// <summary>O maior tamanho em que o Windows estica um ícone pequeno em vez de pô-lo em uma moldura.</summary>
+    private const int Unframed = 48;
+
     private static AppPicture? Picture(string path, int size)
     {
         SHCreateItemFromParsingName(path, 0, typeof(IShellItemImageFactory).GUID, out var item);
         var factory = (IShellItemImageFactory)item;
         try
         {
-            const int iconOnly = 4;
-            if (factory.GetImage(new NativeSize { Width = size, Height = size }, iconOnly, out var bitmap) < 0 || bitmap == 0) return null;
-            try
-            {
-                return Read(bitmap);
-            }
-            finally
-            {
-                _ = DeleteObject(bitmap);
-            }
+            var picture = Image(factory, size);
+            if (picture is not null && size > Unframed && IconPixels.IsFramed(picture.Pixels, picture.Width, picture.Height)) picture = Image(factory, Unframed) ?? picture;
+            if (picture is not null) IconPixels.Premultiply(picture.Pixels);
+            return picture;
         }
         finally
         {
             Marshal.FinalReleaseComObject(factory);
+        }
+    }
+
+    private static AppPicture? Image(IShellItemImageFactory factory, int size)
+    {
+        const int iconOnly = 4;
+        if (factory.GetImage(new NativeSize { Width = size, Height = size }, iconOnly, out var bitmap) < 0 || bitmap == 0) return null;
+        try
+        {
+            return Read(bitmap);
+        }
+        finally
+        {
+            _ = DeleteObject(bitmap);
         }
     }
 

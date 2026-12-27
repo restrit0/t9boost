@@ -96,7 +96,7 @@ public sealed class StartLibrary(AppServices services) : IDisposable
     /// <summary>Até os fixados do Windows chegarem, os aplicativos mais comuns ocupam o lugar.</summary>
     public IReadOnlyList<StartItem> Pinned => Items(StartCatalog.Pinned(Apps, services.Settings.Current.StartMenu.Pins ?? StartCatalog.FirstPins(Apps, [], Launches)));
     public IReadOnlyList<StartApp> Apps { get; private set; } = [];
-    private IReadOnlyList<string> Pins => services.Settings.Current.StartMenu.Pins ?? [];
+    private IReadOnlyList<string> Pins => services.Settings.Current.StartMenu.Pins ?? [.. Pinned.Select(p => p.App.Id)];
 
     public IReadOnlyList<StartItem> Items(IEnumerable<StartApp> apps) => [.. apps.Select(a => _items[a.Id])];
 
@@ -138,11 +138,19 @@ public sealed class StartLibrary(AppServices services) : IDisposable
         }
     }
 
-    public bool IsPinned(StartItem item) => Pins.Contains(item.App.Id, StringComparer.OrdinalIgnoreCase);
+    public bool IsPinned(StartItem item) => StartOrder.Has(Pins, item.App.Id);
+    public void Unpin(StartApp app) => Save(StartOrder.Without(Pins, app.Id));
 
-    public void Pin(StartItem item) => Save([.. Pins, item.App.Id]);
-    public void Unpin(StartItem item) => Save([.. Others(item)]);
-    public void PinFirst(StartItem item) => Save([item.App.Id, .. Others(item)]);
+    /// <summary>Fixa ou muda de lugar. Sem o vizinho, vai para o fim.</summary>
+    public void Pin(StartApp app, StartItem? before = null) => Save(StartOrder.Place(Pins, app.Id, before?.App.Id));
+    public void PinFirst(StartItem item) => Pin(item.App, Pinned.Count > 0 ? Pinned[0] : null);
+
+    /// <summary>Guarda a coluna de jogos do Painel, na ordem escolhida.</summary>
+    public void SaveGames(IReadOnlyList<string> games)
+    {
+        services.Settings.Update(s => s with { StartMenu = s.StartMenu with { Games = games } });
+        Changed?.Invoke();
+    }
 
     /// <summary>Descarta a escolha atual e traz de novo os fixados do menu original.</summary>
     public async Task ImportAgainAsync()
@@ -172,8 +180,6 @@ public sealed class StartLibrary(AppServices services) : IDisposable
     }
 
     public void Dispose() => _source.Dispose();
-
-    private IEnumerable<string> Others(StartItem item) => Pins.Where(p => !p.Equals(item.App.Id, StringComparison.OrdinalIgnoreCase));
 
     private void Save(IReadOnlyList<string> pins)
     {

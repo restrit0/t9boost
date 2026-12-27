@@ -17,7 +17,33 @@ public enum WeatherSky
 
 public sealed record WeatherDay(DateOnly Date, int Code, double Maximum, double Minimum, int? RainChance);
 
-public sealed record WeatherReport(DateTime TakenUtc, double Temperature, double? FeelsLike, int? Humidity, double? Wind, int Code, bool IsDay, IReadOnlyList<WeatherDay> Days);
+/// <param name="Hour">Hora cheia no relógio da cidade.</param>
+public sealed record WeatherHour(DateTime Utc, int Hour, int Code, double Temperature, int? RainChance, bool IsDay);
+
+public sealed record WeatherReport(DateTime TakenUtc, double Temperature, double? FeelsLike, int? Humidity, double? Wind, int Code, bool IsDay, IReadOnlyList<WeatherDay> Days, IReadOnlyList<WeatherHour> Hours);
+
+/// <summary>Um aviso curto. Os do Windows vêm como ele escreveu; os outros são conta simples sobre a previsão, e nunca se passam por alerta oficial.</summary>
+public sealed record WeatherNotice(string Text, bool IsAlert);
+
+/// <summary>O que mostrar das próximas horas.</summary>
+public static class WeatherOutlook
+{
+    private const int RainFrom = 60;
+    private const double HotFrom = 35, ColdFrom = 5;
+
+    /// <summary>As horas cheias depois de agora.</summary>
+    public static IReadOnlyList<WeatherHour> Next(WeatherReport report, DateTime nowUtc, int count) => [.. report.Hours.Where(h => h.Utc > nowUtc).Take(count)];
+
+    /// <summary>O mais importante das próximas 12 horas, ou nulo em um dia comum.</summary>
+    public static WeatherNotice? Notice(WeatherReport report, DateTime nowUtc)
+    {
+        var next = Next(report, nowUtc, 12);
+        if (next.FirstOrDefault(h => OpenMeteo.Describe(h.Code).Sky == WeatherSky.Storm) is { } storm) return new($"Tempestade às {storm.Hour}h", false);
+        if (next.Append(new(nowUtc, 0, report.Code, report.Temperature, null, true)).Max(h => h.Temperature) is >= HotFrom and var high) return new($"Calor forte, até {high:0}°", false);
+        if (next.FirstOrDefault(h => h.RainChance >= RainFrom) is { } rain) return new($"Chuva às {rain.Hour}h", false);
+        return next.Count > 0 && next.Min(h => h.Temperature) is <= ColdFrom and var low ? new($"Frio forte, até {low:0}°", false) : null;
+    }
+}
 
 /// <summary>A previsão guardada em disco vale só para a cidade em que foi obtida.</summary>
 public sealed record WeatherCache(WeatherCity City, WeatherReport Report);
@@ -28,12 +54,12 @@ public sealed record WeatherCache(WeatherCity City, WeatherReport Report);
 public static class OpenMeteo
 {
     public const string Credit = "Dados: Open-Meteo.com";
-    private const int ForecastDays = 4;
+    private const int ForecastDays = 4, ForecastHours = 24;
 
     public static Uri Search(string city) => new($"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(city.Trim())}&count=6&language=pt&format=json");
 
     public static Uri Forecast(WeatherCity city) => new(FormattableString.Invariant(
-        $"https://api.open-meteo.com/v1/forecast?latitude={city.Latitude:0.####}&longitude={city.Longitude:0.####}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days={ForecastDays}"));
+        $"https://api.open-meteo.com/v1/forecast?latitude={city.Latitude:0.####}&longitude={city.Longitude:0.####}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=temperature_2m,weather_code,precipitation_probability,is_day&forecast_hours={ForecastHours}&timezone=auto&forecast_days={ForecastDays}"));
 
     public static IReadOnlyList<WeatherCity> ParseCities(string json)
     {
@@ -52,13 +78,22 @@ public static class OpenMeteo
         if (document.RootElement.TryGetProperty("daily", out var daily) && daily.TryGetProperty("time", out var dates))
         {
             for (var i = 0; i < dates.GetArrayLength(); i++)
-                if (DateOnly.TryParseExact(dates[i].GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) && At("weather_code", i) is { } sky && At("temperature_2m_max", i) is { } high && At("temperature_2m_min", i) is { } low)
-                    days.Add(new(date, (int)sky, high, low, (int?)At("precipitation_probability_max", i)));
+                if (DateOnly.TryParseExact(dates[i].GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) && At(daily, "weather_code", i) is { } sky && At(daily, "temperature_2m_max", i) is { } high && At(daily, "temperature_2m_min", i) is { } low)
+                    days.Add(new(date, (int)sky, high, low, (int?)At(daily, "precipitation_probability_max", i)));
         }
 
-        return new(takenUtc, temperature, Number(now, "apparent_temperature"), (int?)Number(now, "relative_humidity_2m"), Number(now, "wind_speed_10m"), (int)code, Number(now, "is_day") != 0, days);
+        // As horas vêm no relógio da cidade, com a diferença para o horário universal ao lado. Sem ela, não dá para saber quais já passaram.
+        var hours = new List<WeatherHour>();
+        if (Number(document.RootElement, "utc_offset_seconds") is { } offset && document.RootElement.TryGetProperty("hourly", out var hourly) && hourly.TryGetProperty("time", out var times))
+        {
+            for (var i = 0; i < times.GetArrayLength(); i++)
+                if (DateTime.TryParseExact(times[i].GetString(), "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var local) && At(hourly, "weather_code", i) is { } sky && At(hourly, "temperature_2m", i) is { } degrees)
+                    hours.Add(new(DateTime.SpecifyKind(local.AddSeconds(-offset), DateTimeKind.Utc), local.Hour, (int)sky, degrees, (int?)At(hourly, "precipitation_probability", i), At(hourly, "is_day", i) != 0));
+        }
 
-        double? At(string name, int index) => daily.TryGetProperty(name, out var values) && values.ValueKind == JsonValueKind.Array && index < values.GetArrayLength() && values[index].ValueKind == JsonValueKind.Number ? values[index].GetDouble() : null;
+        return new(takenUtc, temperature, Number(now, "apparent_temperature"), (int?)Number(now, "relative_humidity_2m"), Number(now, "wind_speed_10m"), (int)code, Number(now, "is_day") != 0, days, hours);
+
+        static double? At(JsonElement list, string name, int index) => list.TryGetProperty(name, out var values) && values.ValueKind == JsonValueKind.Array && index < values.GetArrayLength() && values[index].ValueKind == JsonValueKind.Number ? values[index].GetDouble() : null;
     }
 
     /// <summary>Tabela de códigos da Organização Meteorológica Mundial usada pelo Open-Meteo.</summary>
@@ -81,11 +116,12 @@ public static class OpenMeteo
 
     public static string Serialize(WeatherCache cache) => JsonSerializer.Serialize(cache, WeatherJson.Default.WeatherCache);
 
+    /// <summary>Uma previsão gravada por uma versão sem as horas é pedida de novo.</summary>
     public static WeatherCache? Deserialize(string json)
     {
         try
         {
-            return JsonSerializer.Deserialize(json, WeatherJson.Default.WeatherCache) is { City: not null, Report.Days: not null } cache ? cache : null;
+            return JsonSerializer.Deserialize(json, WeatherJson.Default.WeatherCache) is { City: not null, Report: { Days: not null, Hours: not null } } cache ? cache : null;
         }
         catch (JsonException)
         {

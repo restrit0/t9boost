@@ -32,7 +32,7 @@ internal sealed partial class SelfTest
         foreach (var style in new[] { StartStyle.Glass, StartStyle.Columns, StartStyle.Panel, StartStyle.FullScreen, StartStyle.Games })
         {
             Menu.Choose(style);
-            await UntilAsync(() => Menu is { IsListening: true, Window: not null } && Menu.Window.View.DataContext is StartMenuModel m && m.Style == style, 30);
+            await UntilAsync(() => Menu is { IsListening: true, Window: not null } && Menu.Window.View.DataContext is StartMenuModel m && m.Style == style, style == StartStyle.Glass ? 90 : 30); // A primeira leitura dos programas é demorada em uma máquina recém-criada.
             if (style == StartStyle.Glass) await UntilAsync(() => services.Settings.Current.StartMenu.Pins is not null, 60);
             Expect(Menu.IsListening && Menu.Window is not null, $"{style}: o menu não ficou pronto.");
             if (Menu.Window is null) continue;
@@ -70,7 +70,7 @@ internal sealed partial class SelfTest
             Expect(model.Pins.Take(6).All(p => p.Icon is not null), $"{style}: há fixados sem imagem.");
             if (style is StartStyle.Glass or StartStyle.Columns or StartStyle.Panel) Expect(Menu.Window.HasBlur, $"{style}: sem o desfoque do Windows.");
             CheckPlace(style);
-            if (style == StartStyle.Panel) CheckPanel(model);
+            if (style == StartStyle.Panel) await PanelAsync(model);
 
             for (var turn = 0; ; turn++)
             {
@@ -153,7 +153,7 @@ internal sealed partial class SelfTest
         var poses = Follow();
         Tap(WinKey);
         await Task.Delay(700);
-        Expect(Menu.Window is { IsOpen: true, Pose: (1, 1) } && !poses().Any(p => p.Opacity is > 0 and < 1), "Com as animações do Windows desligadas, o menu ainda se move.");
+        Expect(Menu.Window is { IsOpen: true, Pose: (1, 1, 0) } && !poses().Any(p => p.Opacity is > 0 and < 1), "Com as animações do Windows desligadas, o menu ainda se move.");
         Tap(EscapeKey);
         await Task.Delay(400);
         Expect(Menu.Window is { IsOpen: false, IsVisible: false }, "Sem animação, o menu não fechou.");
@@ -162,9 +162,9 @@ internal sealed partial class SelfTest
     }
 
     /// <summary>Acompanha o tamanho e a opacidade do menu, quadro a quadro, até ser chamado de volta.</summary>
-    private Func<List<(double Scale, double Opacity)>> Follow()
+    private Func<List<(double Scale, double Opacity, double Drop)>> Follow()
     {
-        var poses = new List<(double Scale, double Opacity)>();
+        var poses = new List<(double Scale, double Opacity, double Drop)>();
         void OnFrame(object? sender, EventArgs e)
         {
             if (Menu.Window is { IsVisible: true } window && (poses.Count == 0 || poses[^1] != window.Pose)) poses.Add(window.Pose);
@@ -179,34 +179,160 @@ internal sealed partial class SelfTest
     }
 
     /// <summary>Sai do botão aos poucos, sem voltar atrás nem pular do nada para o tamanho final.</summary>
-    private void CheckMotion(string what, List<(double Scale, double Opacity)> poses, int end)
+    private void CheckMotion(string what, List<(double Scale, double Opacity, double Drop)> poses, int end)
     {
         var steps = poses.Count(p => p.Opacity is > 0 and < 1 || p.Scale is > 0 and < 1);
-        _measures[$"menu_quadros_{what}"] = $"{steps}: {string.Join(" ", poses.Take(12).Select(p => $"{p.Scale:0.00}/{p.Opacity:0.00}"))}";
+        _measures[$"menu_quadros_{what}"] = $"{steps}: {string.Join(" ", poses.Take(12).Select(p => $"{p.Scale:0.00}/{p.Opacity:0.00}/{p.Drop:0}"))}";
         Expect(steps >= 2, $"{what} do menu não foi gradual ({steps} quadros).");
-        for (var i = 1; i < poses.Count; i++) Expect(end == 1 ? poses[i].Scale >= poses[i - 1].Scale - 0.001 : poses[i].Opacity <= poses[i - 1].Opacity + 0.001, $"{what} do menu voltou atrás ({poses[i - 1]} e {poses[i]}).");
-        if (end == 1) Expect(Menu.Window!.Pose == (1, 1), $"{what} do menu parou no meio ({Menu.Window.Pose}).");
+        for (var i = 1; i < poses.Count; i++) Expect(end == 1 ? poses[i].Scale >= poses[i - 1].Scale - 0.001 && poses[i].Drop <= poses[i - 1].Drop + 0.01 : poses[i].Opacity <= poses[i - 1].Opacity + 0.001 && poses[i].Drop >= poses[i - 1].Drop - 0.01, $"{what} do menu voltou atrás ({poses[i - 1]} e {poses[i]}).");
+        Expect(poses.Any(p => p.Drop > 20), $"{what} do menu não {(end == 1 ? "subiu da" : "desceu para a")} barra.");
+        if (end == 1) Expect(Menu.Window!.Pose == (1, 1, 0), $"{what} do menu parou no meio ({Menu.Window.Pose}).");
     }
 
-    /// <summary>A previsão e o T9Boost dividem a largura do relógio e do calendário, e os jogos têm o tamanho dos fixados.</summary>
-    private void CheckPanel(StartMenuModel model)
+    /// <summary>O Painel: medidas, previsão, medidores e a organização dos fixados e dos jogos com o mouse.</summary>
+    private async Task PanelAsync(StartMenuModel model)
     {
         var view = Menu.Window!.View;
         var texts = WindowsWeather.Texts();
         _measures["menu_previsao_do_windows"] = texts.Count == 0 ? "sem botão" : string.Join(" | ", texts);
-        if (Core.StartMenu.TaskbarWeather.Parse(texts) is { } shown) Expect(model.HasWeather && model.Weather == shown.Temperature, $"Painel: a barra mostra {shown.Temperature} e o menu, {model.Weather}.");
-        var (weather, app) = (Named("Previsão do tempo"), Named("Abrir o T9Boost"));
-        var boxes = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b.CornerRadius.TopLeft == 16 && Math.Abs(b.ActualWidth - 262) < 0.6).Select(Place).ToList();
-        Expect(boxes.Count >= 2 && boxes.Any(b => Math.Abs(b.Left - weather.Left) < 0.6 && Math.Abs(b.Right - app.Right) < 0.6 && b.Bottom < weather.Top), $"Painel: a previsão e o T9Boost não acompanham o relógio ({weather}, {app}).");
-        Expect(Math.Abs(weather.Width - app.Width) < 0.6 && Math.Abs(weather.Top - app.Top) < 0.6 && Math.Abs(weather.Height - app.Height) < 0.6, $"Painel: a previsão e o T9Boost têm tamanhos diferentes ({weather}, {app}).");
-        Expect(model.Games.Count > 0 && model.Games.Count <= 8 && model.Games.All(g => !StartGames.IsStore(g.Game)), $"Painel: coluna de jogos com {model.Games.Count}.");
-        if (model.Games.Count == 0 || model.PanelPins.Count == 0) return;
-        var (game, pin) = (Named(model.Games[0].Name), Named(model.PanelPins[0].Name));
-        Expect(Math.Abs(game.Width - pin.Width) < 1.5 && Math.Abs(game.Height - pin.Height) < 0.6 && Math.Abs(game.Top - pin.Top) < 0.6 && game.Left > pin.Right, $"Painel: o quadro do jogo não tem o tamanho dos fixados ({game}, {pin}).");
-        Expect(!model.PanelPins.Any(p => model.Games.Any(g => g.Name == p.Name)), "Painel: um jogo apareceu também nos fixados.");
+        if (TaskbarWeather.Parse(texts) is { } shown) Expect(model.HasWeather && model.Weather == shown.Temperature, $"Painel: a barra mostra {shown.Temperature} e o menu, {model.Weather}.");
+        Expect(model.NeedsCity && model.Hours.Count == 0, "Painel: sem cidade escolhida, apareceram horas de previsão.");
+        Expect(model is { CpuText.Length: > 0, GpuText.Length: > 0, MemoryText.Length: > 0, CpuHeat.Length: > 0, GpuHeat.Length: > 0, MemoryUse.Length: > 0 }, "Painel: há medidores sem leitura e sem aviso.");
+        var (clock, weather, calendar, gauges, user) = (Part("Clock"), Part("Forecast"), Part("Calendar"), Part("Gauges"), Part("User"));
+        Expect(new[] { weather, calendar }.All(r => Math.Abs(r.Left - clock.Left) < 0.6 && Math.Abs(r.Right - clock.Right) < 0.6) && clock.Bottom < weather.Top && weather.Bottom < calendar.Top, $"Painel: a coluna da esquerda está desalinhada ({clock}, {weather}, {calendar}).");
+        Expect(Math.Abs(gauges.Left - user.Left) < 0.6 && Math.Abs(calendar.Bottom - user.Bottom) < 0.6, $"Painel: as colunas não terminam juntas ({calendar}, {user}).");
+        Expect(calendar.Height < 215 && user.Height < 60, $"Painel: o calendário ({calendar.Height:0}) e o usuário ({user.Height:0}) continuam grandes.");
+        Expect(!StartMenuView.All<System.Windows.Controls.Button>(view).Any(b => b.BorderBrush is System.Windows.Media.SolidColorBrush { Color.A: > 0 } && b.BorderThickness.Left > 0), "Painel: ainda há contorno nos quadros.");
 
-        Rect Named(string name) => StartMenuView.All<System.Windows.Controls.Button>(view).FirstOrDefault(b => System.Windows.Automation.AutomationProperties.GetName(b) == name) is { } found ? Place(found) : Rect.Empty;
-        Rect Place(FrameworkElement e) => e.TransformToAncestor(view).TransformBounds(new Rect(e.RenderSize));
+        await SkiesAsync(model);
+        await ArrangeAsync(model);
+
+        Rect Part(string name) => StartMenuView.All<FrameworkElement>(view).FirstOrDefault(e => e.Name == name) is { } found ? found.TransformToAncestor(view).TransformBounds(new Rect(found.RenderSize)) : Rect.Empty;
+    }
+
+    /// <summary>A máquina de testes não tem previsão. Os céus e as horas abaixo servem só para conferir o desenho, e são retirados em seguida.</summary>
+    private async Task SkiesAsync(StartMenuModel model)
+    {
+        var sky = StartMenuView.All<SkyView>(Menu.Window!.View).Single();
+        var utc = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        model.HoldsWeather = true;
+        foreach (var (name, code, isDay, degrees, alert) in new[] { ("nuvens", 2, true, 26.0, "Alerta de calor extremo"), ("noite", 0, false, 21.0, null), ("nublado", 3, true, 22.0, null), ("chuva", 63, true, 19.0, null) })
+        {
+            var hours = Enumerable.Range(1, 6).Select(i => new Core.Widgets.WeatherHour(utc.AddHours(i), DateTime.Now.AddHours(i).Hour, i < 3 ? code : 2, degrees - (i / 2), 12 + i, isDay)).ToList();
+            model.Show(null, new(utc, degrees, degrees, 60, 8, code, isDay, [new(today, code, 32, 23, 10)], hours), new("Autoteste", "", 0, 0), alert);
+            await UntilAsync(() => sky.IsPainted, 10);
+            await Task.Delay(700);
+            Expect(sky.IsPainted && model.Hours.Count == 5 && model.IsAlert == (alert is not null), $"Painel: o céu \"{name}\" não foi desenhado.");
+            CaptureScreen($"3-Panel-ceu-{name}");
+        }
+
+        _measures["menu_cpu_painel_com_chuva_percentual"] = await CpuAsync(TimeSpan.FromSeconds(5));
+        model.HoldsWeather = false;
+        model.Show(null, null, null, null);
+        await Task.Delay(300);
+        Expect(!model.HasSky && !sky.IsPainted && model.Hours.Count == 0, "Painel: o céu de exemplo continuou na tela.");
+    }
+
+    /// <summary>Adicionar pelo +, arrastar entre os dois lados, desistir e remover com o botão direito, com o mouse de verdade.</summary>
+    private async Task ArrangeAsync(StartMenuModel model)
+    {
+        var view = Menu.Window!.View;
+        const string game = "VALORANT";
+        await ClickAsync(CenterOf("Adicionar jogo"));
+        var menu = OpenMenu();
+        CaptureScreen("3-Panel-adicionar-jogo");
+        Expect(Pick(menu, $"Adicionar {game}"), $"Painel: o + não ofereceu o {game} ({Names(menu)}).");
+        await UntilAsync(() => InGames(game), 5);
+        Expect(InGames(game) && !InPins(game), "Painel: o jogo escolhido não entrou na coluna.");
+        await Task.Delay(500);
+
+        // Muda a ordem dos fixados.
+        var order = model.PanelPins.Select(p => p.Name).ToList();
+        await DragAsync(CenterOf(order[0]), RightOf(order[2]), "3-Panel-arrastando");
+        Expect(model.PanelPins.Select(p => p.Name).Take(3).SequenceEqual([order[1], order[2], order[0]]), $"Painel: arrastar não mudou a ordem ({string.Join(", ", model.PanelPins.Take(3).Select(p => p.Name))}).");
+        Expect(Menu.Window.IsOpen && !view.IsDragging, "Painel: soltar um item abriu o programa ou fechou o menu.");
+
+        // De um lado para o outro, e de volta.
+        await DragAsync(CenterOf(game), CenterOf(order[1]));
+        Expect(InPins(game) && !InGames(game), "Painel: o jogo não passou para os fixados.");
+        await DragAsync(CenterOf(game), CenterOfPart("PlayedArea"));
+        Expect(InGames(game) && !InPins(game), "Painel: o jogo não voltou para a coluna.");
+
+        // Desistir não muda nada nem fecha o menu.
+        var (pins, games) = (services.Settings.Current.StartMenu.Pins, services.Settings.Current.StartMenu.Games);
+        await DragAsync(CenterOf(order[1]), CenterOfPart("Calendar"));
+        await DragAsync(CenterOf(order[1]), CenterOfPart("PlayedArea"), cancel: true);
+        Expect(Menu.Window.IsOpen && pins!.SequenceEqual(services.Settings.Current.StartMenu.Pins!) && games!.SequenceEqual(services.Settings.Current.StartMenu.Games!), "Painel: um arraste desistido mudou as listas ou fechou o menu.");
+
+        SetCursorPos((int)CenterOf(game).X, (int)CenterOf(game).Y);
+        await Task.Delay(200);
+        mouse_event(0x0008, 0, 0, 0, 0);
+        mouse_event(0x0010, 0, 0, 0, 0);
+        await Task.Delay(500);
+        menu = OpenMenu();
+        CaptureScreen("3-Panel-botao-direito");
+        Expect(Pick(menu, "Remover dos jogos"), $"Painel: o botão direito não ofereceu remover o jogo ({Names(menu)}).");
+        await UntilAsync(() => !InGames(game), 5);
+        Expect(!InGames(game) && !InPins(game), "Painel: o jogo removido continuou no menu.");
+
+        // Pela lista: um programa qualquer também pode ir para os jogos.
+        model.PickGame();
+        await Task.Delay(400);
+        Expect(model.ListText == "Escolha o jogo", "Painel: a lista de escolha não abriu.");
+        model.LaunchCommand.Execute(Menu.Library.All.First(a => a.Name == game));
+        await UntilAsync(() => InGames(game), 5);
+        Expect(InGames(game) && model.IsHome && Menu.Window.IsOpen, "Painel: escolher na lista não adicionou o jogo.");
+        SetCursorPos(300, 200);
+        await Task.Delay(400);
+
+        bool InGames(string name) => model.Games.Any(g => g.Name == name);
+        bool InPins(string name) => model.PanelPins.Any(p => p.Name == name);
+        System.Windows.Controls.ContextMenu? OpenMenu() => view.OpenedMenu;
+        static string Names(System.Windows.Controls.ContextMenu? m) => m is null ? "nenhum menu" : string.Join(", ", m.Items.OfType<System.Windows.Controls.MenuItem>().Select(i => i.Header));
+
+        static bool Pick(System.Windows.Controls.ContextMenu? m, string text)
+        {
+            if (m?.Items.OfType<System.Windows.Controls.MenuItem>().FirstOrDefault(i => (string)i.Header == text) is not { } item) return false;
+            item.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
+            m.IsOpen = false;
+            return true;
+        }
+
+        FrameworkElement? Named(string name) => StartMenuView.All<System.Windows.Controls.Button>(view).FirstOrDefault(b => b.IsVisible && System.Windows.Automation.AutomationProperties.GetName(b) == name);
+        Point CenterOf(string name) => At(Named(name), 0.5);
+        Point RightOf(string name) => At(Named(name), 0.9);
+        Point CenterOfPart(string name) => At(StartMenuView.All<FrameworkElement>(view).FirstOrDefault(e => e.Name == name), 0.5);
+        static Point At(FrameworkElement? e, double x) => e is null ? new(300, 200) : e.PointToScreen(new(e.ActualWidth * x, e.ActualHeight * 0.5));
+    }
+
+    private static async Task ClickAsync(Point at)
+    {
+        SetCursorPos((int)at.X, (int)at.Y);
+        await Task.Delay(200);
+        mouse_event(0x0002, 0, 0, 0, 0);
+        mouse_event(0x0004, 0, 0, 0, 0);
+        await Task.Delay(500);
+    }
+
+    private async Task DragAsync(Point from, Point to, string? photo = null, bool cancel = false)
+    {
+        SetCursorPos((int)from.X, (int)from.Y);
+        await Task.Delay(200);
+        mouse_event(0x0002, 0, 0, 0, 0);
+        for (var i = 1; i <= 12; i++)
+        {
+            SetCursorPos((int)(from.X + ((to.X - from.X) * i / 12)), (int)(from.Y + ((to.Y - from.Y) * i / 12)));
+            await Task.Delay(30);
+        }
+
+        await Task.Delay(150);
+        Expect(Menu.Window!.View.IsDragging, "Painel: segurar e mover o mouse não começou a arrastar.");
+        if (photo is not null) CaptureScreen(photo);
+        if (cancel) Tap(EscapeKey);
+        await Task.Delay(100);
+        mouse_event(0x0004, 0, 0, 0, 0);
+        await Task.Delay(500);
     }
 
     /// <summary>Dentro da área visível, sem cobrir a barra de tarefas.</summary>

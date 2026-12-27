@@ -26,7 +26,7 @@ public sealed unsafe partial class BackdropWindow : IDisposable
 
     private nint _window, _compositor, _target, _visual;
     private (int Width, int Height, float Radius, float Scale) _shape;
-    private (float Scale, float X, float Y, float Opacity) _pose = (1, 0, 0, 1);
+    private (float Scale, float X, float Y, float Opacity, float Drop) _pose = (1, 0, 0, 1, 0);
     private float _amount = -1;
 
     private BackdropWindow()
@@ -66,12 +66,12 @@ public sealed unsafe partial class BackdropWindow : IDisposable
 
     /// <summary>Acompanha a posição, o tamanho, a ordem e a visibilidade da janela de cima.</summary>
     /// <param name="radius">Raio dos cantos, em pixels da tela.</param>
-    public void Follow(nint above, double radius)
+    public void Follow(nint above, double radius, int below = 0)
     {
         if (_window == 0 || GetWindowRect(above, out var r) == 0) return;
         int width = r.Right - r.Left, height = r.Bottom - r.Top;
-        if (width <= 0 || height <= 0) return;
-        Shape(width, height, (float)radius, GetDpiForWindow(above) / 96f);
+        if (width <= 0 || height <= below) return;
+        Shape(width, height - below, (float)radius, GetDpiForWindow(above) / 96f);
         const int extended = -20;
         var top = GetWindowLongPtr(above, extended) & TopMostStyle;
         if (top != (GetWindowLongPtr(_window, extended) & TopMostStyle)) SetWindowPos(_window, top != 0 ? -1 : -2, 0, 0, 0, 0, NoSize | NoMove | NoActivation | NoOwnerOrder);
@@ -80,9 +80,10 @@ public sealed unsafe partial class BackdropWindow : IDisposable
 
     /// <summary>Tamanho e opacidade do desfoque durante uma animação da janela de cima. A janela não muda: só o desenho, na placa de vídeo.</summary>
     /// <param name="x">Ponto da janela, em pixels, que fica parado enquanto o resto cresce.</param>
-    public void Pose(double scale, double x, double y, double opacity)
+    /// <param name="drop">Quanto o desenho está abaixo do lugar final, em pixels. O que passa do fim da janela não aparece.</param>
+    public void Pose(double scale, double x, double y, double opacity, double drop = 0)
     {
-        var pose = ((float)scale, (float)x, (float)y, (float)opacity);
+        var pose = ((float)scale, (float)x, (float)y, (float)opacity, (float)drop);
         if (_visual == 0 || _pose == pose) return;
         _pose = pose;
         ApplyPose();
@@ -91,9 +92,9 @@ public sealed unsafe partial class BackdropWindow : IDisposable
 
     private void ApplyPose()
     {
-        var (scale, x, y, _) = _pose;
+        var (scale, x, y, _, drop) = _pose;
         Check(((delegate* unmanaged[Stdcall]<nint, Vector3, int>)Method(_visual, 34))(_visual, new(_shape.Scale * scale, _shape.Scale * scale, 1)));
-        Check(((delegate* unmanaged[Stdcall]<nint, Vector3, int>)Method(_visual, 21))(_visual, new(x * (1 - scale), y * (1 - scale), 0)));
+        Check(((delegate* unmanaged[Stdcall]<nint, Vector3, int>)Method(_visual, 21))(_visual, new(x * (1 - scale), (y * (1 - scale)) + drop, 0)));
     }
 
     public void Dispose()

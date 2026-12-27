@@ -36,7 +36,7 @@
         </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key="Tile" TargetType="Button" BasedOn="{StaticResource Flat}">
-        <Setter Property="Background" Value="{DynamicResource MenuTile}" /><Setter Property="BorderBrush" Value="{DynamicResource MenuLine}" />
+        <Setter Property="Background" Value="{DynamicResource MenuTile}" />
     </Style>
     <Style x:Key="Round" TargetType="Button">
         <Setter Property="Width" Value="38" /><Setter Property="Height" Value="38" /><Setter Property="Background" Value="{DynamicResource MenuTile}" /><Setter Property="Foreground" Value="{DynamicResource MenuInk}" />
@@ -56,7 +56,7 @@
         </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key="AllButton" TargetType="Button" BasedOn="{StaticResource Flat}">
-        <Setter Property="Background" Value="{DynamicResource MenuTile}" /><Setter Property="BorderBrush" Value="{DynamicResource MenuLine}" />
+        <Setter Property="Background" Value="{DynamicResource MenuTile}" />
         <Setter Property="Padding" Value="14,5" /><Setter Property="Content" Value="{Binding AllText}" /><Setter Property="Command" Value="{Binding ToggleAllCommand}" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="FontSize" Value="12" />
     </Style>
 
@@ -70,7 +70,7 @@
 
     <!-- Avatar com a inicial -->
     <DataTemplate x:Key="Avatar">
-        <Grid><Ellipse Fill="{DynamicResource MenuClock}" /><Viewbox Margin="9"><TextBlock FontFamily="{StaticResource UiFont}" Text="{Binding Initial}" FontWeight="Bold" Foreground="White" /></Viewbox></Grid>
+        <Grid><Ellipse Fill="{DynamicResource MenuClock}" /><Viewbox Margin="8"><TextBlock FontFamily="{StaticResource UiFont}" Text="{Binding Initial}" FontWeight="Bold" Foreground="White" /></Viewbox></Grid>
     </DataTemplate>
 
     <!-- Rodapé com o usuário, as configurações e a energia -->
@@ -86,12 +86,24 @@
         </DockPanel>
     </DataTemplate>
 
+    <DataTemplate x:Key="SmallFooter">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Style="{StaticResource Round}" Background="Transparent" Width="32" Height="32" FontSize="15" Content="&#xE713;" Command="{Binding OpenSettingsCommand}" ToolTip="Configurações" AutomationProperties.Name="Configurações" />
+                <Button x:Name="Power" Style="{StaticResource Round}" Background="Transparent" Width="32" Height="32" FontSize="15" Margin="2,0,0,0" Content="&#xE7E8;" ToolTip="Desligar, reiniciar ou sair" AutomationProperties.Name="Energia" />
+            </StackPanel>
+            <Button Style="{StaticResource Flat}" HorizontalAlignment="Left" Padding="5,4" Command="{Binding OpenAccountCommand}" AutomationProperties.Name="Sua conta">
+                <DockPanel><ContentPresenter Width="28" Height="28" Content="{Binding}" ContentTemplate="{StaticResource Avatar}" /><TextBlock Style="{StaticResource Label}" FontSize="13" FontWeight="SemiBold" Margin="10,0,6,0" Text="{Binding UserName}" /></DockPanel>
+            </Button>
+        </DockPanel>
+    </DataTemplate>
+
     <!-- Pesquisa -->
     <Style x:Key="SearchBox" TargetType="TextBox">
         <Setter Property="Text" Value="{Binding Query, UpdateSourceTrigger=PropertyChanged}" /><Setter Property="Foreground" Value="{DynamicResource MenuInk}" /><Setter Property="CaretBrush" Value="{DynamicResource MenuInk}" />
         <Setter Property="FontSize" Value="14" /><Setter Property="Height" Value="44" /><Setter Property="FocusVisualStyle" Value="{x:Null}" /><Setter Property="MaxLength" Value="120" /><Setter Property="AutomationProperties.Name" Value="Pesquisar" />
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
-            <Border Background="{DynamicResource MenuField}" BorderBrush="{DynamicResource MenuLine}" BorderThickness="1" CornerRadius="22">
+            <Border Background="{DynamicResource MenuField}" CornerRadius="22">
                 <DockPanel Margin="16,0">
                     <TextBlock Style="{StaticResource Symbol}" FontSize="15" Text="&#xE721;" Margin="0,0,12,0" />
                     <Grid>
@@ -105,7 +117,7 @@
     </Style>
     <Style x:Key="SearchSquare" TargetType="TextBox" BasedOn="{StaticResource SearchBox}">
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
-            <Border Background="{DynamicResource MenuTile}" BorderBrush="{DynamicResource MenuLine}" BorderThickness="1" CornerRadius="8">
+            <Border Background="{DynamicResource MenuTile}" CornerRadius="8">
                 <DockPanel Margin="14,0">
                     <TextBlock Style="{StaticResource Symbol}" FontSize="15" Text="&#xE721;" Margin="0,0,12,0" />
                     <Grid>
@@ -163,11 +175,31 @@
             <StackPanel><ContentPresenter Width="42" Height="42" Content="{Binding}" ContentTemplate="{StaticResource Picture}" /><TextBlock Style="{StaticResource Label}" Margin="0,10,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
         </Button>
     </DataTemplate>
-    <DataTemplate x:Key="GameTile">
-        <Button Style="{StaticResource Tile}" Height="112" Margin="4" Padding="6,10" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
-            <StackPanel><Image Width="42" Height="42" Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" /><TextBlock Style="{StaticResource Label}" Margin="0,10,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
+    <!-- Do Painel: fixados e jogos do mesmo tamanho -->
+    <DataTemplate x:Key="PanelTile">
+        <Button Style="{StaticResource Tile}" Height="99" Margin="4" Padding="5,8" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+            <Button.ToolTip><ToolTip Content="{Binding Name}" /></Button.ToolTip>
+            <StackPanel><ContentPresenter Width="42" Height="42" Content="{Binding}" ContentTemplate="{StaticResource Picture}" /><TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,8,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
         </Button>
     </DataTemplate>
+    <DataTemplate x:Key="GameTile">
+        <Button Style="{StaticResource Tile}" Height="99" Margin="4" Padding="5,8" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+            <Button.ToolTip><ToolTip Content="{Binding Name}" /></Button.ToolTip>
+            <StackPanel><Image Width="42" Height="42" Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" /><TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,8,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
+        </Button>
+    </DataTemplate>
+    <DataTemplate x:Key="HourCell">
+        <StackPanel>
+            <TextBlock Style="{StaticResource Small}" FontSize="11" TextAlignment="Center" Text="{Binding Time}" />
+            <w:WeatherIcon Width="22" Height="22" Margin="0,5" Sky="{Binding Sky}" IsDay="{Binding IsDay}" Ink="{DynamicResource MenuInk}" Accent="{DynamicResource Warn}" />
+            <TextBlock Style="{StaticResource Label}" FontWeight="SemiBold" TextAlignment="Center" Text="{Binding Temperature}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,3,0,0" Visibility="{Binding Rain, Converter={StaticResource Show}}">
+                <Path Width="7" Height="9" Stretch="Uniform" Fill="{DynamicResource Accent}" VerticalAlignment="Center" Data="M4,0 C4,0 0,5 0,7.4 A4,4 0 0 0 8,7.4 C8,5 4,0 4,0 Z" />
+                <TextBlock Style="{StaticResource Small}" FontSize="10.5" Margin="3,0,0,0" Text="{Binding Rain}" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+    <ItemsPanelTemplate x:Key="Five"><UniformGrid Rows="1" /></ItemsPanelTemplate>
     <DataTemplate x:Key="SmallTile">
         <Button Style="{StaticResource Tile}" Height="88" Margin="4,0" Padding="4,8" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
             <Button.ToolTip><ToolTip Content="{Binding Name}" /></Button.ToolTip>
@@ -185,7 +217,7 @@
         <DataTemplate.Triggers><DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Accent}" /></DataTrigger></DataTemplate.Triggers>
     </DataTemplate>
     <DataTemplate x:Key="Suggestion">
-        <Button Style="{StaticResource Tile}" Height="58" Margin="4" Padding="10,0" BorderBrush="Transparent" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+        <Button Style="{StaticResource Tile}" Height="58" Margin="4" Padding="10,0" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
             <DockPanel><ContentPresenter Width="34" Height="34" Margin="0,0,12,0" Content="{Binding}" ContentTemplate="{StaticResource Picture}" /><StackPanel VerticalAlignment="Center"><TextBlock Style="{StaticResource Label}" FontSize="13" FontWeight="SemiBold" Text="{Binding Name}" /><TextBlock Style="{StaticResource Small}" Text="{Binding Detail}" /></StackPanel></DockPanel>
         </Button>
     </DataTemplate>
@@ -196,7 +228,7 @@
     <ItemsPanelTemplate x:Key="Nine"><UniformGrid Columns="9" VerticalAlignment="Top" /></ItemsPanelTemplate>
     <Style TargetType="ItemsControl"><Setter Property="Focusable" Value="False" /></Style>
     <Style x:Key="Area" TargetType="ScrollViewer"><Setter Property="m:StartMenuView.Appears" Value="True" /><Setter Property="Focusable" Value="False" /><Setter Property="VerticalScrollBarVisibility" Value="Auto" /><Setter Property="HorizontalScrollBarVisibility" Value="Disabled" /></Style>
-    <Style x:Key="Box" TargetType="Border"><Setter Property="Background" Value="{DynamicResource MenuTile}" /><Setter Property="BorderBrush" Value="{DynamicResource MenuLine}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="16" /></Style>
+    <Style x:Key="Box" TargetType="Border"><Setter Property="Background" Value="{DynamicResource MenuTile}" /><Setter Property="CornerRadius" Value="16" /></Style>
     <Style x:Key="Empty" TargetType="TextBlock" BasedOn="{StaticResource Small}"><Setter Property="FontSize" Value="13" /><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="TextAlignment" Value="Center" /><Setter Property="Margin" Value="30" /></Style>
 
     <!-- 1. Vidro: pesquisa e favoritos -->
@@ -216,7 +248,7 @@
                                 <Setter Property="Background" Value="{DynamicResource MenuTileHover}" /><Setter Property="MaxHeight" Value="368" />
                                 <Style.Triggers><DataTrigger Binding="{Binding Suggestions.Count}" Value="0"><Setter Property="MaxHeight" Value="540" /></DataTrigger></Style.Triggers>
                             </Style></Border.Style>
-                            <ScrollViewer Style="{StaticResource Area}"><ItemsControl ItemsSource="{Binding Pins}" ItemTemplate="{StaticResource PlainTile}" ItemsPanel="{StaticResource Six}" /></ScrollViewer>
+                            <ScrollViewer x:Name="FixedArea" Style="{StaticResource Area}"><ItemsControl x:Name="Fixed" ItemsSource="{Binding Pins}" ItemTemplate="{StaticResource PlainTile}" ItemsPanel="{StaticResource Six}" /></ScrollViewer>
                         </Border>
                         <StackPanel Margin="-4,16,-4,0" Visibility="{Binding Suggestions, Converter={StaticResource Show}}">
                             <TextBlock Style="{StaticResource Head}" Margin="6,0,0,8" Text="Sugestões" />
@@ -252,7 +284,7 @@
                     <TextBox x:Name="Search" DockPanel.Dock="Top" Margin="4,0" Style="{StaticResource SearchSquare}" />
                     <Grid DockPanel.Dock="Top" Margin="6,18,0,8"><TextBlock Style="{StaticResource Head}" Text="Fixados" Visibility="{Binding IsHome, Converter={StaticResource Show}}" /><TextBlock Style="{StaticResource Head}" Text="Resultados" Visibility="{Binding IsListing, Converter={StaticResource Show}}" /></Grid>
                     <Grid>
-                        <ScrollViewer Style="{StaticResource Area}" Visibility="{Binding IsHome, Converter={StaticResource Show}}"><ItemsControl ItemsSource="{Binding Pins}" ItemTemplate="{StaticResource BoxTile}" ItemsPanel="{StaticResource Four}" /></ScrollViewer>
+                        <ScrollViewer x:Name="FixedArea" Style="{StaticResource Area}" Visibility="{Binding IsHome, Converter={StaticResource Show}}"><ItemsControl x:Name="Fixed" ItemsSource="{Binding Pins}" ItemTemplate="{StaticResource BoxTile}" ItemsPanel="{StaticResource Four}" /></ScrollViewer>
                         <ListBox Style="{StaticResource Rows}" Visibility="{Binding IsListing, Converter={StaticResource Show}}" />
                     </Grid>
                 </DockPanel>
@@ -262,52 +294,64 @@
 
     <!-- 3. Painel: hora, clima e música -->
     <DataTemplate x:Key="StylePanel">
-        <Border Width="1186" Height="652" CornerRadius="24" Background="{DynamicResource MenuPanel}" BorderBrush="{DynamicResource MenuLine}" BorderThickness="1" Padding="20">
+        <Border Width="1080" Height="668" CornerRadius="24" Background="{DynamicResource MenuPanel}" BorderBrush="{DynamicResource MenuLine}" BorderThickness="1" Padding="17">
             <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="262" /><ColumnDefinition Width="*" /><ColumnDefinition Width="262" /></Grid.ColumnDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="252" /><ColumnDefinition Width="*" /><ColumnDefinition Width="230" /></Grid.ColumnDefinitions>
                 <DockPanel>
-                    <Border DockPanel.Dock="Top" Height="168" CornerRadius="16" Background="{DynamicResource MenuClock}" Padding="20,18">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" FontSize="13.5" Foreground="White" TextTrimming="CharacterEllipsis" Text="{Binding Greeting}" />
-                            <TextBlock DockPanel.Dock="Bottom" FontSize="13.5" Foreground="White" Text="{Binding Date}" />
-                            <TextBlock FontFamily="{StaticResource DisplayFont}" FontSize="60" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Text="{Binding Time}" />
+                    <!-- A hora, com o céu de agora atrás -->
+                    <Grid x:Name="Clock" DockPanel.Dock="Top" Height="168">
+                        <Border CornerRadius="16" Background="{DynamicResource MenuClock}" />
+                        <m:SkyView Sky="{Binding Sky}" IsDay="{Binding IsDay}" IsShown="{Binding HasSky}" IsMoving="{Binding IsLive}" />
+                        <Border CornerRadius="16" Background="{DynamicResource MenuSkyShade}" Visibility="{Binding HasSky, Converter={StaticResource Show}}" />
+                        <DockPanel Margin="18,16">
+                            <TextBlock DockPanel.Dock="Top" FontSize="13.5" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis" Text="{Binding Greeting}" />
+                            <TextBlock DockPanel.Dock="Bottom" FontSize="13" Foreground="White" TextTrimming="CharacterEllipsis" Text="{Binding Date}" />
+                            <TextBlock FontFamily="{StaticResource DisplayFont}" FontSize="58" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Text="{Binding Time}" />
                         </DockPanel>
-                    </Border>
-                    <Grid DockPanel.Dock="Top" Height="96" Margin="0,12">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <Button Style="{StaticResource Tile}" Padding="8,0" Command="{Binding OpenWeatherCommand}" AutomationProperties.Name="Previsão do tempo">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="40">
-                                    <w:WeatherIcon Width="36" Height="36" Margin="0,0,8,0" Sky="{Binding Sky}" IsDay="{Binding IsDay}" Ink="{DynamicResource MenuInk}" Accent="{DynamicResource Warn}" Visibility="{Binding HasSky, Converter={StaticResource Show}}" />
-                                    <TextBlock Text="{Binding Weather}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Head}"><Style.Triggers><DataTrigger Binding="{Binding HasWeather}" Value="True"><Setter Property="FontSize" Value="24" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
-                                </StackPanel>
-                                <TextBlock Style="{StaticResource Small}" FontSize="12" Margin="0,6,0,0" TextAlignment="Center" Text="{Binding City}" />
-                            </StackPanel>
-                        </Button>
-                        <Button Grid.Column="2" Style="{StaticResource Tile}" Padding="8,0" Command="{Binding OpenAppCommand}" AutomationProperties.Name="Abrir o T9Boost">
-                            <StackPanel>
-                                <Image Source="/Assets/logo.png" Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality" />
-                                <TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,6,0,0" TextAlignment="Center" Text="T9Boost" />
-                            </StackPanel>
-                        </Button>
                     </Grid>
-                    <Border Style="{StaticResource Box}" Padding="14,16">
+                    <Button x:Name="Forecast" DockPanel.Dock="Top" Height="238" Margin="0,12" Style="{StaticResource Tile}" Padding="14,12" Command="{Binding OpenWeatherCommand}" AutomationProperties.Name="Previsão do tempo">
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Head}" FontSize="13.5" TextTrimming="CharacterEllipsis" Text="{Binding City}" />
+                                <DockPanel Height="50" Margin="0,4,0,0">
+                                    <w:WeatherIcon Width="42" Height="42" Margin="0,0,10,0" Sky="{Binding Sky}" IsDay="{Binding IsDay}" Ink="{DynamicResource MenuInk}" Accent="{DynamicResource Warn}" Visibility="{Binding HasSky, Converter={StaticResource Show}}" />
+                                    <TextBlock Style="{StaticResource Head}" FontSize="32" FontWeight="Normal" Margin="0,0,10,0" Text="{Binding Weather}" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource Small}" Foreground="{DynamicResource MenuInk}" TextWrapping="Wrap" MaxHeight="32" Text="{Binding Condition}" />
+                                        <TextBlock Style="{StaticResource Small}" FontSize="11" Text="{Binding Range}" Visibility="{Binding Range, Converter={StaticResource Show}}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <DockPanel Height="20" Margin="0,6,0,0" Visibility="{Binding Notice, Converter={StaticResource Show}}">
+                                    <TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" Text="&#xE7BA;">
+                                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Warn}" /><Style.Triggers><DataTrigger Binding="{Binding IsAlert}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Bad}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Style="{StaticResource Label}" FontWeight="SemiBold" Text="{Binding Notice}" />
+                                </DockPanel>
+                            </StackPanel>
+                            <ItemsControl x:Name="Hours" VerticalAlignment="Bottom" Margin="-4,126,-4,0" ItemsSource="{Binding Hours}" ItemTemplate="{StaticResource HourCell}" ItemsPanel="{StaticResource Five}" />
+                            <StackPanel Margin="0,128,0,0" Visibility="{Binding NeedsCity, Converter={StaticResource Show}}">
+                                <TextBlock Style="{StaticResource Small}" FontSize="12" TextWrapping="Wrap" Text="Diga qual é a sua cidade para ver as próximas horas." />
+                                <Button Style="{StaticResource Tile}" HorizontalAlignment="Left" Margin="0,10,0,0" Padding="14,6" Content="Escolher cidade" Command="{Binding ChooseCityCommand}" />
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                    <Border x:Name="Calendar" Style="{StaticResource Box}" Padding="12,10">
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Head}" Margin="6,0,0,10" Text="{Binding Month}" />
-                            <UniformGrid DockPanel.Dock="Top" Columns="7" Margin="0,0,0,4">
-                                <TextBlock Style="{StaticResource Small}" TextAlignment="Center" Text="S" /><TextBlock Style="{StaticResource Small}" TextAlignment="Center" Text="T" /><TextBlock Style="{StaticResource Small}" TextAlignment="Center" Text="Q" /><TextBlock Style="{StaticResource Small}" TextAlignment="Center" Text="Q" /><TextBlock Style="{StaticResource Small}" TextAlignment="Center" Text="S" /><TextBlock Style="{StaticResource Small}" TextAlignment="Center" Text="S" /><TextBlock Style="{StaticResource Small}" TextAlignment="Center" Text="D" />
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Head}" FontSize="12.5" Margin="8,0,0,5" Text="{Binding Month}" />
+                            <UniformGrid DockPanel.Dock="Top" Columns="7" Margin="0,0,0,2">
+                                <TextBlock Style="{StaticResource Small}" FontSize="10.5" TextAlignment="Center" Text="S" /><TextBlock Style="{StaticResource Small}" FontSize="10.5" TextAlignment="Center" Text="T" /><TextBlock Style="{StaticResource Small}" FontSize="10.5" TextAlignment="Center" Text="Q" /><TextBlock Style="{StaticResource Small}" FontSize="10.5" TextAlignment="Center" Text="Q" /><TextBlock Style="{StaticResource Small}" FontSize="10.5" TextAlignment="Center" Text="S" /><TextBlock Style="{StaticResource Small}" FontSize="10.5" TextAlignment="Center" Text="S" /><TextBlock Style="{StaticResource Small}" FontSize="10.5" TextAlignment="Center" Text="D" />
                             </UniformGrid>
                             <ItemsControl ItemsSource="{Binding Days}">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate><DataTemplate>
-                                    <Grid><Ellipse x:Name="Today" Width="30" Height="30" Fill="{DynamicResource Accent}" Visibility="Hidden" /><TextBlock x:Name="Day" Style="{StaticResource Label}" HorizontalAlignment="Center" Text="{Binding Text}" /></Grid>
+                                    <Grid><Ellipse x:Name="Today" Width="21" Height="21" Fill="{DynamicResource Accent}" Visibility="Hidden" /><TextBlock x:Name="Day" Style="{StaticResource Label}" FontSize="11.5" HorizontalAlignment="Center" Text="{Binding Text}" /></Grid>
                                     <DataTemplate.Triggers><DataTrigger Binding="{Binding IsToday}" Value="True"><Setter TargetName="Today" Property="Visibility" Value="Visible" /><Setter TargetName="Day" Property="FontWeight" Value="Bold" /><Setter TargetName="Day" Property="Foreground" Value="White" /></DataTrigger></DataTemplate.Triggers>
                                 </DataTemplate></ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </DockPanel>
                     </Border>
                 </DockPanel>
-                <DockPanel Grid.Column="1" Margin="18,0">
+                <DockPanel Grid.Column="1" Margin="14,0">
                     <TextBox x:Name="Search" DockPanel.Dock="Top" Margin="4,0" Style="{StaticResource SearchBox}" />
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -317,23 +361,26 @@
                             <Grid><TextBlock Style="{StaticResource Head}" Text="Fixados" Visibility="{Binding IsHome, Converter={StaticResource Show}}" /><TextBlock Style="{StaticResource Head}" Text="{Binding ListText}" Visibility="{Binding IsListing, Converter={StaticResource Show}}" /></Grid>
                         </DockPanel>
                         <Grid Grid.Row="1">
-                            <ScrollViewer Style="{StaticResource Area}" VerticalScrollBarVisibility="Hidden" Visibility="{Binding IsHome, Converter={StaticResource Show}}"><ItemsControl ItemsSource="{Binding PanelPins}" ItemTemplate="{StaticResource BoxTile}" ItemsPanel="{StaticResource Four}" /></ScrollViewer>
+                            <ScrollViewer x:Name="FixedArea" Background="Transparent" Style="{StaticResource Area}" VerticalScrollBarVisibility="Hidden" Visibility="{Binding IsHome, Converter={StaticResource Show}}"><ItemsControl x:Name="Fixed" ItemsSource="{Binding PanelPins}" ItemTemplate="{StaticResource PanelTile}" ItemsPanel="{StaticResource Four}" /></ScrollViewer>
                             <ListBox Style="{StaticResource Rows}" Visibility="{Binding IsListing, Converter={StaticResource Show}}" />
                         </Grid>
-                        <!-- Jogos: uma coluna separada, com o último jogado em cima -->
-                        <Border Grid.Column="1" Grid.RowSpan="2" Width="122" Margin="8,12,0,0" Padding="7,0,0,0" BorderBrush="{DynamicResource MenuLine}" BorderThickness="1,0,0,0" Visibility="{Binding IsHome, Converter={StaticResource Show}}">
+                        <!-- Jogos: só os que o usuário escolheu, em uma área própria -->
+                        <Border x:Name="PlayedArea" Grid.Column="1" Grid.RowSpan="2" Width="114" Margin="8,10,0,0" Padding="2,0,2,2" CornerRadius="16" Background="{DynamicResource MenuPlay}" Visibility="{Binding IsHome, Converter={StaticResource Show}}">
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Head}" Height="34" Padding="0,7,0,0" Margin="4,0,0,6" Text="Jogos" />
+                                <DockPanel DockPanel.Dock="Top" Height="36" Margin="10,2,6,4">
+                                    <Button x:Name="AddGame" DockPanel.Dock="Right" Style="{StaticResource Round}" Background="Transparent" Width="26" Height="26" FontSize="12" Content="&#xE710;" AutomationProperties.Name="Adicionar jogo" />
+                                    <TextBlock Style="{StaticResource Head}" Text="Jogos" />
+                                </DockPanel>
                                 <Grid>
-                                    <ScrollViewer Style="{StaticResource Area}" VerticalScrollBarVisibility="Hidden"><ItemsControl ItemsSource="{Binding Games}" ItemTemplate="{StaticResource GameTile}" /></ScrollViewer>
-                                    <TextBlock Style="{StaticResource Empty}" Margin="6,30" FontSize="12" Text="Os jogos que você abrir aparecem aqui." Visibility="{Binding HasNoGames, Converter={StaticResource Show}}" />
+                                    <ScrollViewer Style="{StaticResource Area}" VerticalScrollBarVisibility="Hidden"><ItemsControl x:Name="Played" ItemsSource="{Binding Games}" ItemTemplate="{StaticResource GameTile}" /></ScrollViewer>
+                                    <TextBlock Style="{StaticResource Empty}" Margin="8,24" FontSize="12" VerticalAlignment="Top" IsHitTestVisible="False" Text="Arraste um jogo para cá ou clique no +." Visibility="{Binding HasNoGames, Converter={StaticResource Show}}" />
                                 </Grid>
                             </DockPanel>
                         </Border>
                     </Grid>
                 </DockPanel>
                 <DockPanel Grid.Column="2">
-                    <Border DockPanel.Dock="Top" Height="272" Style="{StaticResource Box}" Padding="20,18">
+                    <Border DockPanel.Dock="Top" Height="296" Style="{StaticResource Box}" Padding="16,18">
                         <DockPanel>
                             <UniformGrid DockPanel.Dock="Bottom" Columns="3" Width="180" Margin="0,10,0,0" IsEnabled="{Binding HasSong}">
                                 <Button Style="{StaticResource Round}" Background="Transparent" Content="&#xE892;" Command="{Binding MediaCommand}" CommandParameter="Previous" AutomationProperties.Name="Anterior" />
@@ -348,18 +395,25 @@
                             </Grid>
                             <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Small}" TextAlignment="Center" Margin="0,2,0,0" Text="{Binding Artist}" />
                             <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Head}" TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,10,0,0" Text="{Binding Song}" />
-                            <Border Width="112" Height="112" CornerRadius="14" Background="{DynamicResource MenuTile}">
+                            <Border Width="128" Height="128" CornerRadius="14" Background="{DynamicResource MenuTile}">
                                 <Grid><TextBlock Style="{StaticResource Symbol}" FontSize="34" Text="&#xE8D6;" /><Border CornerRadius="14" Background="{Binding SongCover}" /></Grid>
                             </Border>
                         </DockPanel>
                     </Border>
-                    <Border DockPanel.Dock="Top" Height="166" Margin="0,12" Style="{StaticResource Box}">
-                        <UniformGrid Columns="2" VerticalAlignment="Center">
-                            <StackPanel><Grid><c:RingGauge Width="90" Height="90" Thickness="9" Track="{DynamicResource MenuTileHover}" Stroke="{DynamicResource Accent}" Value="{Binding Cpu}" /><TextBlock Style="{StaticResource Head}" FontSize="18" HorizontalAlignment="Center" Text="{Binding CpuText}" /></Grid><TextBlock Style="{StaticResource Small}" FontSize="12.5" TextAlignment="Center" Margin="0,8,0,0" Text="CPU" /></StackPanel>
-                            <StackPanel><Grid><c:RingGauge Width="90" Height="90" Thickness="9" Track="{DynamicResource MenuTileHover}" Stroke="{DynamicResource Accent}" Value="{Binding Memory}" /><TextBlock Style="{StaticResource Head}" FontSize="18" HorizontalAlignment="Center" Text="{Binding MemoryText}" /></Grid><TextBlock Style="{StaticResource Small}" FontSize="12.5" TextAlignment="Center" Margin="0,8,0,0" Text="RAM" /></StackPanel>
+                    <Border x:Name="Gauges" DockPanel.Dock="Top" Height="138" Margin="0,12" Style="{StaticResource Box}" Padding="6,0">
+                        <UniformGrid Columns="3" VerticalAlignment="Center">
+                            <StackPanel><Grid><c:RingGauge Width="56" Height="56" Thickness="6" Track="{DynamicResource MenuTileHover}" Stroke="{DynamicResource Accent}" Value="{Binding Cpu}" /><TextBlock Style="{StaticResource Head}" FontSize="13" HorizontalAlignment="Center" Text="{Binding CpuText}" /></Grid><TextBlock Style="{StaticResource Label}" FontSize="12" FontWeight="SemiBold" TextAlignment="Center" Margin="0,8,0,0" Text="CPU" /><TextBlock Style="{StaticResource Small}" TextAlignment="Center" Margin="0,2,0,0" Text="{Binding CpuHeat}" /></StackPanel>
+                            <StackPanel><Grid><c:RingGauge Width="56" Height="56" Thickness="6" Track="{DynamicResource MenuTileHover}" Stroke="{DynamicResource Accent}" Value="{Binding Gpu}" /><TextBlock Style="{StaticResource Head}" FontSize="13" HorizontalAlignment="Center" Text="{Binding GpuText}" /></Grid><TextBlock Style="{StaticResource Label}" FontSize="12" FontWeight="SemiBold" TextAlignment="Center" Margin="0,8,0,0" Text="GPU" /><TextBlock Style="{StaticResource Small}" TextAlignment="Center" Margin="0,2,0,0" Text="{Binding GpuHeat}" /></StackPanel>
+                            <StackPanel><Grid><c:RingGauge Width="56" Height="56" Thickness="6" Track="{DynamicResource MenuTileHover}" Stroke="{DynamicResource Accent}" Value="{Binding Memory}" /><TextBlock Style="{StaticResource Head}" FontSize="13" HorizontalAlignment="Center" Text="{Binding MemoryText}" /></Grid><TextBlock Style="{StaticResource Label}" FontSize="12" FontWeight="SemiBold" TextAlignment="Center" Margin="0,8,0,0" Text="RAM" /><TextBlock Style="{StaticResource Small}" TextAlignment="Center" Margin="0,2,0,0" Text="{Binding MemoryUse}" /></StackPanel>
                         </UniformGrid>
                     </Border>
-                    <Border Style="{StaticResource Box}" Padding="14,0"><ContentPresenter VerticalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource Footer}" /></Border>
+                    <Border x:Name="User" DockPanel.Dock="Bottom" Height="56" Margin="0,12,0,0" Style="{StaticResource Box}" Padding="6,0,8,0"><ContentPresenter VerticalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource SmallFooter}" /></Border>
+                    <Button Style="{StaticResource Tile}" Height="Auto" Command="{Binding OpenAppCommand}" AutomationProperties.Name="Abrir o T9Boost">
+                        <StackPanel>
+                            <Image Source="/Assets/logo.png" Width="42" Height="42" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,8,0,0" TextAlignment="Center" Text="T9Boost" />
+                        </StackPanel>
+                    </Button>
                 </DockPanel>
             </Grid>
         </Border>

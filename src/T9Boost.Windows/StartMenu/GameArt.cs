@@ -29,14 +29,44 @@ public static class GameArt
         }
     }
 
-    /// <summary>O maior executável, fora os de instalação e de proteção: é o que desenha o jogo em quase todos.</summary>
+    /// <summary>
+    /// De onde sai o ícone oficial: o arquivo que a Steam usa no atalho do jogo, anotado por ela na lista de programas instalados; depois, o
+    /// executável conhecido do jogo e, por fim, o maior da pasta.
+    /// </summary>
+    public static string? IconSource(InstalledGame game)
+    {
+        if (game.Launcher == "Steam" && game.Id.All(char.IsAsciiDigit) && StoreIcon(game.Id) is { } icon) return icon;
+        return Executable(game);
+    }
+
+    private static string? StoreIcon(string id)
+    {
+        try
+        {
+            foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            {
+                using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+                using var key = machine.OpenSubKey($@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Steam App {id}");
+                if ((key?.GetValue("DisplayIcon") as string)?.Trim('"') is { Length: > 0 } file && Path.IsPathFullyQualified(file) && !file.StartsWith(@"\\", StringComparison.Ordinal) && Path.GetExtension(file).ToUpperInvariant() is ".ICO" or ".EXE" && File.Exists(file)) return file;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // Sem a anotação da Steam, vale o executável.
+        }
+
+        return null;
+    }
+
+    /// <summary>O executável conhecido do jogo ou o maior, fora os de instalação e de proteção: é o que desenha o jogo em quase todos.</summary>
     public static string? Executable(InstalledGame game)
     {
         try
         {
             if (!Directory.Exists(game.Directory)) return null;
             var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System };
-            return new DirectoryInfo(game.Directory).EnumerateFiles("*.exe", options).Where(f => PathGuard.IsInside(f.FullName, game.Directory) && !NotTheGame.Any(n => f.Name.Contains(n, StringComparison.OrdinalIgnoreCase))).MaxBy(f => f.Length)?.FullName;
+            return new DirectoryInfo(game.Directory).EnumerateFiles("*.exe", options)
+                .Where(f => PathGuard.IsInside(f.FullName, game.Directory) && !NotTheGame.Any(n => f.Name.Contains(n, StringComparison.OrdinalIgnoreCase))).OrderByDescending(f => KnownGames.Find(f.Name) is not null).ThenByDescending(f => f.Length).FirstOrDefault()?.FullName;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

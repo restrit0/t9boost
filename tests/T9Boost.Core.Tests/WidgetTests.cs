@@ -91,12 +91,70 @@ public sealed class WidgetTests
         Assert.Equal((62, null), (report.Days[0].RainChance, report.Days[1].RainChance));
         Assert.Equal((WeatherSky.Storm, "Tempestade"), OpenMeteo.Describe(report.Days[1].Code));
         var cache = new WeatherCache(new("Campinas", "São Paulo", -22.9, -47.06), report);
+        Assert.Empty(report.Hours); // A resposta não trouxe as horas.
         Assert.Equal(cache.City, OpenMeteo.Deserialize(OpenMeteo.Serialize(cache))!.City);
         Assert.Equal(report.TakenUtc, OpenMeteo.Deserialize(OpenMeteo.Serialize(cache))!.Report.TakenUtc);
         Assert.Null(OpenMeteo.ParseForecast("{\"current\":{\"weather_code\":1}}", now));
         Assert.Null(OpenMeteo.ParseForecast("{\"error\":true}", now));
         Assert.Null(OpenMeteo.Deserialize("{}"));
         Assert.Null(OpenMeteo.Deserialize("x"));
+    }
+
+    private const string Hourly = """
+        {"utc_offset_seconds":-10800,"current":{"temperature_2m":26,"weather_code":2,"is_day":1},
+         "hourly":{"time":["2026-12-27T17:00","2026-12-27T18:00","2026-12-27T19:00","2026-12-27T20:00"],"temperature_2m":[26,25.4,null,24.2],"weather_code":[2,2,3,CODE],"precipitation_probability":[12,null,13,RAIN],"is_day":[1,1,0,0]}}
+        """;
+
+    [Fact]
+    public void As_proximas_horas_seguem_o_relogio_da_cidade()
+    {
+        var now = new DateTime(2026, 12, 27, 20, 41, 0, DateTimeKind.Utc); // 17:41 em Brasília.
+        var report = OpenMeteo.ParseForecast(Hourly.Replace("CODE", "3", StringComparison.Ordinal).Replace("RAIN", "10", StringComparison.Ordinal), now)!;
+        Assert.Equal(new DateTime(2026, 12, 27, 20, 0, 0, DateTimeKind.Utc), report.Hours[0].Utc);
+        // A hora que já começou sai, e a que veio sem temperatura não é inventada.
+        Assert.Equal([(18, 25.4, (int?)null, true), (20, 24.2, 10, false)], WeatherOutlook.Next(report, now, 5).Select(h => (h.Hour, h.Temperature, h.RainChance, h.IsDay)));
+        Assert.Null(WeatherOutlook.Notice(report, now));
+        Assert.Equal(report.Hours, OpenMeteo.Deserialize(OpenMeteo.Serialize(new(new("Osasco", "", 0, 0), report)))!.Report.Hours);
+        Assert.Contains("&forecast_hours=24&", OpenMeteo.Forecast(new("Osasco", "", 0, 0)).Query, StringComparison.Ordinal);
+        Assert.Null(OpenMeteo.Deserialize("""{"City":{"Name":"Osasco","Region":"","Latitude":0,"Longitude":0},"Report":{"Temperature":20,"Code":1,"Days":[]}}""")); // Gravada antes das horas.
+    }
+
+    [Theory]
+    [InlineData("95", "90", 26, "Tempestade às 20h")]
+    [InlineData("61", "70", 26, "Chuva às 20h")]
+    [InlineData("61", "59", 26, null)]
+    [InlineData("3", "10", 35.2, "Calor forte, até 35°")]
+    public void O_aviso_da_previsao_so_aparece_quando_ha_motivo(string code, string rain, double degrees, string? expected)
+    {
+        var now = new DateTime(2026, 12, 27, 20, 41, 0, DateTimeKind.Utc);
+        var report = OpenMeteo.ParseForecast(Hourly.Replace("CODE", code, StringComparison.Ordinal).Replace("RAIN", rain, StringComparison.Ordinal), now)! with { Temperature = degrees };
+        Assert.Equal(expected, WeatherOutlook.Notice(report, now)?.Text);
+        Assert.NotEqual(true, WeatherOutlook.Notice(report, now)?.IsAlert); // Uma conta nossa nunca é apresentada como alerta oficial.
+    }
+
+    [Fact]
+    public void O_ceu_e_pintado_por_inteiro_e_as_camadas_emendam()
+    {
+        const int width = 96, height = 60;
+        foreach (var sky in Enum.GetValues<WeatherSky>())
+            foreach (var isDay in new[] { true, false })
+            {
+                var back = SkyPainter.Backdrop(width, height, sky, isDay);
+                Assert.True(back.Where((_, i) => i % 4 == 3).All(a => a == 255));
+                foreach (var layer in new[] { SkyPainter.Clouds(width, height, sky, isDay), SkyPainter.Falling(width, height, sky) })
+                    for (var i = 0; i < layer.Length; i += 4) Assert.True(Math.Max(layer[i], Math.Max(layer[i + 1], layer[i + 2])) <= layer[i + 3]);
+                var clouds = SkyPainter.Clouds(width, height, sky, isDay);
+                Assert.Equal(SkyPainter.HasClouds(sky), clouds.Any(b => b != 0));
+                // A emenda não salta mais do que dois pontos vizinhos quaisquer.
+                int Step(int a, int b) => Enumerable.Range(0, height).Sum(y => Math.Abs(clouds[(((y * width) + a) * 4) + 3] - clouds[(((y * width) + b) * 4) + 3]));
+                Assert.True(Step(width - 1, 0) <= Enumerable.Range(0, width - 1).Max(x => Step(x, x + 1)) + height, $"{sky}");
+                Assert.Equal(SkyPainter.Falls(sky), SkyPainter.Falling(width, height, sky).Any(b => b != 0));
+            }
+
+        // O sol não estoura a conta da cor.
+        var clear = SkyPainter.Backdrop(width, height, WeatherSky.Clear, true);
+        var sun = (((int)(height * 0.16) * width) + (int)(width * 0.86)) * 4;
+        Assert.True(clear[sun] > 200 && clear[sun + 1] > 220 && clear[sun + 2] > 230);
     }
 
     [Fact]

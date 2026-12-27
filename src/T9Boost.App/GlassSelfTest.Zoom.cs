@@ -94,10 +94,10 @@ internal sealed partial class GlassSelfTest
                 continue;
             }
 
-            // Entre um ícone e outro só haveria o quadro cinza do botão. No zoom máximo o próprio ícone chega ali.
-            var frame = Math.Max(before.Drift(after, new((before.Width / 2) - 20, before.Height - height + 6, 2, height - 12)), before.Drift(after, new((before.Width / 2) + 18, before.Height - height + 6, 2, height - 12)));
-            _measures[name + "_quadro"] = $"diferença média de {frame} em 255 ao lado do ícone";
-            if (dock.Zoom < maximum) Check(frame < 2, $"{name}: nenhum quadro aparece atrás do ícone ({frame})");
+            // Logo abaixo do ícone, que cresce para cima, só haveria o quadro cinza do botão.
+            var frame = before.Drift(after, new((before.Width / 2) - 16, before.Height - (int)(bar.Bottom - rest.Bottom) - 10, 32, 4));
+            _measures[name + "_quadro"] = $"diferença média de {frame} em 255 logo abaixo do ícone";
+            Check(frame < 2, $"{name}: nenhum quadro aparece atrás do ícone ({frame})");
             if (dock.Zoom == maximum) Check(risen > 60, $"{name}: o ícone passa por cima da janela maximizada ({risen}% da faixa)");
             await StillAsync($"{name}: programa", Button, bar.Top, bar.Bottom).ConfigureAwait(false);
             foreach (var id in targets)
