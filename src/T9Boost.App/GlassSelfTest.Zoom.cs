@@ -47,6 +47,7 @@ internal sealed partial class GlassSelfTest
             WindowInterop.GetWindowRect(FindWindow("Shell_TrayWnd", null), out var bar);
             var targets = Elements().Select(e => (Id: e.Current.AutomationId, Area: e.Current.BoundingRectangle)).Where(e => e.Id is "StartButton" or "WidgetsButton").ToList();
             var (rest, height) = (Button(), bar.Bottom - bar.Top);
+            var scene = Scene(rest, bar.Top);
             var before = Around(rest, bar.Top, bar.Bottom);
             await HoverAsync(rest).ConfigureAwait(false);
             var after = Around(rest, bar.Top, bar.Bottom);
@@ -77,6 +78,20 @@ internal sealed partial class GlassSelfTest
 
             await ConsumptionAsync(name, rest).ConfigureAwait(false);
             var back = before.Changed(Around(rest, bar.Top, bar.Bottom), new(0, 0, before.Width, before.Height));
+            // Outro programa da máquina pode abrir uma janela atrás da barra no meio da medida. Só então ela é refeita; com a mesma cena, vale a primeira.
+            for (var i = 2; i <= 5 && Scene(rest, bar.Top) is var now && now != scene; i++)
+            {
+                await SettledAsync().ConfigureAwait(false);
+                rest = Button();
+                scene = Scene(rest, bar.Top);
+                before = Around(rest, bar.Top, bar.Bottom);
+                await HoverAsync(rest).ConfigureAwait(false);
+                await LeaveAsync().ConfigureAwait(false);
+                await Task.Delay(2000).ConfigureAwait(false);
+                back = before.Changed(Around(rest, bar.Top, bar.Bottom), new(0, 0, before.Width, before.Height));
+                _measures[$"{name}_volta_tentativa_{i}"] = $"{back} pontos; a cena era {now}";
+            }
+
             Check(back < moved / 10, $"{name}: ao sair, a barra volta a ser a de antes ({back} de {moved} pontos)");
         }
 
@@ -123,6 +138,10 @@ internal sealed partial class GlassSelfTest
         window.Topmost = false;
         return window;
     });
+
+    /// <summary>O que a barra mostra e as janelas logo acima dela. A janela do zoom não recebe cliques e por isso nunca aparece aqui: um resto dela não passa por mudança de cena.</summary>
+    private static string Scene(Rect button, int top) => $"{Button()} {string.Join(",", Buttons().Order(StringComparer.Ordinal))} "
+        + string.Join(",", from x in Enumerable.Range(-4, 9) from y in new[] { 5, 30, 55 } select GetAncestor(WindowFromPoint(new() { X = Math.Max(0, (int)(button.Left + (button.Width / 2)) + (x * 30)), Y = top - y }), 2));
 
     /// <summary>O botão e os vizinhos, da base da barra até bem acima dela.</summary>
     private static Picture Around(Rect button, int top, int bottom) => Capture(Math.Max(0, (int)(button.Left + (button.Width / 2)) - 130), top - 60, 260, bottom - top + 60);
