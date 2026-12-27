@@ -93,19 +93,13 @@ $convite = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagemen
 [void](New-Item $convite -Force)
 New-ItemProperty $convite -Name ScoobeSystemSettingEnabled -Value 0 -PropertyType DWord -Force | Out-Null
 foreach ($nome in 'WWAHost', 'UserOOBEBroker', 'CloudExperienceHostBroker', 'WebExperienceHostApp') { Get-Process $nome -ErrorAction SilentlyContinue | Stop-Process -Force }
-# O wsl.exe desta máquina abre sozinho um terminal pedindo atualização, que cobre a tela e empurra a barra no meio das medições. Fica registrado quem o abriu.
-$vigia = Start-ThreadJob {
-    while ($true) {
-        foreach ($wsl in Get-Process wsl -ErrorAction SilentlyContinue) {
-            $inicio = $wsl.StartTime.AddSeconds(-1)
-            $dados = Get-CimInstance Win32_Process -Filter "ProcessId=$($wsl.Id)"; $pai = Get-CimInstance Win32_Process -Filter "ProcessId=$($dados.ParentProcessId)"
-            "wsl às $(Get-Date -Format HH:mm:ss): $($dados.CommandLine) aberto por $($pai.Name) $($pai.CommandLine)"
-            $wsl | Stop-Process -Force -ErrorAction SilentlyContinue
-            # Só o terminal aberto junto com ele: o da execução dos testes é mais antigo.
-            Start-Sleep 1; Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge $inicio } | Stop-Process -Force -ErrorAction SilentlyContinue
-        }
-        Start-Sleep -Milliseconds 400
-    }
+# O agente do GitHub chama o wsl.exe a cada 30 segundos. Sem o WSL instalado, ele abre um terminal pedindo atualização, que cobre a tela e empurra a barra no
+# meio das medições. Só nesta máquina descartável, no lugar dele roda um programa do Windows que termina na hora, sem janela.
+if ($arm) {
+    $wsl = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'
+    [void](New-Item $wsl -Force); New-ItemProperty $wsl -Name Debugger -Value "$env:SystemRoot\System32\systray.exe" -Force | Out-Null
+    foreach ($aberto in Get-Process wsl -ErrorAction SilentlyContinue) { $aberto | Stop-Process -Force -ErrorAction SilentlyContinue }
+    Start-Sleep 1; Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -match 'wsl' | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 # Sem placa de vídeo, o Windows troca os materiais por cor sólida. Só nesta máquina, para as fotos mostrarem o efeito.
 New-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\DWM' -Name ForceEffectMode -Value 2 -PropertyType DWord -Force | Out-Null
@@ -128,7 +122,7 @@ $menu = Start-Process "$programa\T9Boost.exe" -ArgumentList '--autoteste-menu', 
 if (-not $menu.WaitForExit(600000)) { $menu.Kill(); 'O autoteste do menu não terminou.' }
 "== menu Iniciar, código $($menu.ExitCode)"
 # Um terminal que abra no meio mexe na barra. A origem dele fica no registro: não pode ser o T9Boost.
-"T9Boost do teste: $($menu.Id)"; Receive-Job $vigia -ErrorAction SilentlyContinue; Get-CimInstance Win32_Process | Where-Object Name -match '^(WindowsTerminal|OpenConsole|conhost|cmd|powershell|pwsh|wsl)' | Sort-Object CreationDate | ForEach-Object { "console: $($_.CreationDate.ToString('HH:mm:ss')) $($_.ProcessId) de $($_.ParentProcessId) $($_.CommandLine)" }
+"T9Boost do teste: $($menu.Id)"; Get-CimInstance Win32_Process | Where-Object Name -match '^(WindowsTerminal|OpenConsole|conhost|cmd|powershell|pwsh|wsl)' | Sort-Object CreationDate | ForEach-Object { "console: $($_.CreationDate.ToString('HH:mm:ss')) $($_.ProcessId) de $($_.ParentProcessId) $($_.CommandLine)" }
 Get-Content "$saida\menu\resultado.json" -ErrorAction SilentlyContinue
 if ($menu.ExitCode -ne 0) { $falhas += 'menu Iniciar'; Get-Content C:\t9-glass-menu\logs\* -Tail 60 -ErrorAction SilentlyContinue }
 Get-ChildItem "$saida\menu\*.jpg" -ErrorAction SilentlyContinue | ForEach-Object { Move-Item $_ "$saida\menu-$($_.Name)" -Force }
@@ -136,7 +130,6 @@ Remove-Item $jogos -Recurse
 
 # Primeiro e sozinha: é curta e recarrega o Explorador. Reprovada, não há por que esperar o ciclo inteiro.
 Etapa 'icones' 'C:\t9-glass-icones' 720
-Receive-Job $vigia -ErrorAction SilentlyContinue
 if ($falhas) { Get-Content C:\t9-glass-*\logs\* -Tail 40 -ErrorAction SilentlyContinue; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object Message; MostrarFotos; throw 'Ícones ou zoom da barra reprovados.' }
 Etapa 'completo' 'C:\t9-glass-dados' 1500
 
