@@ -1,5 +1,5 @@
 <#
-Autoteste da interface publicada, inteiro ou só um grupo de SelfTest.Steps. Muda a resolução e o Gerenciador de Janelas.
+Autoteste da interface publicada, inteiro ou só alguns grupos de SelfTest.Steps, separados por vírgula. Muda a resolução e o Gerenciador de Janelas.
 Use somente em máquinas descartáveis, como as do GitHub Actions.
 #>
 param([Parameter(Mandatory)] [string] $Publicado, [Parameter(Mandatory)] [string] $Jogo, [string] $Grupo, [switch] $MostrarFotos)

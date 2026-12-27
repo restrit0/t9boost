@@ -82,9 +82,10 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
                 return;
             }
 
-            if (group is not null && Steps.All(s => s.Group != group)) throw new ArgumentException("Grupo de testes desconhecido: " + group);
+            var groups = group?.Split(',');
+            if (groups?.FirstOrDefault(g => g.Length == 0 || Steps.All(s => s.Group != g)) is { } unknown) throw new ArgumentException("Grupo de testes desconhecido: " + unknown);
             Resize(1440, 900);
-            foreach (var step in Steps.Where(s => group is null || s.Group == group || s.Group.Length == 0))
+            foreach (var step in Steps.Where(s => groups is null || groups.Contains(s.Group) || s.Group.Length == 0))
             {
                 Step(step.Name);
                 var clock = Stopwatch.StartNew();

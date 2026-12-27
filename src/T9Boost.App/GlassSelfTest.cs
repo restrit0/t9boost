@@ -40,9 +40,11 @@ internal sealed partial class GlassSelfTest(string output)
             _manager = Create();
             switch (stage)
             {
-                case "completo": await CycleAsync(looks: true, life: true).ConfigureAwait(false); break;
-                case "aparencia": await CycleAsync(looks: true, life: false).ConfigureAwait(false); break;
-                case "ciclo": await CycleAsync(looks: false, life: true).ConfigureAwait(false); break;
+                case "completo": await CycleAsync(CyclePart.All).ConfigureAwait(false); break;
+                case "aparencia": await CycleAsync(CyclePart.Looks).ConfigureAwait(false); break;
+                case "vidro": await CycleAsync(CyclePart.Surfaces).ConfigureAwait(false); break;
+                case "ciclo": await CycleAsync(CyclePart.Life).ConfigureAwait(false); break;
+                case "niveis": await CycleAsync(CyclePart.Levels).ConfigureAwait(false); break;
                 case "usuario": await PrepareAsync().ConfigureAwait(false); break;
                 case "icones" or "pastas" or "zoom":
                     if (stage != "zoom") await TimedAsync("ícones das pastas", FolderIconsAsync).ConfigureAwait(false);
@@ -81,18 +83,32 @@ internal sealed partial class GlassSelfTest(string output)
         _measures[$"duracao_{name.Replace(' ', '_')}_s"] = (int)clock.Elapsed.TotalSeconds;
     }
 
-    /// <summary>
-    /// Instala, usa, desliga e remove. As duas metades rodam juntas ou cada uma em uma máquina: <paramref name="looks"/> mede temas, formas da barra,
-    /// pastas e painel; <paramref name="life"/>, falhas de instalação, níveis, componentes, jogo, religação, quedas e incompatibilidade.
-    /// </summary>
-    private async Task CycleAsync(bool looks, bool life)
+    [Flags]
+    private enum CyclePart
+    {
+        /// <summary>Tema escuro e formas da barra.</summary>
+        Looks = 1,
+
+        /// <summary>Janelas de pastas e painel com o fundo da barra.</summary>
+        Surfaces = 2,
+
+        /// <summary>Instalação que falha, um componente por vez, jogo, religação e queda do Explorador.</summary>
+        Life = 4,
+
+        /// <summary>Consumo de cada nível, ligar e desligar seguidamente e módulo incompatível.</summary>
+        Levels = 8,
+        All = Looks | Surfaces | Life | Levels,
+    }
+
+    /// <summary>Instala, usa, desliga e remove. As partes do meio rodam juntas ou cada uma em uma máquina.</summary>
+    private async Task CycleAsync(CyclePart parts)
     {
         var original = WindowsInterface.Transparency;
         WindowsInterface.Transparency = 0;
         var explorer = WindowsInterface.ExplorerProcess;
         var height = TaskbarHeight();
         await CheckClickAsync("barra original").ConfigureAwait(false);
-        if (life) await TimedAsync("instalação que falha", FailedInstallAsync).ConfigureAwait(false);
+        if (parts.HasFlag(CyclePart.Life)) await TimedAsync("instalação que falha", FailedInstallAsync).ConfigureAwait(false);
 
         var clock = Stopwatch.StartNew();
         var reading = await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false);
@@ -106,31 +122,35 @@ internal sealed partial class GlassSelfTest(string output)
         CheckReach();
         CheckDock(reading, _settings.Dock);
         await PhotoAsync("leve").ConfigureAwait(false);
-        if (life) await TimedAsync("níveis", LevelsAsync).ConfigureAwait(false);
-        if (looks)
+        if (parts.HasFlag(CyclePart.Levels)) await TimedAsync("níveis", LevelsAsync).ConfigureAwait(false);
+        if (parts.HasFlag(CyclePart.Looks))
         {
             await TimedAsync("tema", ThemeAsync).ConfigureAwait(false);
             await TimedAsync("formas da barra", DockAsync).ConfigureAwait(false);
+        }
+
+        if (parts.HasFlag(CyclePart.Surfaces))
+        {
             await TimedAsync("janelas de pastas", FoldersAsync).ConfigureAwait(false);
             await TimedAsync("desfoque do painel", PanelBlurAsync).ConfigureAwait(false);
             await TimedAsync("painel igual à barra", PanelMatchAsync).ConfigureAwait(false);
         }
 
-        if (life) await TimedAsync("uso e recuperação", LifeAsync).ConfigureAwait(false);
+        if (parts.HasFlag(CyclePart.Life)) await TimedAsync("uso e recuperação", LifeAsync).ConfigureAwait(false);
 
         await _manager.DisableAsync().ConfigureAwait(false);
         ExpectOriginal("desativar");
         await Task.Delay(1500).ConfigureAwait(false);
         Check(TaskbarHeight() == height, $"a barra volta à altura original: {TaskbarHeight()} de {height}");
         await PhotoAsync("desativado").ConfigureAwait(false);
-        if (looks)
+        if (parts.HasFlag(CyclePart.Surfaces))
         {
             await FollowAsync(_settings).ConfigureAwait(false);
             var folder = await ViewAsync("pastas_desativado").ConfigureAwait(false);
             Check(folder.Through < 0.05 && FolderWindows.Marked().Count == 0, $"as pastas voltam ao fundo do Windows ({folder})");
         }
 
-        if (life) await TimedAsync("ligar e desligar", RepeatAsync).ConfigureAwait(false);
+        if (parts.HasFlag(CyclePart.Levels)) await TimedAsync("ligar e desligar", RepeatAsync).ConfigureAwait(false);
         var clean = await _manager.RemoveAsync().ConfigureAwait(false);
         Check(!_manager.HasOwnComponents && !IsEngineRunning(), clean ? "remove os componentes" : "remove os componentes, com restos em uso para depois");
         _measures["restos_em_uso"] = !clean;

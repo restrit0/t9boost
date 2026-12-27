@@ -155,7 +155,7 @@ def combina(caminho, padroes):
 
 class Regras:
     def __init__(self, dados):
-        self.grupos, self.centrais, self.regras = dados["areas"], dados["centrais"], dados["regras"]
+        self.grupos, self.juntas, self.centrais, self.regras = dados["areas"], dados["juntas"], dados["centrais"], dados["regras"]
         self.todas = [a for grupo in self.grupos.values() for a in grupo]
 
     def de(self, caminho):
@@ -163,6 +163,14 @@ class Regras:
 
     def areas(self, regra):
         return {a for nome in regra.get("areas", []) for a in self.grupos.get(nome, [nome])}
+
+    def maquinas(self, areas):
+        """Uma entrada por máquina, com as partes curtas que a dividem separadas por vírgula."""
+        divisao = {}
+        for area in areas:
+            grupo = next((tuple(j) for j in self.juntas if area in j), (area,))
+            divisao.setdefault(grupo, []).append(area)
+        return [",".join(partes) for partes in divisao.values()]
 
     def critico(self, caminho):
         regra = self.de(caminho)
@@ -245,8 +253,8 @@ def planejar(mudancas, regras, dependencias, minimo="rapido", motivos_minimo=())
     if escolhido == "critico":
         areas = set(regras.todas)
     areas.add("paginas")  # Abrir, percorrer todas as páginas e medir o consumo nunca fica de fora.
-    interface = [a for a in regras.grupos["interface"] if a in areas]
-    windows = [a for a in regras.grupos["windows"] if a in areas]
+    interface = regras.maquinas(a for a in regras.grupos["interface"] if a in areas)
+    windows = regras.maquinas(a for a in regras.grupos["windows"] if a in areas)
     return {
         "nivel": escolhido, "modo": NOMES[escolhido], "interface": interface,
         "glass": [{"maquina": m, "etapa": e} for e in windows for m in MAQUINAS],
@@ -303,7 +311,7 @@ def principal():
             for chave in ("interface", "glass"):
                 f.write(f"{chave}={json.dumps(plano[chave])}\n")
     if resumo := os.environ.get("GITHUB_STEP_SUMMARY"):
-        partes = plano["interface"] + list(dict.fromkeys(g["etapa"] for g in plano["glass"]))
+        partes = ",".join(plano["interface"] + list(dict.fromkeys(g["etapa"] for g in plano["glass"]))).split(",")
         with open(resumo, "a", encoding="utf-8") as f:
             f.write(f"### Modo: {plano['modo']}\n\nComparado com {base or 'nada'}. Partes testadas: {', '.join(partes)}.\n\n" + "".join(f"- {m}\n" for m in plano["motivos"][:20]) + "\n")
     return 0

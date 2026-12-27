@@ -6,7 +6,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 
 | Versão | Situação |
 | --- | --- |
-| 0.1 | `0.1.0-beta.25` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.25) em 27/12/2026; aguarda validação no computador do usuário |
+| 0.1 | `0.1.0-beta.30` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.30) em 27/12/2026; aguarda validação no computador do usuário |
 | 1.0 | Em andamento, por etapas |
 | 2.0 | Planejada |
 | 3.0 | Planejada |
@@ -32,6 +32,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Seis modos para a barra de tarefas e cursor do mouse (beta.15, [detalhes](docs/CURSOR.md))
 - [x] Cinco menus Iniciar com troca em um clique (beta.29, [detalhes](docs/MENU-INICIAR.md))
 - [x] Menus saindo do botão Iniciar, previsão igual à da barra do Windows e coluna de jogos no Painel (beta.30)
+- [x] Fast, Smart e Safe Build: testes conforme o risco, em paralelo, e publicação automática (beta.31, [detalhes](docs/PUBLICACAO.md))
 - [x] Janelas de pastas com a mesma opacidade, desfoque e estilo da barra; macOS Experience retirado a pedido do dono (beta.18; a beta.16 e a beta.17 foram reprovadas na publicação e não saíram; [detalhes](docs/WINDOWS-GLASS.md#janelas-de-pastas))
 
 ## 1.0: central de análise e otimização

@@ -2,6 +2,14 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.31
+
+**Atualizações mais rápidas**
+
+- O T9Boost não muda por fora nesta versão. Mudou o caminho até você: cada atualização agora é compilada uma vez só e testada em **várias máquinas ao mesmo tempo**.
+- O tamanho do teste acompanha o **risco da mudança**. Ajustes de texto e cor saem mais rápido; o que mexe com processador, ventoinhas, limpeza ou instalação continua passando por **todos os testes**.
+- Depois de publicada, a versão anterior precisa **encontrar, baixar e comprovar** a nova. Se não conseguir, a publicação é recolhida.
+
 ## 0.1.0-beta.30
 
 **Menus Iniciar mais suaves**

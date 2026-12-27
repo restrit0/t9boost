@@ -187,7 +187,7 @@ jobs:
 
   windows:
     name: Testes no Windows
-    needs: compilar
+    needs: [plano, compilar]
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
@@ -220,6 +220,17 @@ jobs:
           "T9BOOST_PUBLISH=$env:GITHUB_WORKSPACE\publish" >> $env:GITHUB_ENV
       - name: Testar
         run: ./tests/Testar-Unidades.ps1 -Projeto testes/windows/T9Boost.Windows.Tests.dll
+      # Contas sem administrador: só nas mudanças críticas. Todas as falhas aparecem de uma vez; a execução continua reprovada.
+      - name: Medição de FPS por um usuário comum
+        if: ${{ !cancelled() && needs.plano.outputs.nivel != 'rapido' && needs.plano.outputs.nivel != 'intermediario' }}
+        run: ./tests/instalador/Testar-MedicaoSemAdministrador.ps1 -PresentMon (Resolve-Path publish/PresentMon.exe)
+      - name: Leitor de temperatura sem aviso, por um usuário sem elevação
+        if: ${{ !cancelled() && needs.plano.outputs.nivel != 'rapido' && needs.plano.outputs.nivel != 'intermediario' }}
+        run: |
+          $pawnio = "$env:RUNNER_TEMP\PawnIO_leitor.exe"
+          Invoke-WebRequest https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe -OutFile $pawnio
+          if ((Get-FileHash $pawnio).Hash -ne '1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032') { throw 'O PawnIO baixado não confere com o hash esperado.' }
+          ./tests/instalador/Testar-LeitorSemAviso.ps1 -Publicado (Resolve-Path publish) -Instalador $pawnio
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -227,30 +238,6 @@ jobs:
           path: TestResults
           retention-days: 14
           overwrite: true
-
-  permissoes:
-    name: Contas sem administrador
-    needs: [plano, compilar]
-    if: needs.plano.outputs.nivel == 'critico'
-    runs-on: windows-2025
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: aplicativo
-          path: publish
-      - name: Medição de FPS por um usuário comum
-        run: ./tests/instalador/Testar-MedicaoSemAdministrador.ps1 -PresentMon (Resolve-Path publish/PresentMon.exe)
-      - name: Leitor de temperatura sem aviso, por um usuário sem elevação
-        if: ${{ !cancelled() }} # Mostra todas as falhas de uma vez; a execução continua reprovada.
-        run: |
-          $pawnio = "$env:RUNNER_TEMP\PawnIO_leitor.exe"
-          Invoke-WebRequest https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe -OutFile $pawnio
-          if ((Get-FileHash $pawnio).Hash -ne '1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032') { throw 'O PawnIO baixado não confere com o hash esperado.' }
-          ./tests/instalador/Testar-LeitorSemAviso.ps1 -Publicado (Resolve-Path publish) -Instalador $pawnio
 
   interface:
     name: Interface, ${{ matrix.grupo }}
@@ -338,7 +325,7 @@ jobs:
   # Só aprova com todas as partes do plano concluídas. Uma parte pulada sem que o plano a dispense reprova.
   aprovar:
     name: Aprovar
-    needs: [plano, compilar, nucleo, windows, permissoes, interface, instalador, glass]
+    needs: [plano, compilar, nucleo, windows, interface, instalador, glass]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -353,8 +340,7 @@ jobs:
           echo "$RESULTADOS" | jq '
             .plano.outputs as $plano
             | [to_entries[] | select(.value.result != "success")
-              | select((.key == "permissoes" and .value.result == "skipped" and ($plano.nivel == "rapido" or $plano.nivel == "intermediario"))
-                    or (.key == "glass" and .value.result == "skipped" and $plano.glass == "[]") | not)
+              | select(.key == "glass" and .value.result == "skipped" and $plano.glass == "[]" | not)
               | "\(.key): \(.value.result)"]' > faltas.json
           modo=$(jq -r '.plano.outputs.modo // "não definido"' <<< "$RESULTADOS")
           if [ "$(jq length faltas.json)" -gt 0 ]; then

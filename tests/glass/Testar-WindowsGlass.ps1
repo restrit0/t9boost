@@ -5,7 +5,8 @@ As etapas podem ser divididas entre máquinas. Sem escolher nenhuma, todas rodam
 #>
 param([Parameter(Mandatory)] [string] $Publicado, [string[]] $Etapas = @('menu', 'icones', 'completo', 'existente'), [switch] $MostrarFotos)
 $ErrorActionPreference = 'Stop'
-$conhecidas = 'menu', 'icones', 'pastas', 'zoom', 'completo', 'aparencia', 'ciclo', 'existente'
+$Etapas = @($Etapas -split ',' | Where-Object { $_ }) # Aceita também uma lista em um texto só, como o pipeline envia.
+$conhecidas = 'menu', 'icones', 'pastas', 'zoom', 'completo', 'aparencia', 'vidro', 'ciclo', 'niveis', 'existente'
 if (-not $Etapas -or ($Etapas | Where-Object { $_ -notin $conhecidas })) { throw "Etapas válidas: $($conhecidas -join ', ')." }
 $ProgressPreference = 'SilentlyContinue'
 if ($env:CI -ne 'true') { throw 'Execute somente em uma máquina descartável (CI=true).' }
@@ -136,7 +137,7 @@ if ('menu' -in $Etapas) {
 # Antes do ciclo: são curtas e recarregam o Explorador. Reprovadas, não há por que esperar o ciclo inteiro.
 foreach ($etapa in 'icones', 'pastas', 'zoom') { if ($etapa -in $Etapas) { Etapa $etapa "C:\t9-glass-$etapa" 720 } }
 if ($falhas) { Get-Content C:\t9-glass-*\logs\* -Tail 40 -ErrorAction SilentlyContinue; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object Message; MostrarFotos; throw "Reprovado: $($falhas -join ', ')" }
-foreach ($etapa in 'completo', 'aparencia', 'ciclo') { if ($etapa -in $Etapas) { Etapa $etapa 'C:\t9-glass-dados' 1500 } }
+foreach ($etapa in 'completo', 'aparencia', 'vidro', 'ciclo', 'niveis') { if ($etapa -in $Etapas) { Etapa $etapa "C:\t9-glass-$etapa" 1500 } }
 
 if ('existente' -in $Etapas) {
     '== Usuário comum'

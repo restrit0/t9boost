@@ -17,7 +17,7 @@ def planejar(*mudancas, fontes=None):
 
 
 def etapas(p):
-    return {g["etapa"] for g in p["glass"]}
+    return {e for g in p["glass"] for e in g["etapa"].split(",")}
 
 
 class Niveis(unittest.TestCase):
@@ -39,8 +39,14 @@ class Niveis(unittest.TestCase):
 
     def test_arquivo_desconhecido_testa_tudo(self):
         p = planejar(("pasta/nova.xyz", None, "x"))
-        self.assertEqual(("critico", REGRAS.grupos["interface"], set(REGRAS.grupos["windows"])), (p["nivel"], p["interface"], etapas(p)))
-        self.assertEqual(len(REGRAS.grupos["windows"]) * 2, len(p["glass"]))
+        self.assertEqual(("critico", set(REGRAS.grupos["interface"]), set(REGRAS.grupos["windows"])), (p["nivel"], {a for g in p["interface"] for a in g.split(",")}, etapas(p)))
+        self.assertEqual(sorted(REGRAS.grupos["windows"] * 2), sorted(e for g in p["glass"] for e in g["etapa"].split(",")))
+
+    def test_dividir_uma_maquina_nao_perde_nem_repete_partes(self):
+        self.assertTrue({a for j in REGRAS.juntas for a in j} <= set(REGRAS.todas))
+        for grupo in REGRAS.grupos.values():
+            self.assertEqual(sorted(grupo), sorted(a for m in REGRAS.maquinas(grupo) for a in m.split(",")))
+        self.assertEqual(["menu"], REGRAS.maquinas(["menu"]))
 
     def test_texto_da_documentacao_e_versao_ficam_no_rapido(self):
         versao = "<Project><Version>{}</Version><Nullable>{}</Nullable></Project>"
@@ -63,7 +69,7 @@ class Niveis(unittest.TestCase):
         self.assertEqual({"windows-2025", "windows-11-arm"}, {g["maquina"] for g in menu["glass"]})
         vidro = planejar(("src/T9Boost.Windows/Glass/FolderWindows.cs", "class A { int x = 1; }", "class A { int x = 2; }"))
         self.assertEqual("intermediario", vidro["nivel"])
-        self.assertTrue({"aparencia", "ciclo"} <= etapas(vidro))
+        self.assertEqual(set(REGRAS.grupos["windows"]), etapas(vidro))
 
     def test_o_nivel_e_o_do_arquivo_mais_arriscado(self):
         self.assertEqual("critico", planejar(("docs/ICONES.md", "a", "b"), ("src/T9Boost.Core/Files/PathGuard.cs", "a", "b"))["nivel"])
