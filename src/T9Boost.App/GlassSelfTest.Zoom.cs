@@ -46,19 +46,36 @@ internal sealed partial class GlassSelfTest
             await SettledAsync().ConfigureAwait(false);
             WindowInterop.GetWindowRect(FindWindow("Shell_TrayWnd", null), out var bar);
             var targets = Elements().Select(e => e.Current.AutomationId).Where(id => id is "StartButton" or "WidgetsButton").Distinct().ToList();
-            var (rest, height) = (Button(), bar.Bottom - bar.Top);
-            var scene = Scene(rest, bar.Top);
-            var before = Around(rest, bar.Top, bar.Bottom);
-            await HoverAsync(rest).ConfigureAwait(false);
-            var after = Around(rest, bar.Top, bar.Bottom);
+            var height = bar.Bottom - bar.Top;
+            Rect rest, held;
+            string scene, shown;
+            Picture before, after;
+            var measured = 0;
+            do
+            {
+                // Um programa da máquina que abre ou fecha no meio da medida empurra os botões. Só então ela é refeita; com os mesmos botões, vale a primeira.
+                if (measured > 0)
+                {
+                    await LeaveAsync().ConfigureAwait(false);
+                    await SettledAsync().ConfigureAwait(false);
+                }
+
+                rest = Button();
+                scene = Scene(rest, bar.Top);
+                shown = Shown();
+                before = Around(rest, bar.Top, bar.Bottom);
+                await HoverAsync(rest).ConfigureAwait(false);
+                after = Around(rest, bar.Top, bar.Bottom);
+                held = Button();
+            }
+            while (Shown() != shown && ++measured < 5);
             Save(after, name, 3);
             // Logo acima da barra, na largura do ícone: é onde ele era cortado.
             const int strip = 10;
             var over = new Int32Rect((before.Width / 2) - 14, before.Height - height - strip, 28, strip);
             var risen = Math.Round(100.0 * before.Changed(after, over) / (over.Width * over.Height));
             var moved = before.Changed(after, new(0, 0, before.Width, before.Height));
-            _measures[name + "_zoom"] = $"barra {bar.Top}-{bar.Bottom}, botão {rest}, mudaram {moved} pontos, {risen}% da faixa logo acima da barra";
-            var held = Button();
+            _measures[name + "_zoom"] = $"barra {bar.Top}-{bar.Bottom}, botão {rest}, mudaram {moved} pontos, {risen}% da faixa logo acima da barra, {measured + 1} medida(s)";
             Check(Math.Abs(held.Width - rest.Width) < 1 && Math.Abs(held.Left - rest.Left) < 1, $"{name}: o botão de verdade não sai do lugar ({rest.Left:0} e {held.Left:0})");
             if (dock.Zoom == 0)
             {
@@ -158,8 +175,10 @@ internal sealed partial class GlassSelfTest
     });
 
     /// <summary>O que a barra mostra e as janelas logo acima dela. A janela do zoom não recebe cliques e por isso nunca aparece aqui: um resto dela não passa por mudança de cena.</summary>
-    private static string Scene(Rect button, int top) => $"{Button()} {string.Join(",", Buttons().Order(StringComparer.Ordinal))} "
+    private static string Scene(Rect button, int top) => $"{Button()} {Shown()} "
         + string.Join(",", from x in Enumerable.Range(-4, 9) from y in new[] { 5, 30, 55 } select GetAncestor(WindowFromPoint(new() { X = Math.Max(0, (int)(button.Left + (button.Width / 2)) + (x * 30)), Y = top - y }), 2));
+
+    private static string Shown() => string.Join(",", Buttons().Order(StringComparer.Ordinal));
 
     /// <summary>O botão e os vizinhos, da base da barra até bem acima dela.</summary>
     private static Picture Around(Rect button, int top, int bottom) => Capture(Math.Max(0, (int)(button.Left + (button.Width / 2)) - 130), top - 60, 260, bottom - top + 60);
