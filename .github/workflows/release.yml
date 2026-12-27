@@ -9,8 +9,9 @@ on:
 permissions:
   contents: read
 
+# Uma publicação por vez, e nunca interrompida.
 concurrency:
-  group: publicar-${{ github.ref }}
+  group: publicar
   cancel-in-progress: false
 
 env:
@@ -50,7 +51,12 @@ jobs:
     name: Validar
     needs: procurar
     if: needs.procurar.outputs.execucao == ''
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/build.yml
+    with:
+      completo: publicação de um commit que a CI não aprovou
 
   publicar:
     name: Assinar e publicar
@@ -109,6 +115,7 @@ jobs:
 
       # Criado como rascunho e revelado só com todos os arquivos presentes.
       - name: Publicar
+        id: publicar
         run: |
           opcoes=()
           if [[ "$TAG" == *-* ]]; then opcoes+=(--prerelease); fi
@@ -122,4 +129,26 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors --output-dir conferencia --remote-name-all \
             "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/"{T9Boost-Setup.exe,t9boost-update.json,t9boost-attestation.json}
           dotnet "$RUNNER_TEMP/ferramenta/T9Boost.Release.dll" verificar conferencia
-          echo "Publicado: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Atualizar a partir da versão anterior, como o aplicativo faz
+        run: |
+          for tentativa in 1 2 3 4 5 6; do
+            if dotnet "$RUNNER_TEMP/ferramenta/T9Boost.Release.dll" atualizar "$RUNNER_TEMP/atualizacao"; then exit 0; fi
+            sleep 20
+          done
+          exit 1
+
+      # Sai do ar sem apagar nada: quem está na versão anterior continua nela.
+      - name: Recolher uma publicação que não passou na conferência
+        if: ${{ failure() && steps.publicar.outcome != 'skipped' }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=true; fi
+          echo "### ✗ $TAG foi recolhida e não está disponível. A versão anterior continua valendo." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Informar a disponibilidade
+        env:
+          EXECUCAO: ${{ needs.procurar.outputs.execucao || github.run_id }}
+        run: |
+          inicio=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$EXECUCAO" --jq .created_at)
+          total=$(( $(date +%s) - $(date -d "$inicio" +%s) ))
+          { echo "### ✓ T9Boost ${TAG#v} disponível"; echo; echo "Do começo dos testes à disponibilidade: $((total / 60)) min $((total % 60)) s."; echo; echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"; } >> "$GITHUB_STEP_SUMMARY"

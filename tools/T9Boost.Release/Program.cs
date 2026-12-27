@@ -41,8 +41,23 @@ try
             return 0;
         }
 
+        // O caminho inteiro do aplicativo, como se a versão publicada antes desta estivesse instalada: achar, baixar e comprovar.
+        case ["atualizar", var directory]:
+        {
+            var verifier = new AttestationVerifier(TrustedRoot.LoadEmbedded());
+            using var http = UpdateService.CreateHttpClient(version);
+            var previous = (await new UpdateService(http, verifier, directory, version).ListAsync(default)).FirstOrDefault(r => r.Version < version)?.Version;
+            if (previous is null) return Fail("Não há uma versão anterior publicada para partir dela.");
+            var updater = new UpdateService(http, verifier, directory, previous);
+            var found = await updater.CheckAsync(includePreReleases: true, default);
+            if (found?.Version != version) return Fail($"A versão {previous} encontrou {found?.Version.ToString() ?? "nada"}, e não a {version}.");
+            using var installer = await updater.DownloadAsync(found, null, default);
+            Console.WriteLine($"A versão {previous} encontra, baixa e comprova a {installer.Version}.");
+            return 0;
+        }
+
         default:
-            return Fail("Uso: versao | conferir-tag <tag> | notas <CHANGELOG.md> | manifesto <pasta> | verificar <pasta>");
+            return Fail("Uso: versao | conferir-tag <tag> | notas <CHANGELOG.md> | manifesto <pasta> | verificar <pasta> | atualizar <pasta>");
     }
 }
 catch (UpdateException e)

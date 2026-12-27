@@ -1,0 +1,55 @@
+{
+  "_": "Risco e áreas de cada arquivo. Vale a primeira regra que combinar; o que não estiver aqui é crítico e testa tudo. Níveis: rapido (não muda o programa), visual (rápido só quando a mudança é de aparência ou de texto; senão, intermediário), intermediario e critico.",
+  "areas": {
+    "interface": ["paginas", "cpu", "cs2", "painel", "personalizacao"],
+    "windows": ["menu", "pastas", "zoom", "aparencia", "ciclo", "existente"]
+  },
+  "centrais": [
+    "src/T9Boost.App/Program.cs", "src/T9Boost.App/App.xaml*", "src/T9Boost.App/MainWindow.xaml*", "src/T9Boost.App/Services/AppServices.cs",
+    "src/T9Boost.App/ViewModels/MainViewModel.cs", "src/T9Boost.App/SelfTest*.cs", "src/T9Boost.App/GlassSelfTest*.cs", "src/T9Boost.Core/Persistence/Settings.cs"
+  ],
+  "regras": [
+    { "arquivos": ["**/*.md", ".gitignore", ".gitattributes", "assets/src/**", "assets/icones/**"], "nivel": "rapido" },
+
+    { "arquivos": ["tests/T9Boost.Core.Tests/*.cs", "tests/T9Boost.Windows.Tests/*.cs"], "nivel": "intermediario", "areas": ["paginas"] },
+    { "arquivos": ["src/T9Boost.App/SelfTest.StartMenu.cs"], "nivel": "intermediario", "areas": ["menu"] },
+    { "arquivos": ["src/T9Boost.App/SelfTest.Overlay.cs", "src/T9Boost.App/SelfTest.PanelGlass.cs"], "nivel": "intermediario", "areas": ["painel"] },
+    { "arquivos": ["src/T9Boost.App/SelfTest.Widgets.cs", "src/T9Boost.App/SelfTest.Cursors.cs", "src/T9Boost.App/SelfTest.Icons.cs"], "nivel": "intermediario", "areas": ["personalizacao"] },
+    { "arquivos": ["src/T9Boost.App/SelfTest.CpuBoost.cs", "src/T9Boost.App/SelfTest.FanBoost.cs"], "nivel": "intermediario", "areas": ["cpu"] },
+    { "arquivos": ["src/T9Boost.App/SelfTest.Cs2Boost.cs"], "nivel": "intermediario", "areas": ["cs2"] },
+    { "arquivos": ["src/T9Boost.App/SelfTest.Analysis.cs"], "nivel": "intermediario", "areas": ["paginas"] },
+    { "arquivos": ["src/T9Boost.App/GlassSelfTest.Icons.cs"], "nivel": "intermediario", "areas": ["pastas"] },
+    { "arquivos": ["src/T9Boost.App/GlassSelfTest.Zoom.cs"], "nivel": "intermediario", "areas": ["zoom"] },
+    { "arquivos": ["src/T9Boost.App/GlassSelfTest*.cs"], "nivel": "intermediario", "areas": ["pastas", "zoom", "aparencia", "ciclo", "existente"] },
+
+    { "arquivos": ["src/T9Boost.App/Themes/Dark.xaml", "src/T9Boost.App/Themes/Light.xaml"], "nivel": "visual", "areas": ["paginas", "painel"] },
+    { "arquivos": ["src/T9Boost.App/Themes/Controls.xaml"], "nivel": "visual", "areas": ["interface"] },
+    { "arquivos": ["src/T9Boost.App/Assets/*.png", "assets/t9boost*"], "nivel": "rapido", "areas": ["paginas"] },
+    { "arquivos": ["src/T9Boost.App/Assets/Icones/*"], "nivel": "intermediario", "areas": ["personalizacao", "pastas"] },
+
+    { "arquivos": ["src/T9Boost.App/Views/CpuBoost.xaml", "src/T9Boost.App/Views/FanBoost.xaml"], "nivel": "visual", "senao": "critico", "areas": ["cpu"] },
+    { "arquivos": ["src/T9Boost.App/Views/Cs2Boost.xaml"], "nivel": "visual", "senao": "critico", "areas": ["cs2"] },
+    { "arquivos": ["src/T9Boost.App/Views/Personalization.xaml"], "nivel": "visual", "areas": ["personalizacao"] },
+    { "arquivos": ["src/T9Boost.App/Views/Analysis.xaml", "src/T9Boost.App/Views/Files.xaml", "src/T9Boost.App/Views/Recovery.xaml", "src/T9Boost.App/Views/System.xaml"], "nivel": "visual", "senao": "critico", "areas": ["paginas"] },
+    { "arquivos": ["src/T9Boost.App/Views/*.xaml"], "nivel": "visual", "areas": ["paginas"] },
+    { "arquivos": ["src/T9Boost.App/OverlayWindow.xaml"], "nivel": "visual", "areas": ["painel"] },
+    { "arquivos": ["src/T9Boost.App/StartMenu/Looks.xaml"], "nivel": "visual", "areas": ["menu"] },
+
+    { "arquivos": ["src/T9Boost.Windows/StartMenu/StartActions.cs"], "nivel": "critico" },
+    { "arquivos": ["src/T9Boost.App/StartMenu/*", "src/T9Boost.Core/StartMenu/*", "src/T9Boost.Windows/StartMenu/*", "src/T9Boost.App/ViewModels/StartMenuViewModel.cs"], "nivel": "visual", "areas": ["menu"] },
+    { "arquivos": ["src/T9Boost.App/Widgets/*", "src/T9Boost.Core/Widgets/*", "src/T9Boost.Windows/Desktop/*", "src/T9Boost.App/Services/WeatherService.cs"], "nivel": "visual", "areas": ["personalizacao"] },
+    { "arquivos": ["src/T9Boost.Core/Cursors/CursorArt.cs", "src/T9Boost.App/ViewModels/CursorViewModel.cs"], "nivel": "visual", "areas": ["personalizacao"] },
+    { "arquivos": ["src/T9Boost.App/ViewModels/IconsViewModel.cs"], "nivel": "visual", "areas": ["personalizacao", "pastas"] },
+    { "arquivos": ["src/T9Boost.App/OverlayWindow.xaml.cs", "src/T9Boost.App/ViewModels/OverlayViewModel.cs", "src/T9Boost.App/Services/OverlayController.cs", "src/T9Boost.App/Services/PanelGlass.cs", "src/T9Boost.Core/Performance/OverlaySettings.cs", "src/T9Boost.Core/Glass/PanelFill.cs", "src/T9Boost.Windows/Glass/BackdropWindow.cs", "src/T9Boost.Windows/Glass/BlurEffect.cs"], "nivel": "visual", "areas": ["painel", "aparencia"] },
+
+    { "arquivos": ["src/T9Boost.Windows/Glass/OwnWindhawk.cs", "src/T9Boost.Windows/Glass/WindhawkLocator.cs", "src/T9Boost.Windows/Glass/ModuleStore.cs", "src/T9Boost.Windows/Glass/GlassFiles.cs", "src/T9Boost.Core/Glass/GlassCatalog.cs"], "nivel": "critico" },
+    { "arquivos": ["src/T9Boost.Core/Glass/*", "src/T9Boost.Windows/Glass/*", "src/T9Boost.App/GlassCommands.cs", "src/T9Boost.App/Services/FolderGlass.cs", "src/T9Boost.App/Services/GlassService.cs", "src/T9Boost.App/ViewModels/GlassViewModel.cs"], "nivel": "visual", "areas": ["painel", "windows"] },
+    { "arquivos": ["src/T9Boost.App/ViewModels/PersonalizationViewModel.cs", "src/T9Boost.App/Controls/GlassPreview.cs"], "nivel": "visual", "areas": ["personalizacao"] },
+
+    { "arquivos": ["src/T9Boost.App/ViewModels/CpuBoostViewModel.cs", "src/T9Boost.App/ViewModels/FanBoostViewModel.cs", "src/T9Boost.App/Controls/CurveEditor.cs"], "nivel": "visual", "senao": "critico", "areas": ["cpu"] },
+    { "arquivos": ["src/T9Boost.App/ViewModels/Cs2BoostViewModel.cs"], "nivel": "visual", "senao": "critico", "areas": ["cs2"] },
+    { "arquivos": ["src/T9Boost.App/ViewModels/HomeViewModel.cs", "src/T9Boost.App/ViewModels/HardwareViewModel.cs", "src/T9Boost.App/ViewModels/PerformanceViewModel.cs", "src/T9Boost.App/ViewModels/HistoryChart.cs", "src/T9Boost.App/ViewModels/DiagnosticsViewModel.cs", "src/T9Boost.App/Controls/*"], "nivel": "visual", "areas": ["paginas", "cpu"] },
+    { "arquivos": ["src/T9Boost.App/ViewModels/*"], "nivel": "visual", "senao": "critico", "areas": ["paginas"] },
+    { "arquivos": ["src/T9Boost.App/ComparisonWindow.cs"], "nivel": "intermediario", "areas": ["painel", "aparencia"] }
+  ]
+}

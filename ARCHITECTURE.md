@@ -18,6 +18,7 @@ T9Boost.Core  (regras, sem dependência do Windows)
 | `src/T9Boost.Launcher` | `T9Boost.Leitor.exe`, nativo: aberto pela tarefa do Agendador, inicia somente a leitura da temperatura do processador |
 | `src/T9Boost.App` | Janela, páginas, bandeja, temas e autoteste |
 | `tools/T9Boost.Release` | Manifesto e verificação da publicação, usado só no pipeline |
+| `tools/pipeline` | Classificação do risco de cada mudança e acompanhamento da publicação ([detalhes](docs/PUBLICACAO.md)) |
 | `installer` | Script do Inno Setup |
 
 ## Módulos

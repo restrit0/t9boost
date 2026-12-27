@@ -63,14 +63,19 @@ Leia antes de alterar qualquer coisa. Situação e próximas etapas em [ROADMAP.
 
 - Testes destrutivos usam somente a `Sandbox`. Nunca use arquivos reais.
 - Nada é publicado com teste reprovado ou ignorado no pipeline. Não desative testes para passar.
+- O pipeline escolhe sozinho entre **Fast Build**, **Smart Build** e **Safe Build**, pelo risco dos arquivos alterados desde a última versão publicada (`tools/pipeline/plano.py` e `regras.json`). Não pergunte ao dono qual usar. Na dúvida, o nível sobe; ele nunca é baixado à mão. Regras em [docs/PUBLICACAO.md](docs/PUBLICACAO.md).
+- Um arquivo novo sem regra é tratado como crítico. Só lhe dê um nível menor em `regras.json` se ele não tocar em processador, placa de vídeo, temperatura, ventoinhas, drivers, BIOS, registro, serviços, administrador, limpeza, exclusão, instalação, atualização ou dados do usuário.
+- Todo grupo novo de `SelfTest.Steps` ou etapa nova de `tests/glass` entra também em `regras.json`; sem isso, a prova da classificação reprova.
+- Tempo é meta, nunca motivo para pular um teste. Repita uma parte reprovada só quando a falha for da máquina; a mesma falha duas vezes é um defeito.
 - O que depende do computador do usuário fica listado em [TESTING.md](TESTING.md) e não é dado como aprovado.
 
 ## Publicação e atualizações
 
 1. Atualize `<Version>` em `Directory.Build.props`, a única fonte da versão.
 2. Descreva a versão em `CHANGELOG.md`, com o título `## <versão>`.
-3. Com a CI aprovada, leve a mudança para a `main`. O workflow `versionar.yml` cria a tag `v<versão>` e o `release.yml` assina, verifica e publica o instalador que a CI aprovou nesse mesmo commit. Sem uma CI aprovada do commit, ele roda todos os testes antes.
-4. Confirme que o instalador existe no release antes de dizer que a versão foi publicada.
-5. Não pergunte se pode publicar: o dono do projeto autorizou de forma permanente em 24/12/2026. Com os testes aprovados, publique, confira o instalador e só então avise que já dá para atualizar.
+3. Envie o commit com `[publicar]` na mensagem. Com a CI aprovada, `versionar.yml` avança a `main` e cria a tag `v<versão>`, e `release.yml` assina, verifica, publica e confere o instalador que a CI aprovou nesse mesmo commit. Se o commit alterar os workflows, leve-o à `main` à mão depois da aprovação.
+4. Acompanhe com `python3 tools/pipeline/acompanhar.py HEAD --esperar` e confirme que o instalador existe no release antes de dizer que a versão foi publicada.
+5. Não pergunte se pode publicar: o dono do projeto autorizou de forma permanente em 24/12/2026. Com os testes aprovados, publique, confira o instalador e só então avise que já dá para atualizar, com notificação quando houver esse recurso.
+6. No aviso, informe versão, modo, compilação, testes, publicação e tempo total, só com o que o acompanhamento mostrou. Nada de porcentagem, previsão ou resultado inventado.
 
-Versões com sufixo, como `-beta.1`, saem como preliminares. Não renomeie `release.yml`, o repositório nem os arquivos do release: a identidade verificada pelo aplicativo depende deles.
+Versões com sufixo, como `-beta.1`, saem como preliminares. Não renomeie `release.yml`, o repositório nem os arquivos do release: a identidade verificada pelo aplicativo depende deles. Para voltar ao processo anterior, siga [docs/PUBLICACAO.md](docs/PUBLICACAO.md#voltar-ao-processo-anterior).

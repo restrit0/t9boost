@@ -1,0 +1,22 @@
+name: Bateria completa
+
+# Todos os testes, uma vez por semana, no que está publicado. Sem uma aprovação recente, a próxima mudança também passa por todos.
+on:
+  schedule:
+    - cron: "23 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: bateria-completa
+  cancel-in-progress: false
+
+jobs:
+  validar:
+    name: Validar
+    uses: ./.github/workflows/build.yml
+    with:
+      completo: bateria completa periódica

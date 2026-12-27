@@ -1,10 +1,15 @@
 name: Versionar
 
-# Uma versão nova em Directory.Build.props, ao chegar na main, vira tag e segue para a publicação.
-# Se a versão já tem tag, nada acontece.
+# Leva à publicação sem ninguém precisar acompanhar:
+# - um commit com [publicar] na mensagem, aprovado pela CI, avança a main, ganha a tag da versão e segue para a publicação;
+# - uma versão nova que chega à main por outro caminho também ganha a tag.
+# Se a versão já tem tag, nada acontece. Nenhum código do commit é executado aqui.
 on:
   push:
     branches: [main]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -17,17 +22,24 @@ concurrency:
 jobs:
   versionar:
     name: Criar tag da versão
-    if: github.ref == 'refs/heads/main'
+    # Só execuções de push deste repositório: as de pull request podem ter código de terceiros.
+    if: >-
+      (github.event_name != 'workflow_run' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository && contains(github.event.workflow_run.head_commit.message, '[publicar]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      contents: write # Criar a tag.
+      contents: write # Avançar a main e criar a tag.
       actions: write # Iniciar a publicação na tag criada.
     env:
       GH_TOKEN: ${{ github.token }}
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+      APROVADO: ${{ github.event_name == 'workflow_run' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.COMMIT }}
           persist-credentials: false
       - name: Criar tag e iniciar a publicação
         run: |
@@ -37,6 +49,14 @@ jobs:
           tags=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$tag")
           if [ -n "$tags" ]; then echo "A versão $tag já existe. Nada a publicar."; exit 0; fi
           grep -qxF "## $versao" CHANGELOG.md || { echo "Falta a seção '## $versao' em CHANGELOG.md."; exit 1; }
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" --silent
+          if [ "$APROVADO" = true ]; then
+            # Só avança: se a main tiver algo que este commit não tem, a publicação para aqui.
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f "sha=$COMMIT" -F force=false --silent || {
+              echo "### ✗ A main não pôde avançar para $COMMIT. Nada foi publicado." >> "$GITHUB_STEP_SUMMARY"
+              echo "Ela tem mudanças que este commit não tem, ou ele altera os próprios workflows, o que o GitHub só aceita de uma pessoa." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            }
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$COMMIT" --silent
           gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
           echo "Publicação de $tag iniciada." >> "$GITHUB_STEP_SUMMARY"

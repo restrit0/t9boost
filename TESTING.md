@@ -2,7 +2,9 @@
 
 ## No GitHub Actions, a cada alteração e antes de publicar
 
-Rodam em Windows Server 2025 x64, uma máquina virtual descartável. Um teste reprovado ou ignorado impede a publicação.
+Rodam em várias máquinas virtuais descartáveis ao mesmo tempo, com Windows Server 2025 x64 e Windows 11 ARM, sobre os mesmos arquivos que vão para o usuário. Um teste reprovado ou ignorado impede a publicação.
+
+Mudanças pequenas testam a parte alterada e o que depende dela; mudanças críticas, e uma vez por semana, tudo. A escolha é automática: [docs/PUBLICACAO.md](docs/PUBLICACAO.md).
 
 | Área | O que é verificado | Onde |
 | --- | --- | --- |
@@ -35,7 +37,8 @@ Rodam em Windows Server 2025 x64, uma máquina virtual descartável. Um teste re
 | Interface | Todas as páginas nos dois temas e em dois tamanhos, falhas de vinculação, ciclo de quarentena e restauração | autoteste do aplicativo |
 | Consumo | Menos de 100 MB e menos de 1% de CPU na bandeja | autoteste do aplicativo |
 | Instalador | Instalação interrompida, instalação, atualização com o aplicativo aberto, atualização com um jogo aberto e sendo medido, reabertura do T9Boost depois de atualizar e depois de uma atualização que falhou, e desinstalação | `tests/instalador` |
-| Publicação | O verificador do aplicativo aceita os arquivos antes e depois de publicados | `release.yml` |
+| Publicação | O verificador do aplicativo aceita os arquivos antes e depois de publicados, e a versão anterior encontra, baixa e comprova a nova | `release.yml` |
+| Escolha dos testes | Áreas críticas sempre completas, arquivo desconhecido como crítico, aparência e texto separados de comportamento, dependências incluídas | `tools/pipeline` |
 
 Resultados de cada versão em [docs/RELATORIO-DE-TESTES.md](docs/RELATORIO-DE-TESTES.md).
 

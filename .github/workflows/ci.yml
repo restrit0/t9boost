@@ -1,17 +1,20 @@
 name: CI
 
 # Valida cada alteração. Não publica nada e não recebe segredos, por isso é seguro para código de terceiros.
+# A main fica de fora: ela só recebe commits já aprovados aqui, e a publicação testa tudo se encontrar um que não foi.
 on:
   push:
-    branches: ["**"]
+    branches: ["**", "!main"]
     paths-ignore: ["**/*.md"]
   pull_request:
 
 permissions:
   contents: read
+  actions: read
 
+# Um commit novo cancela os testes do anterior. A publicação roda em outro workflow e nunca é cancelada por aqui.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: validar-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -19,4 +22,5 @@ jobs:
     name: Validar
     uses: ./.github/workflows/build.yml
     with:
+      completo: ${{ github.event_name != 'push' && 'mudança vinda de um pull request' || contains(github.event.head_commit.message, '[completo]') && 'pedido no commit' || '' }}
       capturas: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[capturas]') }}

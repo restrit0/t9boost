@@ -1,11 +1,16 @@
 name: Compilar e testar
 
-# Usado pela CI e pela publicação: o que é publicado passa exatamente pelos mesmos testes.
+# Usado pela CI, pela bateria semanal e pela publicação. Compila uma vez só e testa em várias máquinas ao mesmo tempo exatamente os arquivos
+# que vão para o usuário. O que é testado depende do risco da mudança, decidido por tools/pipeline/plano.py. Regras em docs/PUBLICACAO.md.
 on:
   workflow_call:
     inputs:
+      completo:
+        description: Motivo para rodar todos os testes, seja qual for a mudança
+        type: string
+        default: ""
       capturas:
-        description: Grava as telas do autoteste no registro da execução
+        description: Grava as telas dos testes no registro da execução
         type: boolean
         default: false
 
@@ -16,28 +21,82 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   DOTNET_NOLOGO: "1"
 
+defaults:
+  run:
+    shell: pwsh
+
 jobs:
-  windows:
-    name: Windows x64
-    runs-on: windows-2025
-    timeout-minutes: 55
+  plano:
+    name: Classificar a mudança
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # Saber quando a bateria completa foi aprovada pela última vez.
+    outputs:
+      nivel: ${{ steps.plano.outputs.nivel }}
+      modo: ${{ steps.plano.outputs.modo }}
+      interface: ${{ steps.plano.outputs.interface }}
+      glass: ${{ steps.plano.outputs.glass }}
     defaults:
       run:
-        shell: pwsh
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EXIGIDO: ${{ inputs.completo }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Conferir a própria classificação
+        run: python3 -m unittest discover tools/pipeline
+      - id: plano
+        name: Comparar com a última versão publicada
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name' > "$RUNNER_TEMP/publicadas"
+          if [ -z "$EXIGIDO" ]; then
+            # Pelo menos uma vez por semana tudo é testado, mesmo que só haja mudanças pequenas. As execuções de cópias do repositório não contam.
+            limite=$(date -u -d '8 days ago' +%Y-%m-%dT%H:%M:%SZ)
+            recentes=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=bateria-completa&per_page=50" \
+              --jq "[.artifacts[] | select(.created_at > \"$limite\" and .workflow_run.repository_id == .workflow_run.head_repository_id)] | length")
+            [ "$recentes" -gt 0 ] || EXIGIDO="nenhuma bateria completa aprovada nos últimos 8 dias"
+          fi
+          python3 tools/pipeline/plano.py "$GITHUB_SHA" --publicadas "$RUNNER_TEMP/publicadas" --completo "$EXIGIDO"
+
+  compilar:
+    name: Compilar
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}\.nuget\packages
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Os pacotes baixados ficam guardados enquanto estes arquivos não mudarem. As versões travadas e os hashes são conferidos do mesmo jeito.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            **/packages.lock.json
+            Directory.Packages.props
+            global.json
 
       # NuGetAudit com avisos tratados como erros: uma dependência com vulnerabilidade conhecida reprova aqui.
       - name: Restaurar com versões travadas e verificar vulnerabilidades
         run: dotnet restore T9Boost.slnx --locked-mode
 
-      - name: Compilar
-        run: dotnet build T9Boost.slnx -c Release --no-restore
+      - name: Compilar os testes do Windows
+        run: |
+          foreach ($projeto in 'T9Boost.Windows.Tests', 'T9Boost.JogoDeTeste') {
+            dotnet build "tests/$projeto" -c Release --no-restore
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          New-Item testes -ItemType Directory | Out-Null
+          Copy-Item tests/T9Boost.Windows.Tests/bin/Release/net10.0-windows/win-x64 testes/windows -Recurse
+          Copy-Item tests/T9Boost.JogoDeTeste/bin/Release/net10.0-windows testes/jogo -Recurse
 
       - name: Publicar aplicativo independente
         run: |
@@ -59,6 +118,93 @@ jobs:
           $assinatura = Get-AuthenticodeSignature publish/PresentMon.exe
           if ($assinatura.Status -ne 'Valid' -or $assinatura.SignerCertificate.Subject -notmatch 'O=Intel Corporation') { throw 'O PresentMon não está assinado pela Intel.' }
 
+      - name: Obter o Inno Setup com hash fixado
+        run: |
+          $arquivo = "$env:RUNNER_TEMP\innosetup.exe"
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-6_7_1/innosetup-6.7.1.exe -OutFile $arquivo
+          if ((Get-FileHash $arquivo).Hash -ne '4D11E8050B6185E0D49BD9E8CC661A7A59F44959A621D31D11033124C4E8A7B0') { throw 'O Inno Setup baixado não confere com o hash esperado.' }
+          Start-Process $arquivo -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/DIR=C:\InnoSetup' -Wait
+
+      - name: Gerar instalador
+        run: |
+          $versao = ([xml](Get-Content Directory.Build.props -Raw)).SelectSingleNode('//Version').InnerText
+          if ((Get-Item publish/T9Boost.exe).VersionInfo.ProductVersion -ne $versao) { throw 'O aplicativo compilado não tem a versão do projeto.' }
+          $numerica = ($versao -split '-')[0] + '.0'
+          & C:\InnoSetup\ISCC.exe /Qp "/DVersao=$versao" "/DVersaoNumerica=$numerica" '/DOrigem=..\publish' '/DSaida=..\dist' installer\T9Boost.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Get-Item dist/T9Boost-Setup.exe | Format-List Name, Length
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: instalador
+          path: dist/T9Boost-Setup.exe
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aplicativo
+          path: publish
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 1
+          overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: testes
+          path: testes
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 1
+          overwrite: true
+
+  nucleo:
+    name: Testes do núcleo
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}\.nuget\packages
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: tests/T9Boost.Core.Tests/packages.lock.json # Um conjunto próprio e menor: o do aplicativo pertence ao outro trabalho.
+      - run: dotnet restore tests/T9Boost.Core.Tests --locked-mode
+      - run: dotnet build tests/T9Boost.Core.Tests -c Release --no-restore
+      - name: Testar
+        run: ./tests/Testar-Unidades.ps1 -Projeto tests/T9Boost.Core.Tests/bin/Release/net10.0/T9Boost.Core.Tests.dll
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: relatorio-nucleo
+          path: TestResults
+          retention-days: 14
+          overwrite: true
+
+  windows:
+    name: Testes no Windows
+    needs: compilar
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aplicativo
+          path: publish
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: testes
+          path: testes
       - name: Preparar disco descartável de 64 MB
         run: |
           @"
@@ -72,116 +218,49 @@ jobs:
           if (-not (Test-Path 'T:\')) { throw 'O disco de teste não foi criado.' }
           "T9BOOST_SMALL_VOLUME=T:\" >> $env:GITHUB_ENV
           "T9BOOST_PUBLISH=$env:GITHUB_WORKSPACE\publish" >> $env:GITHUB_ENV
+      - name: Testar
+        run: ./tests/Testar-Unidades.ps1 -Projeto testes/windows/T9Boost.Windows.Tests.dll
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: relatorio-windows
+          path: TestResults
+          retention-days: 14
+          overwrite: true
 
-      - name: Testes do núcleo e do Windows
-        run: |
-          $falhou = $false
-          foreach ($nome in 'T9Boost.Core.Tests', 'T9Boost.Windows.Tests') {
-            dotnet test "tests/$nome" -c Release --no-build --logger "trx;LogFileName=$nome.trx" --results-directory TestResults
-            if ($LASTEXITCODE) { $falhou = $true }
-          }
-          foreach ($arquivo in Get-ChildItem TestResults/*.trx) {
-            $contagem = ([xml](Get-Content $arquivo)).TestRun.ResultSummary.Counters
-            "$($arquivo.BaseName): $($contagem.passed) aprovados, $($contagem.failed) reprovados, $($contagem.total - $contagem.executed) ignorados"
-            "- $($arquivo.BaseName): $($contagem.passed) de $($contagem.total) aprovados" >> $env:GITHUB_STEP_SUMMARY
-            if ([int]$contagem.total -ne [int]$contagem.passed) { $falhou = $true }
-          }
-          if ($falhou) { throw 'Há testes reprovados ou ignorados.' }
-
+  permissoes:
+    name: Contas sem administrador
+    needs: [plano, compilar]
+    if: needs.plano.outputs.nivel == 'critico'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aplicativo
+          path: publish
       - name: Medição de FPS por um usuário comum
-        if: ${{ !cancelled() }}
         run: ./tests/instalador/Testar-MedicaoSemAdministrador.ps1 -PresentMon (Resolve-Path publish/PresentMon.exe)
-
       - name: Leitor de temperatura sem aviso, por um usuário sem elevação
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() }} # Mostra todas as falhas de uma vez; a execução continua reprovada.
         run: |
           $pawnio = "$env:RUNNER_TEMP\PawnIO_leitor.exe"
           Invoke-WebRequest https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe -OutFile $pawnio
           if ((Get-FileHash $pawnio).Hash -ne '1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032') { throw 'O PawnIO baixado não confere com o hash esperado.' }
           ./tests/instalador/Testar-LeitorSemAviso.ps1 -Publicado (Resolve-Path publish) -Instalador $pawnio
 
-      - name: Autoteste da interface publicada
-        if: ${{ !cancelled() }} # Mostra todas as falhas de uma vez; a execução continua reprovada.
-        run: |
-          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Resolução original mantida: $_" }
-          # Sem placa de vídeo, o Windows troca todo desfoque por cor sólida. Ligado só nesta máquina, como no ciclo do Windows Glass, para medir o efeito.
-          New-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\DWM' -Name ForceEffectMode -Value 2 -PropertyType DWord -Force | Out-Null
-          Stop-Process -Name dwm -Force; Start-Sleep 6
-          $saida = 'C:\t9-autoteste'
-          $env:T9BOOST_DATA = 'C:\t9-autoteste-dados'
-          $env:T9BOOST_JOGO_DE_TESTE = Resolve-Path tests/T9Boost.JogoDeTeste/bin/Release/net10.0-windows
-          $processo = Start-Process publish/T9Boost.exe -ArgumentList '--autoteste', $saida -PassThru
-          if (-not $processo.WaitForExit(1260000)) { $processo.Kill(); 'O autoteste não terminou.' }
-          Get-Content "$saida/resultado.json" -ErrorAction SilentlyContinue
-          Get-Content 'C:\t9-autoteste-dados\logs\*' -Tail 60 -ErrorAction SilentlyContinue
-          if ($processo.ExitCode -ne 0) { throw 'O autoteste da interface falhou.' }
-          $medidas = (Get-Content "$saida/resultado.json" | ConvertFrom-Json).medidas
-          "- Interface: abertura $($medidas.abertura_ms) ms, memória $($medidas.memoria_aberta_mb) MB aberta e $($medidas.memoria_bandeja_mb) MB na bandeja, CPU $($medidas.cpu_aberta_percentual)% e $($medidas.cpu_bandeja_percentual)%" >> $env:GITHUB_STEP_SUMMARY
-          "- Widgets: memória $($medidas.memoria_widgets_mb) MB, CPU $($medidas.cpu_widgets_percentual)%, $($medidas.cpu_widgets_baixo_consumo_percentual)% em baixo consumo e $($medidas.cpu_widgets_cobertos_percentual)% cobertos" >> $env:GITHUB_STEP_SUMMARY
-          if ($medidas.memoria_bandeja_mb -gt 100) { throw "Memória na bandeja acima da meta: $($medidas.memoria_bandeja_mb) MB" }
-          if ($medidas.cpu_bandeja_percentual -gt 1) { throw "CPU na bandeja acima da meta: $($medidas.cpu_bandeja_percentual)%" }
-
-      - name: Telas do autoteste
-        if: always() && inputs.capturas
-        run: |
-          foreach ($imagem in Get-ChildItem C:\t9-autoteste\*.jpg) {
-            "TELA $($imagem.Name) INICIO"
-            [Convert]::ToBase64String([IO.File]::ReadAllBytes($imagem), 'InsertLineBreaks')
-            "TELA $($imagem.Name) FIM"
-          }
-
-      # O autoteste roda fora do repositório porque o T9Boost protege pastas de projetos.
-      - name: Reunir relatórios
-        if: always()
-        run: Copy-Item C:\t9-autoteste\*.jpg, C:\t9-autoteste\resultado.json TestResults -ErrorAction SilentlyContinue
-
-      - name: Obter o Inno Setup com hash fixado
-        if: ${{ !cancelled() }}
-        run: |
-          $arquivo = "$env:RUNNER_TEMP\innosetup.exe"
-          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-6_7_1/innosetup-6.7.1.exe -OutFile $arquivo
-          if ((Get-FileHash $arquivo).Hash -ne '4D11E8050B6185E0D49BD9E8CC661A7A59F44959A621D31D11033124C4E8A7B0') { throw 'O Inno Setup baixado não confere com o hash esperado.' }
-          Start-Process $arquivo -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/DIR=C:\InnoSetup' -Wait
-
-      - name: Gerar instalador
-        if: ${{ !cancelled() }}
-        run: |
-          $versao = dotnet run --project tools/T9Boost.Release -c Release --no-build -- versao
-          $numerica = ($versao -split '-')[0] + '.0'
-          & C:\InnoSetup\ISCC.exe /Qp "/DVersao=$versao" "/DVersaoNumerica=$numerica" '/DOrigem=..\publish' '/DSaida=..\dist' installer\T9Boost.iss
-          if ($LASTEXITCODE) { exit 1 }
-          Get-Item dist/T9Boost-Setup.exe | Format-List Name, Length
-          "VERSAO=$versao" >> $env:GITHUB_ENV
-
-      - name: Testes do instalador
-        if: ${{ !cancelled() }}
-        run: ./tests/instalador/Testar-Instalador.ps1 -Instalador (Resolve-Path dist/T9Boost-Setup.exe) -Versao $env:VERSAO
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: instalador
-          path: dist/T9Boost-Setup.exe
-          if-no-files-found: error
-          retention-days: 7
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: relatorios
-          path: TestResults
-          retention-days: 14
-
-  # Ciclo real com o Windhawk verdadeiro, no Windows de servidor e no Windows 11 comum (ARM, com o T9Boost em emulação).
-  glass:
-    name: Windows Glass (${{ matrix.maquina }})
+  interface:
+    name: Interface, ${{ matrix.grupo }}
+    needs: [plano, compilar]
     strategy:
       fail-fast: false
       matrix:
-        maquina: [windows-2025, windows-11-arm]
-    runs-on: ${{ matrix.maquina }}
-    timeout-minutes: 40
-    defaults:
-      run:
-        shell: pwsh
+        grupo: ${{ fromJSON(needs.plano.outputs.interface) }}
+    runs-on: windows-2025
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -189,19 +268,106 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      - name: Publicar aplicativo independente
-        run: |
-          foreach ($projeto in 'src/T9Boost.Elevated', 'src/T9Boost.App') {
-            dotnet publish $projeto -c Release -r win-x64 --self-contained true -p:DebugType=none -p:RestoreLockedMode=false -o publish
-            if ($LASTEXITCODE) { exit 1 }
-          }
-      - name: Ciclo completo do Windows Glass
-        run: ./tests/glass/Testar-WindowsGlass.ps1 -Publicado (Resolve-Path publish) -MostrarFotos:$${{ inputs.capturas }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aplicativo
+          path: publish
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: testes
+          path: testes
+      - name: Autoteste da interface publicada
+        run: ./tests/Testar-Interface.ps1 -Publicado (Resolve-Path publish) -Jogo (Resolve-Path testes/jogo) -Grupo '${{ matrix.grupo }}' -MostrarFotos:$${{ inputs.capturas }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: glass-${{ matrix.maquina }}
+          name: interface-${{ matrix.grupo }}
+          path: |
+            C:\t9-autoteste\*.jpg
+            C:\t9-autoteste\resultado.json
+          retention-days: 14
+          overwrite: true
+
+  instalador:
+    name: Instalador
+    needs: compilar
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: instalador
+          path: dist
+      - name: Instalar, atualizar e desinstalar
+        run: ./tests/instalador/Testar-Instalador.ps1 -Instalador (Resolve-Path dist/T9Boost-Setup.exe) -Versao ([xml](Get-Content Directory.Build.props -Raw)).SelectSingleNode('//Version').InnerText
+
+  # O Windhawk verdadeiro, no Windows de servidor e no Windows 11 comum (ARM, com o T9Boost em emulação).
+  glass:
+    name: ${{ matrix.parte.etapa }} (${{ matrix.parte.maquina }})
+    needs: [plano, compilar]
+    if: needs.plano.outputs.glass != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: ${{ fromJSON(needs.plano.outputs.glass) }}
+    runs-on: ${{ matrix.parte.maquina }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aplicativo
+          path: publish
+      - name: Testar no Windows de verdade
+        run: ./tests/glass/Testar-WindowsGlass.ps1 -Publicado (Resolve-Path publish) -Etapas '${{ matrix.parte.etapa }}' -MostrarFotos:$${{ inputs.capturas }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: glass-${{ matrix.parte.etapa }}-${{ matrix.parte.maquina }}
           path: |
             C:\t9-glass\*.json
             C:\t9-glass\*.jpg
           retention-days: 14
+          overwrite: true
+
+  # Só aprova com todas as partes do plano concluídas. Uma parte pulada sem que o plano a dispense reprova.
+  aprovar:
+    name: Aprovar
+    needs: [plano, compilar, nucleo, windows, permissoes, interface, instalador, glass]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    env:
+      RESULTADOS: ${{ toJSON(needs) }}
+    steps:
+      - name: Conferir todas as partes
+        run: |
+          echo "$RESULTADOS" | jq '
+            .plano.outputs as $plano
+            | [to_entries[] | select(.value.result != "success")
+              | select((.key == "permissoes" and .value.result == "skipped" and ($plano.nivel == "rapido" or $plano.nivel == "intermediario"))
+                    or (.key == "glass" and .value.result == "skipped" and $plano.glass == "[]") | not)
+              | "\(.key): \(.value.result)"]' > faltas.json
+          modo=$(jq -r '.plano.outputs.modo // "não definido"' <<< "$RESULTADOS")
+          if [ "$(jq length faltas.json)" -gt 0 ]; then
+            { echo "### ✗ Reprovado"; echo; echo "Modo: $modo"; jq -r '.[] | "- " + .' faltas.json; } | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          { echo "### ✓ Compilação e testes aprovados"; echo; echo "Modo: $modo"; } | tee -a "$GITHUB_STEP_SUMMARY"
+          jq '{nivel: .plano.outputs.nivel, interface: .plano.outputs.interface, glass: .plano.outputs.glass}' <<< "$RESULTADOS" > aprovacao.json
+      # É por este registro que se sabe quando tudo foi testado pela última vez.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.plano.outputs.nivel == 'critico'
+        with:
+          name: bateria-completa
+          path: aprovacao.json
+          retention-days: 14
+          overwrite: true

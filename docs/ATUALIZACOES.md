@@ -17,7 +17,7 @@ Cada release tem três arquivos: o instalador, o manifesto `t9boost-update.json`
 3. O aplicativo confere a cadeia do certificado com uma raiz embutida, o registro de transparência, o workflow, a tag, os identificadores do repositório e do dono, e os hashes.
 4. Só então o instalador é executado. O arquivo fica aberto contra alterações entre a conferência e a execução.
 
-Antes de publicar, o pipeline roda este mesmo verificador. Se ele recusar, a versão não sai.
+Antes de publicar, o pipeline roda este mesmo verificador. Se ele recusar, a versão não sai. Depois, parte da versão anterior e repete o caminho do aplicativo. Se ela não encontrar ou não comprovar a nova, a publicação é recolhida. Etapas em [PUBLICACAO.md](PUBLICACAO.md).
 
 ## Conferir manualmente
 
