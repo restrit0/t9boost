@@ -1,5 +1,22 @@
 # Relatório de testes
 
+## 0.1.0-beta.31
+
+Novo processo de compilação, testes e publicação, em 27/12/2026. O aplicativo não muda por fora.
+
+| Do começo dos testes à atualização disponível | Tempo |
+| --- | --- |
+| Beta 29, processo anterior | 27 min 05 s |
+| Beta 30, processo anterior | 27 min 42 s |
+| Beta 31, Safe Build, com todos os testes | 13 min 00 s |
+
+- **Mesmos testes, em menos tempo**: os registros dos dois processos, no mesmo código, foram comparados. As 101 verificações do Windows Glass em cada Windows, os 616 testes automatizados e as 57 medidas da interface continuam lá. Nenhum foi reprovado ou ignorado na versão publicada.
+- **Ensaios sem distribuir**: o primeiro passou em 14 min 55 s. O segundo reprovou por uma medição feita cedo demais, corrigida sem mudar o limite: o processador do Explorador era lido com o Windows ainda carregando. O terceiro passou em 11 min 18 s.
+- **O processo anterior continua funcionando**: rodou inteiro com o código novo. Uma parte reprovou, também por medir a altura da barra antes de o Explorador redimensioná-la. A medição foi corrigida e vale para os dois processos.
+- **Atualização automática**: a beta 30 encontrou, baixou e comprovou a beta 31 pelo link público.
+
+**Não verificado**: a volta ao processo anterior foi conferida em uma cópia, sem publicar uma versão por ela.
+
 ## 0.1.0-beta.23
 
 GitHub Actions, em 26/12/2026: Windows Server 2025 x64 e Windows 11 ARM. Release conferido pelo link público: SHA-256 e atestado de origem válidos. As duas máquinas não têm placa de vídeo.
