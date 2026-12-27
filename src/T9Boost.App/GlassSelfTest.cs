@@ -41,10 +41,9 @@ internal sealed partial class GlassSelfTest(string output)
             switch (stage)
             {
                 case "completo": await CycleAsync(CyclePart.All).ConfigureAwait(false); break;
-                case "aparencia": await CycleAsync(CyclePart.Looks).ConfigureAwait(false); break;
+                case "aparencia": await CycleAsync(CyclePart.Looks | CyclePart.Repeat).ConfigureAwait(false); break;
                 case "vidro": await CycleAsync(CyclePart.Surfaces).ConfigureAwait(false); break;
-                case "ciclo": await CycleAsync(CyclePart.Life).ConfigureAwait(false); break;
-                case "niveis": await CycleAsync(CyclePart.Levels).ConfigureAwait(false); break;
+                case "ciclo": await CycleAsync(CyclePart.Life | CyclePart.Levels).ConfigureAwait(false); break;
                 case "usuario": await PrepareAsync().ConfigureAwait(false); break;
                 case "icones" or "pastas" or "zoom":
                     if (stage != "zoom") await TimedAsync("ícones das pastas", FolderIconsAsync).ConfigureAwait(false);
@@ -95,9 +94,12 @@ internal sealed partial class GlassSelfTest(string output)
         /// <summary>Instalação que falha, um componente por vez, jogo, religação e queda do Explorador.</summary>
         Life = 4,
 
-        /// <summary>Consumo de cada nível, ligar e desligar seguidamente e módulo incompatível.</summary>
+        /// <summary>Consumo de cada nível.</summary>
         Levels = 8,
-        All = Looks | Surfaces | Life | Levels,
+
+        /// <summary>Ligar e desligar seguidamente e módulo incompatível.</summary>
+        Repeat = 16,
+        All = Looks | Surfaces | Life | Levels | Repeat,
     }
 
     /// <summary>Instala, usa, desliga e remove. As partes do meio rodam juntas ou cada uma em uma máquina.</summary>
@@ -120,7 +122,7 @@ internal sealed partial class GlassSelfTest(string output)
         _measures["espaco_mb"] = Math.Round(size / 1048576.0, 1);
         Check(size < 60_000_000, "ocupa menos de 60 MB");
         CheckReach();
-        CheckDock(reading, _settings.Dock);
+        await CheckDockAsync(reading, _settings.Dock).ConfigureAwait(false);
         await PhotoAsync("leve").ConfigureAwait(false);
         if (parts.HasFlag(CyclePart.Levels)) await TimedAsync("níveis", LevelsAsync).ConfigureAwait(false);
         if (parts.HasFlag(CyclePart.Looks))
@@ -150,7 +152,7 @@ internal sealed partial class GlassSelfTest(string output)
             Check(folder.Through < 0.05 && FolderWindows.Marked().Count == 0, $"as pastas voltam ao fundo do Windows ({folder})");
         }
 
-        if (parts.HasFlag(CyclePart.Levels)) await TimedAsync("ligar e desligar", RepeatAsync).ConfigureAwait(false);
+        if (parts.HasFlag(CyclePart.Repeat)) await TimedAsync("ligar e desligar", RepeatAsync).ConfigureAwait(false);
         var clean = await _manager.RemoveAsync().ConfigureAwait(false);
         Check(!_manager.HasOwnComponents && !IsEngineRunning(), clean ? "remove os componentes" : "remove os componentes, com restos em uso para depois");
         _measures["restos_em_uso"] = !clean;
@@ -250,7 +252,7 @@ internal sealed partial class GlassSelfTest(string output)
         {
             var reading = await _manager.ApplyAsync(_settings with { Dock = dock }, null, default).ConfigureAwait(false);
             ExpectActive(reading, name);
-            CheckDock(reading, dock);
+            await CheckDockAsync(reading, dock).ConfigureAwait(false);
             await PhotoAsync(name).ConfigureAwait(false);
             await CheckPlacementAsync(name, dock).ConfigureAwait(false);
         }
@@ -383,10 +385,13 @@ internal sealed partial class GlassSelfTest(string output)
         return [.. found.Cast<System.Windows.Automation.AutomationElement>().Where(e => !e.Current.IsOffscreen && !e.Current.BoundingRectangle.IsEmpty)];
     }
 
-    private void CheckDock(GlassReading reading, DockSettings dock)
+    private async Task CheckDockAsync(GlassReading reading, DockSettings dock)
     {
         Check(reading.DockSize == GlassPartStatus.Applied, $"altura e tamanho dos ícones confirmados: {reading.DockSize}");
         var expected = GlassPlan.Build(GlassLevel.Light, [GlassPart.Taskbar], false, dock).Single(p => p.Module == GlassCatalog.TaskbarSize).Settings.Single(s => s.Name == "TaskbarHeight").Value;
+        // O módulo já está em vigor, mas é o Explorador que redimensiona a janela, logo depois.
+        var clock = Stopwatch.StartNew();
+        while (TaskbarHeight().ToString(System.Globalization.CultureInfo.InvariantCulture) != expected && clock.Elapsed < TimeSpan.FromSeconds(5)) await Task.Delay(100).ConfigureAwait(false);
         Check(TaskbarHeight().ToString(System.Globalization.CultureInfo.InvariantCulture) == expected, $"a janela da barra tem a altura pedida: {TaskbarHeight()} de {expected}");
     }
 

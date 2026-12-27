@@ -1,10 +1,10 @@
 {
-  "_": "Risco e áreas de cada arquivo. Vale a primeira regra que combinar; o que não estiver aqui é crítico e testa tudo. As áreas de juntas dividem uma máquina quando estão no mesmo plano, porque são curtas. Níveis: rapido (não muda o programa), visual (rápido só quando a mudança é de aparência ou de texto; senão, intermediário), intermediario e critico.",
+  "_": "Risco e áreas de cada arquivo. Vale a primeira regra que combinar; o que não estiver aqui é crítico e testa tudo. As áreas de juntas dividem uma máquina quando estão no mesmo plano, porque são curtas e o GitHub só cede cinco máquinas com Windows 11 por vez. Níveis: rapido (não muda o programa), visual (rápido só quando a mudança é de aparência ou de texto; senão, intermediário), intermediario e critico.",
   "areas": {
     "interface": ["paginas", "cpu", "cs2", "painel", "personalizacao"],
-    "windows": ["aparencia", "vidro", "niveis", "ciclo", "zoom", "existente", "pastas", "menu"]
+    "windows": ["aparencia", "vidro", "ciclo", "zoom", "pastas", "existente", "menu"]
   },
-  "juntas": [["personalizacao", "cpu"], ["pastas", "menu"]],
+  "juntas": [["personalizacao", "cpu"], ["zoom", "pastas"], ["existente", "menu"]],
   "centrais": [
     "src/T9Boost.App/Program.cs", "src/T9Boost.App/App.xaml*", "src/T9Boost.App/MainWindow.xaml*", "src/T9Boost.App/Services/AppServices.cs",
     "src/T9Boost.App/ViewModels/MainViewModel.cs", "src/T9Boost.App/SelfTest*.cs", "src/T9Boost.App/GlassSelfTest*.cs", "src/T9Boost.Core/Persistence/Settings.cs"
@@ -21,7 +21,7 @@
     { "arquivos": ["src/T9Boost.App/SelfTest.Analysis.cs"], "nivel": "intermediario", "areas": ["paginas"] },
     { "arquivos": ["src/T9Boost.App/GlassSelfTest.Icons.cs"], "nivel": "intermediario", "areas": ["pastas"] },
     { "arquivos": ["src/T9Boost.App/GlassSelfTest.Zoom.cs"], "nivel": "intermediario", "areas": ["zoom"] },
-    { "arquivos": ["src/T9Boost.App/GlassSelfTest*.cs"], "nivel": "intermediario", "areas": ["aparencia", "vidro", "niveis", "ciclo", "zoom", "existente", "pastas"] },
+    { "arquivos": ["src/T9Boost.App/GlassSelfTest*.cs"], "nivel": "intermediario", "areas": ["aparencia", "vidro", "ciclo", "zoom", "existente", "pastas"] },
 
     { "arquivos": ["src/T9Boost.App/Themes/Dark.xaml", "src/T9Boost.App/Themes/Light.xaml"], "nivel": "visual", "areas": ["paginas", "painel"] },
     { "arquivos": ["src/T9Boost.App/Themes/Controls.xaml"], "nivel": "visual", "areas": ["interface"] },

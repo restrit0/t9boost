@@ -220,10 +220,17 @@ internal sealed partial class GlassSelfTest
         var moving = ExplorerTime();
         await LeaveAsync().ConfigureAwait(false);
         await Task.Delay(2000).ConfigureAwait(false);
-        var left = ExplorerTime();
-        await Task.Delay(5000).ConfigureAwait(false);
-        var idle = Percent(ExplorerTime() - left, 5);
-        _measures[name + "_explorador_cpu"] = $"passando o mouse {Percent(moving - start, 4)}%, parado {idle}%";
+        // Em uma máquina recém-ligada o Explorador ainda trabalha por conta própria. Um zoom que não parasse usaria o processador em todas as medidas.
+        List<double> readings = [];
+        while (readings.Count < 5 && (readings.Count == 0 || readings[^1] >= 1))
+        {
+            var left = ExplorerTime();
+            await Task.Delay(5000).ConfigureAwait(false);
+            readings.Add(Percent(ExplorerTime() - left, 5));
+        }
+
+        var idle = readings[^1];
+        _measures[name + "_explorador_cpu"] = $"passando o mouse {Percent(moving - start, 4)}%, parado {string.Join("%, ", readings)}%";
         Check(idle < 1, $"{name}: parado, o zoom não usa o processador ({idle}%)");
 
         static TimeSpan ExplorerTime() => Process.GetProcessesByName("explorer").Aggregate(TimeSpan.Zero, (sum, p) => sum + p.TotalProcessorTime);
