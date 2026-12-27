@@ -123,6 +123,11 @@ class Dependentes(unittest.TestCase):
         self.assertEqual("critico", p["nivel"])
         self.assertIn("CursorManager.cs usa", p["motivos"][-1])
 
+    def test_tela_de_area_critica_que_usa_um_desenho_e_testada_sem_subir_o_nivel(self):
+        fontes = {"src/T9Boost.App/Controls/Charts.cs": "class Sparkline { int x; }", "src/T9Boost.App/Views/CpuBoost.xaml": "<Page><c:Sparkline/></Page>", "src/T9Boost.App/ViewModels/Cs2BoostViewModel.cs": "class Cs2BoostViewModel { Sparkline s; }"}
+        p = planejar(("src/T9Boost.App/Controls/Charts.cs", "class Sparkline { }", fontes["src/T9Boost.App/Controls/Charts.cs"]), fontes=fontes)
+        self.assertEqual(("intermediario", {"paginas", "cpu", "cs2"}), (p["nivel"], {a for g in p["interface"] for a in g.split(",")}))
+
 
 class Projeto(unittest.TestCase):
     def test_toda_regra_ainda_encontra_um_arquivo(self):

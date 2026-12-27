@@ -173,8 +173,8 @@ class Regras:
         return [",".join(partes) for partes in divisao.values()]
 
     def critico(self, caminho):
-        regra = self.de(caminho)
-        return regra["nivel"] == "critico" or regra.get("senao") == "critico"
+        """Um componente crítico em si. Uma tela que só mostra o que ele faz não é: quando usa o que mudou, ela é testada, sem subir o nível."""
+        return self.de(caminho)["nivel"] == "critico"
 
 
 def so_versao(antes, depois):

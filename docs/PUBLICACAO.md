@@ -15,7 +15,7 @@ Quem escolhe é `tools/pipeline/plano.py`, com as regras de `tools/pipeline/regr
 1. Compara o commit com a **última versão publicada**, e não com o commit anterior. Nada fica sem teste por ter passado em um commit do meio.
 2. Cada arquivo recebe o risco da primeira regra que combinar. **Arquivo sem regra é crítico.**
 3. Uma tela só é "aparência" se os elementos com ligação, comando, nome ou comportamento forem os mesmos antes e depois. Um código da interface só é "texto" se nada além de frases mudou.
-4. Quem usa o que mudou, direta ou indiretamente, entra nos testes. Se um deles for crítico, o nível sobe para Safe Build.
+4. Quem usa o que mudou, direta ou indiretamente, entra nos testes. Se um componente crítico depende dela, o nível sobe para Safe Build. Uma tela que só mostra esse componente é testada sem subir o nível.
 5. Sem uma bateria completa aprovada nos últimos 8 dias, a próxima mudança também é Safe Build. `completa.yml` roda essa bateria toda segunda-feira.
 
 O nível nunca pode ser baixado à mão. Para subir, escreva `[completo]` na mensagem do commit. As provas dessas regras rodam no começo de toda execução.
