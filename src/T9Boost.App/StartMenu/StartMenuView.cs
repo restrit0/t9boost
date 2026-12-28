@@ -226,8 +226,9 @@ public sealed partial class StartMenuView : ContentControl
 
     private void AddIcon(ContextMenu menu, IReadOnlyList<string> keys, string name)
     {
-        Add(menu, "Trocar ícone…", () => _model.ChangeIcon(keys, name));
-        if (_model.HasIcon(keys)) Add(menu, "Voltar ao ícone original", () => _model.RestoreIcon(keys));
+        Add(menu, "Alterar ícone", () => _model.ChangeIcon(keys, name));
+        Add(menu, "Restaurar ícone original", () => _model.RestoreIcon(keys));
+        if (!_model.HasIcon(keys) && menu.Items[^1] is MenuItem restore) (restore.IsEnabled, restore.Opacity) = (false, 0.4);
     }
 
     private void AddFile(ContextMenu menu, StartApp app)

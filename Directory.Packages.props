@@ -3,6 +3,9 @@
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageVersion Include="Microsoft.Data.Sqlite.Core" Version="10.0.16" />
+    <PackageVersion Include="SharpVectors.Wpf" Version="1.8.6" />
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" />
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <PackageVersion Include="System.Management" Version="10.0.16" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />

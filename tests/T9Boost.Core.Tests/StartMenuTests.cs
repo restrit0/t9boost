@@ -288,11 +288,87 @@ public sealed class StartMenuTests
         var icon = new byte[size * size * 4];
         for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) (icon[(((y * size) + x) * 4) + (x < size / 2 ? 2 : 0)], icon[(((y * size) + x) * 4) + 3]) = (255, 255); // Vermelho à esquerda, azul à direita.
         var glow = IconPixels.Glow(icon, size, size);
-        (int Blue, int Red, int Alpha) At(int x, int y) => (glow[((y * IconPixels.GlowSize) + x) * 4], glow[(((y * IconPixels.GlowSize) + x) * 4) + 2], glow[(((y * IconPixels.GlowSize) + x) * 4) + 3]);
-        Assert.True(At(20, 32) is { Red: > 60, Blue: < 30 } && At(43, 32) is { Blue: > 60, Red: < 30 });
-        Assert.True(At(20, 32).Alpha > At(12, 32).Alpha && At(12, 32).Alpha > At(6, 32).Alpha && At(12, 32).Alpha > 20);
-        for (var i = 0; i < IconPixels.GlowSize; i++) Assert.True(At(i, 0).Alpha <= 1 && At(0, i).Alpha <= 1 && At(i, 63).Alpha <= 1 && At(63, i).Alpha <= 1);
-        for (var i = 0; i < glow.Length; i += 4) Assert.True(Math.Max(glow[i], Math.Max(glow[i + 1], glow[i + 2])) <= glow[i + 3]);
+        // Média de uma vizinhança: cada ponto sozinho leva um de dois tons vizinhos.
+        (double Blue, double Red, double Alpha) At(int x, int y)
+        {
+            double[] sum = [0, 0, 0, 0];
+            for (var v = y - 3; v <= y + 3; v++) for (var u = x - 3; u <= x + 3; u++) for (var c = 0; c < 4; c++) sum[c] += glow[(((v * IconPixels.GlowSize) + u) * 4) + c] / 49.0;
+            return (sum[0], sum[2], sum[3]);
+        }
+
+        Assert.True(At(38, 61) is { Red: > 14, Blue: < 8 } && At(83, 61) is { Blue: > 14, Red: < 8 });
+        Assert.True(At(38, 61).Alpha > At(24, 61).Alpha && At(24, 61).Alpha > At(12, 61).Alpha && At(24, 61).Alpha > 1);
+        for (var i = 0; i < glow.Length; i += 4) Assert.True(glow[i + 3] <= 64 && Math.Max(glow[i], Math.Max(glow[i + 1], glow[i + 2])) <= glow[i + 3]);
+        for (var i = 0; i < IconPixels.GlowSize; i++) Assert.True(At(Math.Clamp(i, 3, 118), 3).Alpha < 0.3 && At(3, Math.Clamp(i, 3, 118)).Alpha < 0.3);
+    }
+
+    [Fact]
+    public void A_luz_nao_forma_faixas()
+    {
+        var icon = new byte[56 * 56 * 4];
+        for (var i = 0; i < icon.Length; i += 4) (icon[i], icon[i + 1], icon[i + 2], icon[i + 3]) = (255, 100, 46, 255);
+        var glow = IconPixels.Glow(icon, 56, 56);
+        // Uma faixa é uma sequência comprida do mesmo tom. Do lado do ícone até a luz acabar, nenhuma pode aparecer.
+        var longest = 0;
+        for (var y = 50; y < 72; y++)
+            for (int x = 15, run = 1; x < 42; x++)
+            {
+                run = glow[((y * IconPixels.GlowSize) + x) * 4] == glow[((y * IconPixels.GlowSize) + x - 1) * 4] ? run + 1 : 1;
+                longest = Math.Max(longest, run);
+            }
+
+        Assert.InRange(longest, 1, 9);
+
+        // E a média de cada coluna cai aos poucos, sem degrau de um tom inteiro.
+        double Column(int x) => Enumerable.Range(40, 42).Average(y => glow[((y * IconPixels.GlowSize) + x) * 4]);
+        for (var x = 6; x < 42; x++) Assert.InRange(Column(x) - Column(x - 1), -0.3, 2.2);
+    }
+
+    [Fact]
+    public void A_luz_entra_no_fundo_sem_mudar_a_opacidade_nem_sair_do_lugar()
+    {
+        const int width = 300, height = 200;
+        var ground = new byte[width * height * 4];
+        for (var i = 0; i < ground.Length; i += 4) (ground[i], ground[i + 1], ground[i + 2], ground[i + 3]) = (14, 14, 14, 217);
+        var glow = new byte[IconPixels.GlowSize * IconPixels.GlowSize * 4];
+        Array.Fill(glow, (byte)10);
+        IconPixels.Shine(ground, width, height, glow, (280, 100), IconPixels.GlowSize * 1.5, (200, 0, 290, height));
+        byte At(int x, int y) => ground[((y * width) + x) * 4];
+        Assert.Equal((24, 24, 14, 14), (At(280, 100), At(200, 100), At(199, 100), At(291, 100)));
+        Assert.Equal((14, 24), (At(250, 4), At(250, 12)));
+        for (var i = 3; i < ground.Length; i += 4) Assert.Equal(217, ground[i]);
+    }
+
+    [Fact]
+    public void As_sobras_transparentes_de_uma_imagem_nao_contam()
+    {
+        var picture = new byte[40 * 20 * 4];
+        for (var y = 5; y < 9; y++) for (var x = 10; x < 30; x++) picture[(((y * 40) + x) * 4) + 3] = 255;
+        Assert.Equal((10, 5, 20, 4), IconPixels.Drawn(picture, 40, 20));
+        Assert.Null(IconPixels.Drawn(new byte[16], 2, 2));
+    }
+
+    [Fact]
+    public void Um_svg_fica_so_com_o_desenho()
+    {
+        static string? Clean(string text) => SvgCleaner.Clean(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text))) is { } clean ? System.Text.Encoding.UTF8.GetString(clean) : null;
+        var clean = Clean("""
+            <?xml version="1.0"?><?xml-stylesheet href="http://x.test/a.css"?>
+            <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [<!ENTITY azul "#2b8cff">]>
+            <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" onload="roubar()">
+              <style>@import url(http://x.test/b.css); .a{fill:url(#g)} .b{fill:url('http://x.test/c')} .c{fill:u\rl(http://x.test/d)}</style>
+              <script>alert(1)</script><foreignObject><p>oi</p></foreignObject>
+              <image href="file:///C:/segredo.png"/><image xlink:href="http://x.test/e.png"/><image href="data:image/png;base64,AAAA"/>
+              <use xlink:href="#g"/><a href="http://x.test"><circle class="a" r="5" fill="&azul;"/></a>
+            </svg>
+            """);
+        Assert.NotNull(clean);
+        Assert.All(new[] { "x.test", "file:", "script", "foreignObject", "onload", "DOCTYPE", "@import" }, bad => Assert.DoesNotContain(bad, clean, StringComparison.OrdinalIgnoreCase));
+        Assert.All(new[] { "<circle", "#2b8cff", "url(#g)", "data:image/png", "href=\"#g\"" }, good => Assert.Contains(good, clean, StringComparison.Ordinal));
+        Assert.Null(Clean("<html><body/></html>"));
+        Assert.Null(Clean("não é um desenho"));
+        var bomb = string.Concat(Enumerable.Range(1, 9).Select(i => $"<!ENTITY a{i} \"{string.Concat(Enumerable.Repeat($"&a{i - 1};", 10))}\">"));
+        Assert.Null(Clean($"<!DOCTYPE svg [<!ENTITY a0 \"xxxxxxxxxx\">{bomb}]><svg xmlns=\"http://www.w3.org/2000/svg\"><text>&a9;</text></svg>"));
     }
 
     [Fact]

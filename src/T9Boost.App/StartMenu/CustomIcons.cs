@@ -1,5 +1,4 @@
 using System.IO;
-using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using T9Boost.App.Services;
@@ -14,7 +13,7 @@ namespace T9Boost.App.StartMenu;
 /// </summary>
 public sealed class CustomIcons(AppServices services, Func<string, Task<AppPicture?>> ofProgram)
 {
-    public const string Filter = "Imagens e programas|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp;*.ico;*.exe;*.lnk";
+    public const string Filter = "Imagens e programas|*.png;*.ico;*.svg;*.webp;*.jpg;*.jpeg;*.bmp;*.gif;*.exe;*.lnk";
     private const int Size = 256;
     private const long Largest = 64 * 1024 * 1024;
     private readonly Dictionary<string, ImageSource?> _read = new(StringComparer.Ordinal);
@@ -30,7 +29,7 @@ public sealed class CustomIcons(AppServices services, Func<string, Task<AppPictu
         foreach (var key in keys)
         {
             if (FileOf(key) is not { } file) continue;
-            if (!_read.TryGetValue(file, out var image)) _read[file] = image = Open(Path.Combine(Folder, file), 0);
+            if (!_read.TryGetValue(file, out var image)) _read[file] = image = PictureReader.OpenOwn(Path.Combine(Folder, file));
             if (image is not null) return image;
         }
 
@@ -42,17 +41,20 @@ public sealed class CustomIcons(AppServices services, Func<string, Task<AppPictu
     {
         try
         {
-            var picture = Path.GetExtension(source).ToUpperInvariant() is ".EXE" or ".LNK" ? StartLibrary.ToImage(await ofProgram(source)) : await Task.Run(() => new FileInfo(source).Length > Largest ? null : Open(source, Size));
+            var picture = Path.GetExtension(source).ToUpperInvariant() is ".EXE" or ".LNK" ? StartLibrary.ToImage(await ofProgram(source)) : await Task.Run(() => new FileInfo(source).Length > Largest ? null : PictureReader.Open(source, Size * 4));
             if (picture is null) return false;
             var name = $"{Guid.NewGuid():N}.png";
-            await Task.Run(() =>
+            var saved = await Task.Run(() =>
             {
+                if (PictureReader.Square(picture, Size) is not { } square) return false;
                 Directory.CreateDirectory(Folder);
                 var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(Square(picture)));
+                encoder.Frames.Add(BitmapFrame.Create(square));
                 using var file = File.Create(Path.Combine(Folder, name));
                 encoder.Save(file);
+                return true;
             });
+            if (!saved) return false;
             Save(keys, name);
             return true;
         }
@@ -89,47 +91,4 @@ public sealed class CustomIcons(AppServices services, Func<string, Task<AppPictu
 
     /// <summary>Só o formato de nome que o T9Boost cria: as configurações nunca apontam para outra pasta.</summary>
     private static bool IsOwn(string file) => file.Length == 36 && file.EndsWith(".png", StringComparison.Ordinal) && Guid.TryParseExact(file[..32], "N", out _);
-
-    /// <summary>A maior das imagens do arquivo: um .ico traz várias.</summary>
-    private static BitmapSource? Open(string file, int limit)
-    {
-        try
-        {
-            using var stream = File.OpenRead(file);
-            BitmapSource image = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames.OrderByDescending(f => f.PixelWidth).ThenByDescending(f => f.Format.BitsPerPixel).First();
-            if (limit > 0 && Math.Max(image.PixelWidth, image.PixelHeight) > limit)
-            {
-                stream.Position = 0;
-                var small = new BitmapImage(); // Reduzida ao abrir: uma foto grande não ocupa a memória inteira.
-                small.BeginInit();
-                (small.CacheOption, small.StreamSource) = (BitmapCacheOption.OnLoad, stream);
-                if (image.PixelWidth >= image.PixelHeight) small.DecodePixelWidth = limit;
-                else small.DecodePixelHeight = limit;
-                small.EndInit();
-                image = small;
-            }
-
-            image.Freeze();
-            return image;
-        }
-        catch (Exception e) when (e is NotSupportedException or FileFormatException or IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or ArgumentException or OverflowException or InvalidOperationException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>Uma imagem comprida fica inteira, no meio de um quadrado transparente.</summary>
-    private static BitmapSource Square(BitmapSource image)
-    {
-        var side = Math.Min(Size, Math.Max(image.PixelWidth, image.PixelHeight));
-        var scale = (double)side / Math.Max(image.PixelWidth, image.PixelHeight);
-        var (width, height) = (image.PixelWidth * scale, image.PixelHeight * scale);
-        var drawing = new DrawingVisual();
-        RenderOptions.SetBitmapScalingMode(drawing, BitmapScalingMode.HighQuality);
-        using (var dc = drawing.RenderOpen()) dc.DrawImage(image, new Rect((side - width) / 2, (side - height) / 2, width, height));
-        var target = new RenderTargetBitmap(side, side, 96, 96, PixelFormats.Pbgra32);
-        target.Render(drawing);
-        target.Freeze();
-        return target;
-    }
 }

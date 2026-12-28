@@ -284,6 +284,7 @@ var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b
         var scroll = StartMenuView.All<System.Windows.Controls.ScrollViewer>(view).First(s => s.Name == "PlayedRow");
         Expect(model.Games.All(g => g.Glow is not null) && scroll.ScrollableWidth < 1, $"Painel: cinco jogos não cabem na linha ou estão sem luz (sobram {scroll.ScrollableWidth:0}).");
         CaptureScreen("3-Panel-jogos");
+        await LightAsync(model);
         if (row.Count < 6 || before > 0) return [.. row.Select(r => r.Name)];
 
         // O sexto aparece em parte, e a roda do mouse anda até ele.
@@ -413,7 +414,8 @@ var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b
         await Task.Delay(500);
         menu = OpenMenu();
         CaptureScreen("3-Panel-botao-direito");
-        Expect(Names(menu).Contains("Trocar ícone…", StringComparison.Ordinal), $"Painel: o botão direito não ofereceu trocar o ícone ({Names(menu)}).");
+        Expect(Names(menu).Contains("Alterar ícone", StringComparison.Ordinal), $"Painel: o botão direito não ofereceu alterar o ícone ({Names(menu)}).");
+        Expect(menu?.Items.OfType<System.Windows.Controls.MenuItem>().Any(i => i.Header as string == "Restaurar ícone original" && !i.IsEnabled) == true, $"Painel: restaurar deveria aparecer apagado sem um ícone escolhido ({Names(menu)}).");
         Expect(Pick(menu, "Remover dos jogos"), $"Painel: o botão direito não ofereceu remover o jogo ({Names(menu)}).");
         await UntilAsync(() => !InGames(game), 5);
         Expect(!InGames(game) && !InPins(game), "Painel: o jogo removido continuou no menu.");
@@ -487,6 +489,94 @@ var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b
         Expect(Menu.Window.View is { IsDragging: false, Ghosts: 0 }, $"Painel: depois de soltar, sobraram {Menu.Window.View.Ghosts} imagens do arraste.");
     }
 
+    /// <summary>A luz fica no fundo do menu e muda com o ícone escolhido para o jogo, na hora.</summary>
+    private async Task LightAsync(StartMenuModel model)
+    {
+        var window = Menu.Window!;
+        if (window is { HasBlur: true, HasFilm: true }) Expect(window.LitGames == model.Games.Count, $"Painel: {window.LitGames} de {model.Games.Count} jogos têm a luz no fundo do menu.");
+        var game = model.Games[0];
+        var (light, icon) = (game.Glow, game.Icon);
+        var file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"t9boost-luz-{Guid.NewGuid():N}.svg");
+        await System.IO.File.WriteAllTextAsync(file, GreenDrawing);
+        try
+        {
+            Expect(await Menu.Library.SetIconAsync(model.KeysOf(game), file), "Painel: o SVG não foi aceito como ícone do jogo.");
+            await UntilAsync(() => game.Glow is not null && !ReferenceEquals(game.Glow, light), 10);
+            var (_, green, red) = Average(game.Glow);
+            Expect(green > red * 2 && green > 1, $"Painel: a luz não acompanhou o ícone novo (verde {green:0.0}, vermelho {red:0.0}).");
+            await Task.Delay(300);
+            if (window is { HasBlur: true, HasFilm: true }) Expect(window.LitGames == model.Games.Count, "Painel: a luz saiu do fundo depois da troca do ícone.");
+            CaptureScreen("3-Panel-luz-do-icone-novo");
+            var lit = game.Glow;
+            model.RestoreIcon(model.KeysOf(game));
+            await UntilAsync(() => !ReferenceEquals(game.Glow, lit), 10);
+            Expect(!model.HasIcon(model.KeysOf(game)) && Average(game.Glow) == Average(light) && (game.Icon is null) == (icon is null), "Painel: restaurar não devolveu o ícone e a luz do jogo.");
+        }
+        finally
+        {
+            System.IO.File.Delete(file);
+        }
+    }
+
+    private const string GreenDrawing = """
+        <?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><style>.a{fill:#14c83c}</style><script>while(true){}</script><rect class="a" x="4" y="12" width="40" height="24"/></svg>
+        """;
+
+    /// <summary>Média de azul, verde e vermelho de uma imagem.</summary>
+    private static (double Blue, double Green, double Red) Average(System.Windows.Media.ImageSource? source)
+    {
+        var pixels = PixelsOf(source);
+        double Of(int color) => pixels.Length == 0 ? 0 : pixels.Where((_, i) => i % 4 == color).Average(p => (double)p);
+        return (Of(0), Of(1), Of(2));
+    }
+
+    private static byte[] PixelsOf(System.Windows.Media.ImageSource? source)
+    {
+        if (source is not System.Windows.Media.Imaging.BitmapSource image) return [];
+        var plain = new System.Windows.Media.Imaging.FormatConvertedBitmap(image, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+        var pixels = new byte[plain.PixelWidth * plain.PixelHeight * 4];
+        plain.CopyPixels(pixels, plain.PixelWidth * 4, 0);
+        return pixels;
+    }
+
+    /// <summary>
+    /// O mesmo desenho verde, de 40 por 24 com sobras transparentes, em cada formato: as sobras saem, a proporção fica e o fundo continua
+    /// transparente. O JPG não tem transparência.
+    /// </summary>
+    private async Task FormatsAsync(StartMenuModel model, StartItem item)
+    {
+        var folder = System.IO.Directory.CreateTempSubdirectory("t9boost-formatos-").FullName;
+        try
+        {
+            var solid = new System.Windows.Media.DrawingVisual();
+            using (var dc = solid.RenderOpen()) dc.DrawRectangle(new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(20, 200, 60)), null, new(0, 0, 40, 24));
+            var picture = new System.Windows.Media.Imaging.RenderTargetBitmap(40, 24, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            picture.Render(solid);
+            var jpg = new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = 95 };
+            jpg.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(picture));
+            using (var stream = System.IO.File.Create(System.IO.Path.Combine(folder, "a.jpg"))) jpg.Save(stream);
+            await System.IO.File.WriteAllTextAsync(System.IO.Path.Combine(folder, "a.svg"), GreenDrawing);
+            await System.IO.File.WriteAllBytesAsync(System.IO.Path.Combine(folder, "a.webp"), Convert.FromBase64String("UklGRjAAAABXRUJQVlA4TCQAAAAvL8ALEA8wyEMxPPMf8CCTtqmD+Xc5BzUwdkf0fwKYWdU8wUw="));
+            await System.IO.File.WriteAllBytesAsync(System.IO.Path.Combine(folder, "a.ico"), Convert.FromBase64String("AAABAAIAEBAAAAAAIAAJAQAAJgAAADAwAAAAACAAiQAAAC8BAACJUE5HDQoaCgAAAA1JSERSAAAAEAAAABAIBgAAAB/z/2EAAADQSURBVHicxZMxbsJAFETfD7tGtohEyzngJFyBOlWOkntwEjhHWhDIFvZak2KxXX4jiswvtpmZP5qvhTdhAOj5vq7WuwHy5s1pW9WLVcFlpmoNVX9vf3fnOgC0XflTVLZX2SUgOPJkyxjaa3kEDgP5k2BrMFg4dfSCYFkzbVOikxCJJDcBnQIoTQY2jAzMiaCRDfDhbHORE2gYE3i3tZE9GWCBaIYRZ5QYiZY1kwE3ki6gRD+jxFz0bTQoYvNVP1bfNJ72iaWoYtPOIzv4/8/0B2g5Sw9JUCCcAAAAAElFTkSuQmCCiVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAUElEQVR4nO3PsRFAAAAEQdSgGIHyBYrRAzGRwMwFdsOP/oYBAOC/xucw7+tZHHnrWLbb56k68hUBNQE1ATUBNQE1ATUBNQE1ATUBNQEAAHQumnYEMD7KAwQAAAAASUVORK5CYII="));
+            foreach (var kind in new[] { "jpg", "svg", "webp", "ico" })
+            {
+                var taken = await Menu.Library.SetIconAsync(model.KeysOf(item), System.IO.Path.Combine(folder, $"a.{kind}"));
+                Expect(taken, $"Painel: o formato {kind} não foi aceito como ícone.");
+                if (!taken) continue;
+                var pixels = PixelsOf(item.Icon);
+                var side = (int)Math.Sqrt(pixels.Length / 4);
+                byte[] At(double x, double y) => side == 0 ? [0, 0, 0, 0] : pixels.AsSpan((((int)(y * side) * side) + (int)(x * side)) * 4, 4).ToArray();
+                byte[] middle = At(0.5, 0.5), edge = At(0.03, 0.5), corner = At(0.5, 0.05);
+                Expect(middle is [> 40 and < 80, > 180 and < 220, < 40, 255] && edge[3] > 200 && corner[3] == 0,
+                    $"Painel: o ícone em {kind} saiu diferente (lado {side}; meio {string.Join(',', middle)}; borda {string.Join(',', edge)}; alto {string.Join(',', corner)}).");
+            }
+        }
+        finally
+        {
+            System.IO.Directory.Delete(folder, true);
+        }
+    }
+
     /// <summary>Trocar o ícone de um fixado por uma imagem do computador e voltar ao original. Só a escolha do arquivo é do teste.</summary>
     private async Task IconAsync(StartMenuModel model)
     {
@@ -512,6 +602,7 @@ var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b
             CaptureScreen("3-Panel-icone-trocado");
             Expect(Menu.Window is { IsOpen: true } && item.Icon is System.Windows.Media.Imaging.BitmapSource { PixelWidth: 256 } && model.HasIcon(model.KeysOf(item)), "Painel: o ícone escolhido não apareceu ou o menu não voltou.");
             Expect(!await Menu.Library.SetIconAsync(model.KeysOf(item), System.IO.Path.Combine(Environment.SystemDirectory, "drivers", "etc", "hosts")) && model.HasIcon(model.KeysOf(item)), "Painel: um arquivo que não é imagem mudou o ícone.");
+            await FormatsAsync(model, item);
             model.RestoreIcon(model.KeysOf(item));
             await UntilAsync(() => item.Icon is System.Windows.Media.Imaging.BitmapSource s && original is System.Windows.Media.Imaging.BitmapSource o && s.PixelWidth == o.PixelWidth, 10);
             var folder = System.IO.Path.Combine(services.Paths.DataDirectory, "icones-do-menu");

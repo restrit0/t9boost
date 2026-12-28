@@ -236,13 +236,16 @@
         </Button>
     </DataTemplate>
     <!-- Atrás do ícone, a luz que ele mesmo espalharia: uma imagem pequena feita uma vez, e não um efeito calculado a cada quadro -->
+    <s:Double x:Key="MenuLight" xmlns:s="clr-namespace:System;assembly=System.Runtime">1</s:Double>
     <DataTemplate x:Key="GameTile">
         <Button Style="{StaticResource Bare}" VerticalContentAlignment="Center" Width="{Binding DataContext.GameWidth, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" Height="83" Padding="5,0" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
             <Button.ToolTip><ToolTip Content="{Binding Name}" /></Button.ToolTip>
             <StackPanel>
                 <Grid Width="38" Height="38" Style="{StaticResource Lift}">
                     <Grid.RenderTransform><ScaleTransform /></Grid.RenderTransform>
-                    <Image Width="121.6" Height="121.6" Margin="-41.8" Source="{Binding Glow}" Opacity="0.12" IsHitTestVisible="False" />
+                    <!-- Um ponto da imagem por ponto da tela: suavizar de novo juntaria os tons e as faixas voltariam.
+                         Com o desfoque ligado, quem desenha a luz é a janela, no fundo do menu, e esta só guarda o lugar. -->
+                    <Image x:Name="Light" Width="122" Height="122" Margin="-42" Source="{Binding Glow}" Opacity="{DynamicResource MenuLight}" RenderOptions.BitmapScalingMode="NearestNeighbor" IsHitTestVisible="False" />
                     <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality"><Image.Clip><RectangleGeometry Rect="0,0,38,38" RadiusX="7" RadiusY="7" /></Image.Clip></Image>
                 </Grid>
                 <TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,7,0,0" TextAlignment="Center" Text="{Binding Name}" />

@@ -51,6 +51,7 @@ internal sealed partial class StartMenuWindow : Window
     private readonly DispatcherTimer _end = new(DispatcherPriority.Send);
     private Brush? _behind, _groundOf;
     private (int Width, int Height, double Radius) _groundSize;
+    private Light[] _lights = [];
     private BackdropWindow? _blur;
     private ScreenArea _screen = Screens.All()[0];
     private nint _handle;
@@ -75,6 +76,7 @@ internal sealed partial class StartMenuWindow : Window
         _end.Tick += (_, _) => Settle();
         SourceInitialized += OnSourceInitialized;
         SizeChanged += (_, _) => Place();
+        if (_hasBlur && model.Style == StartStyle.Panel) _view.LayoutUpdated += (_, _) => Relight();
         Deactivated += (_, _) => Dismiss();
         model.Leaving += Leave;
         model.CloseRequested += Dismiss;
@@ -94,6 +96,10 @@ internal sealed partial class StartMenuWindow : Window
 
     /// <summary>Quanto demorou para entregar a imagem do menu à placa de vídeo, na última vez.</summary>
     internal TimeSpan LastFilm { get; private set; }
+
+    /// <summary>Quantos jogos têm a luz desenhada no fundo do menu.</summary>
+    internal int LitGames => _blur is { HasGround: true } ? _lights.Length : 0;
+
     private double Lowest => IsFull ? BelowFull : Below;
     private bool IsFull => _model.Style == StartStyle.FullScreen;
 
@@ -237,7 +243,7 @@ internal sealed partial class StartMenuWindow : Window
             (_hasFilm, _filming, _moving) = (false, false, false);
             _end.Stop();
             Expose();
-            if (_hasBlur) foreach (var key in Glasses) _view.Resources.Remove(key);
+            if (_hasBlur) KeepGround();
             try
             {
                 _blur.DropFilm();
@@ -267,21 +273,100 @@ internal sealed partial class StartMenuWindow : Window
         int width = Math.Max(1, (int)Math.Round(_view.ActualWidth * _zoom.ScaleX * scale)), height = Math.Max(1, (int)Math.Round(_view.ActualHeight * _zoom.ScaleY * scale));
         var radius = StartMenuView.RadiusOf(_model.Style) * _zoom.ScaleX * scale;
         // O fundo fica com o compositor também depois do movimento: a troca pela janela de verdade não escurece nada.
-        if (_hasBlur && !_blur!.HasGround) foreach (var key in Glasses) _view.Resources.Remove(key);
+        if (_hasBlur && !_blur!.HasGround) KeepGround();
         var ground = IsFull ? _behind : _hasBlur && !_blur!.HasGround ? (Brush)_view.FindResource(StartMenuView.GlassOf(_model.Style)) : _groundOf;
-        if (ground is not null && (!_blur!.HasGround || ground != _groundOf || _groundSize != (width, height, radius)))
+        var lights = _hasBlur ? Lights() : [];
+        if (ground is not null && (!_blur!.HasGround || ground != _groundOf || _groundSize != (width, height, radius) || !lights.SequenceEqual(_lights)))
         {
             var grow = IsFull ? 4 : 1; // O papel de parede já vem desfocado e reduzido.
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen()) dc.DrawRoundedRectangle(ground, null, new Rect(0, 0, (width + grow - 1) / grow, (height + grow - 1) / grow), radius, radius);
-            Render(visual, (width + grow - 1) / grow, (height + grow - 1) / grow, 96, (pixels, w, h) => _blur!.LoadGround(pixels, w, h, grow, still: IsFull));
-            (_groundOf, _groundSize) = (ground, (width, height, radius));
-            if (_hasBlur) foreach (var key in Glasses) _view.Resources[key] = Catcher;
+            Render(visual, (width + grow - 1) / grow, (height + grow - 1) / grow, 96, (pixels, w, h) =>
+            {
+                Shine(pixels, w, h, lights);
+                _blur!.LoadGround(pixels, w, h, grow, still: IsFull);
+            });
+            (_groundOf, _groundSize, _lights) = (ground, (width, height, radius), lights);
+            if (_hasBlur) LendGround();
             _view.UpdateLayout();
         }
 
         Render(_view, width, height, 96 * scale, _blur!.Load);
     }
+
+    /// <summary>O fundo e a luz dos jogos ficam com a própria janela.</summary>
+    private void KeepGround()
+    {
+        foreach (var key in Glasses) _view.Resources.Remove(key);
+        _view.Resources.Remove("MenuLight");
+        _lights = [];
+    }
+
+    /// <summary>O fundo e a luz dos jogos ficam com o compositor: a janela não os desenha.</summary>
+    private void LendGround()
+    {
+        foreach (var key in Glasses) _view.Resources[key] = Catcher;
+        _view.Resources["MenuLight"] = 0.0;
+    }
+
+    /// <summary>A luz de cada jogo à vista e o meio do ícone dele, em unidades do menu. O lugar é o final, sem os movimentos em andamento.</summary>
+    private Light[] Lights()
+    {
+        if (_model.Style != StartStyle.Panel || StartMenuView.All<ScrollViewer>(_view).FirstOrDefault(s => s.Name == "PlayedRow") is not { IsVisible: true } row) return [];
+        var start = PlaceOf(row);
+        var inside = new Rect(start.X, start.Y, row.ActualWidth, row.ActualHeight);
+        return [.. StartMenuView.All<Image>(row).Where(i => i is { Name: "Light", IsVisible: true, Source: BitmapSource, Parent: FrameworkElement }).Select(i =>
+        {
+            var icon = (FrameworkElement)i.Parent;
+            var at = PlaceOf(icon);
+            return new Light((BitmapSource)i.Source, at.X + (icon.ActualWidth / 2), at.Y + (icon.ActualHeight / 2), inside);
+        })];
+    }
+
+    private Point PlaceOf(Visual element)
+    {
+        var place = new Point();
+        for (DependencyObject? at = element; at is Visual visual && at != _view; at = VisualTreeHelper.GetParent(at)) place += VisualTreeHelper.GetOffset(visual);
+        return place;
+    }
+
+    private void Shine(byte[] pixels, int width, int height, Light[] lights)
+    {
+        var scale = _zoom.ScaleX * _screen.Scale;
+        var glow = new byte[IconPixels.GlowSize * IconPixels.GlowSize * 4];
+        foreach (var light in lights)
+        {
+            light.Source.CopyPixels(glow, IconPixels.GlowSize * 4, 0);
+            IconPixels.Shine(pixels, width, height, glow, (light.X * scale, light.Y * scale), IconPixels.GlowSize * scale, (light.Inside.Left * scale, light.Inside.Top * scale, light.Inside.Right * scale, light.Inside.Bottom * scale));
+        }
+    }
+
+    /// <summary>Um jogo novo, um ícone trocado, a linha rolada ou outra página: a luz acompanha na hora. Sem mudança, nada é desenhado.</summary>
+    private void Relight()
+    {
+        if (!_open || _filming || !_hasBlur || _blur is not { HasGround: true } || _groundOf is null) return;
+        var lights = Lights();
+        if (lights.SequenceEqual(_lights)) return;
+        try
+        {
+            var (width, height, radius) = _groundSize;
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen()) dc.DrawRoundedRectangle(_groundOf, null, new Rect(0, 0, width, height), radius, radius);
+            Render(visual, width, height, 96, (pixels, w, h) =>
+            {
+                Shine(pixels, w, h, lights);
+                _blur.LoadGround(pixels, w, h, 1, still: false);
+            });
+            _lights = lights;
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException or ArgumentException or InvalidOperationException or OutOfMemoryException)
+        {
+            _lights = lights; // O fundo de antes continua; a próxima abertura desenha de novo.
+            LocalLog.Warn($"A luz dos jogos no menu não foi atualizada: {e.Message}");
+        }
+    }
+
+    private readonly record struct Light(BitmapSource Source, double X, double Y, Rect Inside);
 
     private static void Render(Visual visual, int width, int height, double dpi, Action<byte[], int, int> use)
     {
@@ -325,7 +410,12 @@ internal sealed partial class StartMenuWindow : Window
         // Fechando, a janela de verdade continua invisível: ela só volta a aparecer na próxima abertura.
         if (_to.Opacity > 0) Expose();
         Draw(_to.Scale, _to.Opacity, _to.Drop);
-        if (filmed && _to.Opacity > 0) Swap();
+        if (filmed && _to.Opacity > 0)
+        {
+            Swap();
+            Relight();
+        }
+
         if (_to.Opacity > 0)
         {
             _view.IsCalm = true;
@@ -505,6 +595,7 @@ internal sealed partial class StartMenuWindow : Window
 
         if (!_hasBlur) return;
         _hasBlur = false;
+        KeepGround();
         foreach (var key in Glasses) _view.Resources[key] = _view.FindResource("MenuPlain");
     }
 

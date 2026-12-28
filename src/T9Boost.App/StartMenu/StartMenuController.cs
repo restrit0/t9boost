@@ -165,7 +165,7 @@ public sealed class StartMenuController : IDisposable
         try
         {
             if (PickIcon($"Ícone de {name}") is { } file && !await Library.SetIconAsync(keys, file))
-                System.Windows.MessageBox.Show("Este arquivo não é uma imagem que o Windows consiga abrir. Escolha um PNG, JPG, ICO ou um programa.", "T9Boost", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+                System.Windows.MessageBox.Show("Não foi possível abrir este arquivo como imagem. Escolha um PNG, ICO, SVG, WebP, JPG ou um programa.", "T9Boost", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
             if (!_disposed && !_held && _window is not { IsOpen: true }) Open();
         }
         catch (Exception e)

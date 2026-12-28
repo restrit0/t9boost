@@ -2,6 +2,12 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.39
+
+- **Brilho dos jogos:** mais fraco e contínuo, sem as linhas entre os tons. A luz agora é desenhada dentro do fundo do menu, e não por cima dele.
+- **Alterar ícone:** o botão direito em qualquer aplicativo ou jogo do menu Iniciar aceita PNG, ICO, SVG, WebP e JPG, com fundo transparente e sem distorção. As sobras transparentes em volta do desenho são retiradas, para o ícone ficar do tamanho dos outros.
+- **Restaurar ícone original:** fica no mesmo menu e volta só aquele ícone. O brilho do jogo acompanha a troca na hora.
+
 ## 0.1.0-beta.38
 
 - **Painel:** o brilho atrás dos jogos ficou com cerca de um terço da força, no mesmo tamanho.

@@ -45,14 +45,15 @@ public static class IconPixels
         return cut;
     }
 
-    /// <summary>Lado da imagem da luz. O ícone ocuparia os 20 pontos do meio.</summary>
-    public const int GlowSize = 64;
+    /// <summary>Lado da imagem da luz. O ícone ocuparia os 38 pontos do meio.</summary>
+    public const int GlowSize = 122;
 
-    private const int GlowIcon = 20, GlowReach = 7;
+    private const int GlowIcon = 38, GlowReach = 13;
+    private const double GlowForce = 0.25;
 
     /// <summary>
     /// A luz que o ícone espalharia em volta: o próprio desenho, pequeno e bem desfocado, só com o que ele tem de cor. O preto e o cinza do
-    /// ícone não viram sombra. Pontos já multiplicados pela opacidade, na entrada e na saída.
+    /// ícone não viram sombra. Já sai na força da tela: enfraquecer depois deixaria poucos tons, com degraus visíveis entre eles. Pontos já multiplicados pela opacidade, na entrada e na saída.
     /// </summary>
     public static byte[] Glow(ReadOnlySpan<byte> pixels, int width, int height)
     {
@@ -82,11 +83,55 @@ public static class IconPixels
 
             // Três médias seguidas ficam muito perto de um desfoque gaussiano.
             for (var i = 0; i < 3; i++) light = Spread(Spread(light, 1), GlowSize);
-            for (var i = 0; i < light.Length; i++) glow[(i * 4) + c] = (byte)Math.Clamp(Math.Round(light[i]), 0, 255);
+            for (var i = 0; i < light.Length; i++) glow[(i * 4) + c] = (byte)Math.Clamp((int)((light[i] * GlowForce) + Grain(i % GlowSize, i / GlowSize, c)), 0, 255);
         }
 
         for (var i = 0; i < glow.Length; i += 4) glow[i + 3] = Math.Max(glow[i], Math.Max(glow[i + 1], glow[i + 2]));
         return glow;
+    }
+
+    /// <summary>
+    /// Soma a luz ao fundo escuro, sem mudar a opacidade dele. Solta em uma imagem quase transparente, cada tom da luz seria um degrau: com HDR
+    /// ou gerenciamento de cor, o Windows mistura em luz linear e um tom a mais aparece como seis.
+    /// </summary>
+    /// <param name="center">Meio do ícone, em pontos do fundo.</param>
+    /// <param name="side">Lado da luz, em pontos do fundo.</param>
+    /// <param name="inside">Parte do fundo que pode receber a luz.</param>
+    public static void Shine(Span<byte> ground, int width, int height, ReadOnlySpan<byte> glow, (double X, double Y) center, double side, (double Left, double Top, double Right, double Bottom) inside)
+    {
+        if (side < 1 || glow.Length < GlowSize * GlowSize * 4 || ground.Length < width * height * 4) return;
+        int left = (int)Math.Round(center.X - (side / 2)), top = (int)Math.Round(center.Y - (side / 2)), size = (int)Math.Round(side);
+        for (var y = Math.Max(0, Math.Max(top, (int)inside.Top)); y < Math.Min(Math.Min(height, top + size), inside.Bottom); y++)
+            for (var x = Math.Max(0, Math.Max(left, (int)inside.Left)); x < Math.Min(Math.Min(width, left + size), inside.Right); x++)
+            {
+                int to = ((y * width) + x) * 4, from = (((y - top) * GlowSize / size * GlowSize) + ((x - left) * GlowSize / size)) * 4;
+                for (var c = 0; c < 3; c++) ground[to + c] = (byte)Math.Min(ground[to + 3], ground[to + c] + glow[from + c]);
+            }
+    }
+
+    /// <summary>
+    /// De 0 a 1, diferente em cada ponto e espalhado por igual. Entre dois tons vizinhos, uma parte dos pontos recebe um e o resto recebe o
+    /// outro, na proporção certa: a passagem fica contínua, sem anéis.
+    /// </summary>
+    private static double Grain(int x, int y, int color)
+    {
+        var across = (0.06711056 * (x + (color * 47))) + (0.00583715 * (y + (color * 17)));
+        var spread = 52.9829189 * (across - Math.Floor(across));
+        return spread - Math.Floor(spread);
+    }
+
+    /// <summary>A parte da imagem que tem desenho, sem as sobras transparentes em volta. Nulo quando não há nada.</summary>
+    public static (int X, int Y, int Width, int Height)? Drawn(ReadOnlySpan<byte> pixels, int width, int height)
+    {
+        int left = width, top = height, right = -1, bottom = -1;
+        for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+            {
+                if (pixels[(((y * width) + x) * 4) + 3] < 8) continue;
+                (left, right, top, bottom) = (Math.Min(left, x), Math.Max(right, x), Math.Min(top, y), Math.Max(bottom, y));
+            }
+
+        return right < 0 ? null : (left, top, right - left + 1, bottom - top + 1);
     }
 
     private static double[] Spread(double[] light, int step)
