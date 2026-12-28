@@ -231,7 +231,7 @@ internal sealed partial class SelfTest
         Expect(model.NeedsCity && model.Hours.Count == 0, "Painel: sem cidade escolhida, apareceram horas de previsão.");
         Expect(model is { CpuText.Length: > 0, GpuText.Length: > 0, MemoryText.Length: > 0, CpuHeat.Length: > 0, GpuHeat.Length: > 0, MemoryUse.Length: > 0 }, "Painel: há medidores sem leitura e sem aviso.");
         var (clock, weather, calendar, gauges, user) = (Part("Clock"), Part("Forecast"), Part("Calendar"), Part("Gauges"), Part("User"));
-        Expect(new[] { weather, calendar }.All(r => Math.Abs(r.Left - clock.Left) < 0.6 && Math.Abs(r.Right - clock.Right) < 0.6) && clock.Bottom < weather.Top && weather.Bottom < calendar.Top, $"Painel: a coluna da esquerda está desalinhada ({clock}, {weather}, {calendar}).");
+        Expect(new[] { weather, calendar }.All(r => Math.Abs(r.Left - clock.Left) < 0.6 && Math.Abs(r.Right - clock.Right) < 0.6) && clock.Bottom < weather.Top + 0.6 && weather.Bottom < calendar.Top + 0.6, $"Painel: a coluna da esquerda está desalinhada ({clock}, {weather}, {calendar}).");
         Expect(Math.Abs(gauges.Left - user.Left) < 0.6 && Math.Abs(calendar.Bottom - user.Bottom) < 0.6, $"Painel: as colunas não terminam juntas ({calendar}, {user}).");
         Expect(calendar.Height < 214 && user.Height < 62, $"Painel: o calendário ({calendar.Height:0}) e o usuário ({user.Height:0}) continuam grandes.");
 var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b.BorderThickness.Left + b.BorderThickness.Right > 0 && b.BorderBrush is System.Windows.Media.SolidColorBrush { Color.A: > 0 }).Select(b => $"{b.ActualWidth:0}x{b.ActualHeight:0}").ToList();

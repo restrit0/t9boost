@@ -242,7 +242,7 @@
             <StackPanel>
                 <Grid Width="38" Height="38" Style="{StaticResource Lift}">
                     <Grid.RenderTransform><ScaleTransform /></Grid.RenderTransform>
-                    <Image Width="87" Height="87" Margin="-24.5" Source="{Binding Glow}" Opacity="0.4" IsHitTestVisible="False" />
+                    <Image Width="87" Height="87" Margin="-24.5" Source="{Binding Glow}" Opacity="0.5" IsHitTestVisible="False" />
                     <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality"><Image.Clip><RectangleGeometry Rect="0,0,38,38" RadiusX="7" RadiusY="7" /></Image.Clip></Image>
                 </Grid>
                 <TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,7,0,0" TextAlignment="Center" Text="{Binding Name}" />
@@ -375,8 +375,8 @@
                     <Border x:Name="Calendar" DockPanel.Dock="Bottom" Height="212" Style="{StaticResource Card}" Padding="10,8,8,12">
                         <DockPanel>
                             <DockPanel DockPanel.Dock="Top" Height="28">
-                                <Button Style="{StaticResource Round}" Background="Transparent" Width="28" Height="28" FontSize="10" Content="&#xE76B;" Command="{Binding TurnMonthCommand}" CommandParameter="-1" AutomationProperties.Name="Mês anterior" />
-                                <Button DockPanel.Dock="Right" Style="{StaticResource Round}" Background="Transparent" Width="28" Height="28" FontSize="10" Content="&#xE76C;" Command="{Binding TurnMonthCommand}" CommandParameter="1" AutomationProperties.Name="Próximo mês" />
+                                <Button Style="{StaticResource Round}" Background="Transparent" Width="28" Height="28" FontSize="11" FontWeight="Bold" Content="&#xE76B;" Command="{Binding TurnMonthCommand}" CommandParameter="-1" AutomationProperties.Name="Mês anterior" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Round}" Background="Transparent" Width="28" Height="28" FontSize="11" FontWeight="Bold" Content="&#xE76C;" Command="{Binding TurnMonthCommand}" CommandParameter="1" AutomationProperties.Name="Próximo mês" />
                                 <TextBlock Style="{StaticResource Head}" FontSize="15" TextAlignment="Center" Text="{Binding Month}" />
                             </DockPanel>
                             <UniformGrid DockPanel.Dock="Top" Columns="7" Margin="0,5,0,2"><TextBlock Style="{StaticResource Label}" FontSize="11" TextAlignment="Center" Text="S" /><TextBlock Style="{StaticResource Label}" FontSize="11" TextAlignment="Center" Text="T" /><TextBlock Style="{StaticResource Label}" FontSize="11" TextAlignment="Center" Text="Q" /><TextBlock Style="{StaticResource Label}" FontSize="11" TextAlignment="Center" Text="Q" /><TextBlock Style="{StaticResource Label}" FontSize="11" TextAlignment="Center" Text="S" /><TextBlock Style="{StaticResource Label}" FontSize="11" TextAlignment="Center" Text="S" /><TextBlock Style="{StaticResource Label}" FontSize="11" TextAlignment="Center" Text="D" /></UniformGrid>
@@ -430,8 +430,8 @@
                     <TextBox x:Name="Search" DockPanel.Dock="Top" Style="{StaticResource SearchLine}" />
                     <DockPanel DockPanel.Dock="Top" Height="28" Margin="3,24,2,10">
                         <Button DockPanel.Dock="Right" Style="{StaticResource AllButton}" Width="74" Height="26" Padding="0" VerticalAlignment="Center" AutomationProperties.Name="{Binding AllText}" Visibility="{Binding IsSearching, Converter={StaticResource Show}, ConverterParameter=not}">
-                            <Button.Content><Grid>
-                                <StackPanel Orientation="Horizontal" Visibility="{Binding ShowsAll, Converter={StaticResource Show}, ConverterParameter=not}"><TextBlock Style="{StaticResource Label}" FontSize="12" Text="Todos" /><TextBlock Style="{StaticResource Symbol}" FontSize="8" Margin="7,2,0,0" Text="&#xE70D;" /></StackPanel>
+                            <Button.Content><Grid HorizontalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding ShowsAll, Converter={StaticResource Show}, ConverterParameter=not}"><TextBlock Style="{StaticResource Label}" FontSize="12" Text="Todos" /><TextBlock Style="{StaticResource Symbol}" FontSize="8.5" FontWeight="Bold" Margin="7,2,0,0" Text="&#xE70D;" /></StackPanel>
                                 <StackPanel Orientation="Horizontal" Visibility="{Binding ShowsAll, Converter={StaticResource Show}}"><TextBlock Style="{StaticResource Symbol}" FontSize="8" Margin="0,2,7,0" Text="&#xE76B;" /><TextBlock Style="{StaticResource Label}" FontSize="12" Text="Voltar" /></StackPanel>
                             </Grid></Button.Content>
                         </Button>
@@ -444,7 +444,7 @@
                                 <Rectangle Height="1" Margin="8,0,5,0" VerticalAlignment="Top" Fill="{DynamicResource MenuLine}" />
                                 <DockPanel Margin="0,8,0,0">
                                     <DockPanel DockPanel.Dock="Top" Height="28" Margin="3,0">
-                                        <Button x:Name="AddGame" DockPanel.Dock="Right" Style="{StaticResource Round}" Background="Transparent" Width="28" Height="28" FontSize="13" Content="&#xE710;" AutomationProperties.Name="Adicionar jogo" />
+                                        <Button x:Name="AddGame" DockPanel.Dock="Right" Style="{StaticResource Round}" Background="Transparent" Width="28" Height="28" FontSize="14" FontWeight="Bold" Content="&#xE710;" AutomationProperties.Name="Adicionar jogo" />
                                         <TextBlock Style="{StaticResource Head}" FontSize="18" Text="Jogos" />
                                     </DockPanel>
                                     <Grid>
@@ -506,7 +506,7 @@
                         <Button Style="{StaticResource Bare}" VerticalContentAlignment="Center" Padding="27,0,17,0" Command="{Binding OpenAppCommand}" AutomationProperties.Name="Abrir o T9Boost">
                             <DockPanel>
                                 <Image Width="42" Height="42" Source="/Assets/logo.png" Style="{StaticResource Lift}" RenderOptions.BitmapScalingMode="HighQuality"><Image.RenderTransform><ScaleTransform /></Image.RenderTransform></Image>
-                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Symbol}" FontSize="13" Text="&#xE76C;" />
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Symbol}" FontSize="14" FontWeight="Bold" Text="&#xE76C;" />
                                 <TextBlock Style="{StaticResource Head}" FontSize="18" Margin="15,0,0,2" Text="T9 Boost" />
                             </DockPanel>
                         </Button>

@@ -51,7 +51,7 @@
     <!-- Menus Iniciar: sempre escuros, sobre o desfoque do Windows. MenuPlain é o fundo quando não há desfoque. -->
     <SolidColorBrush x:Key="MenuGlass" Color="#80161616" />
     <SolidColorBrush x:Key="MenuDark" Color="#CC101010" />
-    <SolidColorBrush x:Key="MenuPanel" Color="#C7131313" />
+    <SolidColorBrush x:Key="MenuPanel" Color="#D9101010" />
     <SolidColorBrush x:Key="MenuGame" Color="#0A0A0A" />
     <SolidColorBrush x:Key="MenuPlain" Color="#F2161616" />
     <SolidColorBrush x:Key="MenuShade" Color="#59000000" />
