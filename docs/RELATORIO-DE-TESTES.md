@@ -1,5 +1,15 @@
 # Relatório de testes
 
+## 0.1.0-beta.39
+
+Publicada em 28/12/2026, Safe Build, 17 de 17 partes aprovadas, 11 min 57 s.
+
+- **Causa do brilho forte e em faixas:** as cores dos prints do dono coincidem com a mistura em luz linear (previsto 122, 92 e 61; medido 125, 94 e 62). A luz passou para dentro do fundo quase opaco do menu.
+- **Brilho:** o teste do núcleo reprova sequências compridas do mesmo tom e degraus entre colunas. Nas fotos clareadas dos dois Windows não há faixas visíveis.
+- **Ícones:** SVG, WebP, ICO, JPG e PNG aceitos, com proporção e transparência conferidas ponto a ponto; arquivo que não é imagem recusado; original apagado sem perder a troca; restaurar apaga a cópia e devolve a luz.
+- **SVG:** programas, endereços da internet, arquivos locais e entidades em cascata são retirados ou recusados.
+- **Não verificado:** a aparência do brilho no monitor do usuário e a permanência do ícone depois de reiniciar o computador dele.
+
 ## 0.1.0-beta.38
 
 Publicada em 28/12/2026, Fast Build, 6 de 6 partes aprovadas, 7 min 28 s.
