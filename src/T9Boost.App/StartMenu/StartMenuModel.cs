@@ -106,10 +106,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _isLive;
 
     /// <summary>Os fixados do Painel, sem o que já tem lugar próprio nele: o T9Boost e os jogos da coluna ao lado.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(PinColumns))] private IReadOnlyList<StartItem> _panelPins = [];
-
-    /// <summary>Três linhas cabem no Painel: a quinta coluna só entra quando elas não bastam.</summary>
-    public int PinColumns => PanelPins.Count > 12 ? 5 : 4;
+    [ObservableProperty] private IReadOnlyList<StartItem> _panelPins = [];
 
     /// <summary>Cinco jogos ocupam a linha. Com mais, um pedaço do sexto aparece, para mostrar que a linha anda com a roda do mouse.</summary>
     public double GameWidth => Games.Count > 5 ? 93 : 102.4;

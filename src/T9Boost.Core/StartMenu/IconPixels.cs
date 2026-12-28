@@ -45,10 +45,10 @@ public static class IconPixels
         return cut;
     }
 
-    /// <summary>Lado da imagem da luz. O ícone ocuparia os 28 pontos do meio.</summary>
+    /// <summary>Lado da imagem da luz. O ícone ocuparia os 20 pontos do meio.</summary>
     public const int GlowSize = 64;
 
-    private const int GlowIcon = 28, GlowReach = 5;
+    private const int GlowIcon = 20, GlowReach = 7;
 
     /// <summary>
     /// A luz que o ícone espalharia em volta: o próprio desenho, pequeno e bem desfocado, só com o que ele tem de cor. O preto e o cinza do

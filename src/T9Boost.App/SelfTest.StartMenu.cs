@@ -249,6 +249,10 @@ var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b
         Expect(played.Top >= pinned.Bottom - 0.6 && Math.Abs(played.Left - pinned.Left) < 0.6 && played.Bottom <= calendar.Bottom + 0.6, $"Painel: os jogos não estão embaixo dos fixados ({pinned}, {played}).");
         Expect(new[] { gauges, brand, user }.All(r => Math.Abs(r.Left - music.Left) < 0.6 && Math.Abs(r.Right - music.Right) < 0.6) && Math.Abs(brand.Height - 70) < 1.1, $"Painel: a coluna da direita está desalinhada ({music}, {gauges}, {brand}, {user}).");
 
+        // Cinco fixados por linha, sem coluna vazia.
+        var tiles = StartMenuView.All<System.Windows.Controls.Button>(view).Where(b => b.IsVisible && b.DataContext is StartItem).Select(b => b.TransformToAncestor(view).TransformBounds(new Rect(b.RenderSize))).ToList();
+        Expect(tiles.Count < 5 || (tiles.Take(5).All(t => Math.Abs(t.Top - tiles[0].Top) < 0.6) && Math.Abs(tiles[4].Right - pinned.Right) < 6), $"Painel: a primeira linha dos fixados não vai até o fim ({string.Join(" ", tiles.Take(5))}).");
+
         // O calendário anda pelos meses e volta para hoje.
         var month = model.Month;
         await ClickAsync(CenterOfButton("Próximo mês"));

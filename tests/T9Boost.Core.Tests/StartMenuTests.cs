@@ -289,8 +289,8 @@ public sealed class StartMenuTests
         for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) (icon[(((y * size) + x) * 4) + (x < size / 2 ? 2 : 0)], icon[(((y * size) + x) * 4) + 3]) = (255, 255); // Vermelho à esquerda, azul à direita.
         var glow = IconPixels.Glow(icon, size, size);
         (int Blue, int Red, int Alpha) At(int x, int y) => (glow[((y * IconPixels.GlowSize) + x) * 4], glow[(((y * IconPixels.GlowSize) + x) * 4) + 2], glow[(((y * IconPixels.GlowSize) + x) * 4) + 3]);
-        Assert.True(At(15, 32) is { Red: > 60, Blue: < 10 } && At(48, 32) is { Blue: > 60, Red: < 10 });
-        Assert.True(At(15, 32).Alpha > At(8, 32).Alpha && At(8, 32).Alpha > At(4, 32).Alpha);
+        Assert.True(At(20, 32) is { Red: > 60, Blue: < 30 } && At(43, 32) is { Blue: > 60, Red: < 30 });
+        Assert.True(At(20, 32).Alpha > At(12, 32).Alpha && At(12, 32).Alpha > At(6, 32).Alpha && At(12, 32).Alpha > 20);
         for (var i = 0; i < IconPixels.GlowSize; i++) Assert.True(At(i, 0).Alpha <= 1 && At(0, i).Alpha <= 1 && At(i, 63).Alpha <= 1 && At(63, i).Alpha <= 1);
         for (var i = 0; i < glow.Length; i += 4) Assert.True(Math.Max(glow[i], Math.Max(glow[i + 1], glow[i + 2])) <= glow[i + 3]);
     }

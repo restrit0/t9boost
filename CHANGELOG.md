@@ -2,6 +2,13 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.37
+
+**Painel**
+
+- O brilho atrás dos jogos ficou **mais fraco, maior e mais desfocado**.
+- Os fixados ocupam **cinco colunas**, sem espaço vazio à direita.
+
 ## 0.1.0-beta.36
 
 **Painel redesenhado**
