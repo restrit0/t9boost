@@ -8,6 +8,10 @@ public static unsafe partial class Screens
 {
     public static IReadOnlyList<ScreenArea> All() => [.. Read().Select(s => s.Area)];
 
+    /// <summary>Onde os widgets e o painel podem ficar: a área livre ou, se o usuário quis, a tela toda.</summary>
+    internal static IReadOnlyList<ScreenArea> For(PlacementSettings place) => !place.WholeScreen ? All()
+        : [.. Read().Select(s => s.Area with { Left = s.Bounds.Left, Top = s.Bounds.Top, Right = s.Bounds.Right, Bottom = s.Bounds.Bottom })];
+
     /// <summary>O monitor inteiro, com a parte da barra de tarefas.</summary>
     internal static NativeRect BoundsOf(string id) => Read().Where(s => s.Area.Id == id).Select(s => s.Bounds).FirstOrDefault();
 

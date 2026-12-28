@@ -35,8 +35,16 @@
                             <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding ClickThrough}" VerticalAlignment="Center" AutomationProperties.Name="Deixar os cliques passarem" />
                         </Grid>
                         <Grid Margin="0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Posição" /><TextBlock Style="{StaticResource Caption}" Text="Você também pode arrastar o painel: perto de um canto, ele encaixa." /></StackPanel>
+                            <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Posição" /><TextBlock Style="{StaticResource Caption}" Text="Você também pode arrastar o painel para qualquer lugar da tela." /></StackPanel>
                             <ComboBox Grid.Column="1" Width="200" ItemsSource="{Binding Corners}" SelectedItem="{Binding Corner}" VerticalAlignment="Center" AutomationProperties.Name="Posição" />
+                        </Grid>
+                        <Grid Margin="0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Encaixe magnético" /><TextBlock Style="{StaticResource Caption}" Text="Ao arrastar, cantos, bordas e centro atraem. Com Shift pressionado, fica exatamente onde você soltar. Vale para os widgets e o painel." /></StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center" IsChecked="{Binding Magnetic}" AutomationProperties.Name="Encaixe magnético" />
+                        </Grid>
+                        <Grid Margin="0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Usar a tela toda" /><TextBlock Style="{StaticResource Caption}" Text="Inclui o espaço da barra de tarefas. Vale para os widgets e o painel." /></StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center" IsChecked="{Binding WholeScreen}" AutomationProperties.Name="Usar a tela toda" />
                         </Grid>
                         <Grid Margin="0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Monitor" /><TextBlock Style="{StaticResource Caption}" Text="Se ele for desconectado, o painel vai para o principal." /></StackPanel>

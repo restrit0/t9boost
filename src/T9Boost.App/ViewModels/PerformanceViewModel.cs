@@ -193,9 +193,10 @@ public sealed partial class OverlaySettingsViewModel(AppServices services, IUser
     public double Scale { get => O.ScalePercent; set => Set(o => o with { ScalePercent = (int)value }); }
     public string Hotkey { get => O.Hotkey; set => Set(o => o with { Hotkey = value }); }
 
-    public IReadOnlyList<Choice<ScreenCorner>> Corners { get; } =
-        [new("Superior esquerdo", ScreenCorner.TopLeft), new("Superior direito", ScreenCorner.TopRight), new("Inferior esquerdo", ScreenCorner.BottomLeft), new("Inferior direito", ScreenCorner.BottomRight), new("Livre, onde eu soltar", ScreenCorner.Free)];
-    public Choice<ScreenCorner> Corner { get => Corners.First(c => c.Value == O.Corner); set => Set(o => o with { Corner = value.Value }); }
+    public IReadOnlyList<Choice<ScreenCorner>> Corners => Placement.Corners;
+    public Choice<ScreenCorner> Corner { get => Corners.First(c => c.Value == O.Corner); set => Services.Overlay.MoveTo(value.Value); }
+    public bool Magnetic { get => Services.Settings.Current.Placement.Magnetic; set => Placement.SetMagnetic(Services, value); }
+    public bool WholeScreen { get => Services.Settings.Current.Placement.WholeScreen; set => Placement.SetWholeScreen(Services, value); }
 
     public IReadOnlyList<Choice<string>> Monitors { get; private set; } = [];
     public Choice<string>? Monitor

@@ -61,6 +61,7 @@ internal sealed partial class SelfTest
         Desk.Save(d => d with { LowPower = false });
 
         await WidgetInputAsync();
+        await WidgetMagnetAsync();
         await WidgetLooksAsync();
         await WidgetLayersAsync();
         await WidgetCyclesAsync();

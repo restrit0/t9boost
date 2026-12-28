@@ -252,6 +252,10 @@
                                             <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding Monitors}" SelectedItem="{Binding Monitor}" VerticalAlignment="Center" AutomationProperties.Name="Monitor" />
                                         </Grid>
                                         <Grid Margin="0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" VerticalAlignment="Center" Text="Posição" />
+                                            <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding Corners}" SelectedItem="{Binding Corner}" IsEnabled="{Binding CanPlace}" VerticalAlignment="Center" AutomationProperties.Name="Posição do widget" />
+                                        </Grid>
+                                        <Grid Margin="0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                             <TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" VerticalAlignment="Center" Text="Fonte" />
                                             <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding Fonts}" SelectedItem="{Binding Font}" VerticalAlignment="Center" AutomationProperties.Name="Fonte" />
                                         </Grid>
@@ -308,6 +312,14 @@
 
                 <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                     <StackPanel>
+                        <Grid Margin="0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Encaixe magnético" /><TextBlock Style="{StaticResource Caption}" Text="Ao arrastar, cantos, bordas e centro atraem. Com Shift pressionado, fica exatamente onde você soltar. Vale para os widgets e o painel." /></StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center" IsChecked="{Binding Magnetic}" AutomationProperties.Name="Encaixe magnético" />
+                        </Grid>
+                        <Grid Margin="0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Usar a tela toda" /><TextBlock Style="{StaticResource Caption}" Text="Inclui o espaço atrás da barra de tarefas. Vale para os widgets e o painel." /></StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center" IsChecked="{Binding WholeScreen}" AutomationProperties.Name="Usar a tela toda" />
+                        </Grid>
                         <Grid Margin="0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Ocultar durante os jogos" /><TextBlock Style="{StaticResource Caption}" Text="Fecha os widgets quando um jogo abre e mostra de novo quando ele fecha." /></StackPanel>
                             <CheckBox Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center" IsChecked="{Binding HideInGames}" AutomationProperties.Name="Ocultar durante os jogos" />

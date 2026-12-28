@@ -131,7 +131,7 @@ public readonly record struct WidgetSpot(int X, int Y);
 /// <summary>Contas de posição, separadas das janelas para serem testadas com qualquer tela.</summary>
 public static class WidgetPlacement
 {
-    private const int Margin = 24, Gap = 14;
+    private const int Margin = Magnet.WidgetMargin, Gap = 14;
 
     /// <summary>Espaço à esquerda para a primeira coluna de ícones da área de trabalho.</summary>
     private const int IconColumn = 116;
@@ -146,8 +146,7 @@ public static class WidgetPlacement
     /// <summary>Converte o ponto em que o widget foi solto em posição proporcional, no monitor onde está o centro dele.</summary>
     public static WidgetSettings Drop(WidgetSettings settings, IReadOnlyList<ScreenArea> screens, int x, int y, int width, int height)
     {
-        int centerX = x + (width / 2), centerY = y + (height / 2);
-        var screen = screens.MinBy(s => Distance(centerX, s.Left, s.Right) + Distance(centerY, s.Top, s.Bottom))!;
+        var screen = Magnet.ScreenOf(screens, x, y, width, height);
         return Pin(settings with { Monitor = screen.Id }, screen, x - screen.Left, y - screen.Top, width, height);
     }
 
@@ -227,8 +226,6 @@ public static class WidgetPlacement
         var shift = margin + ((int)(Gap * scale) * taken.Count);
         return new(Math.Max(0, Math.Min(shift, areaWidth - width)), Math.Max(0, Math.Min(shift, areaHeight - height)));
     }
-
-    private static long Distance(int value, int low, int high) => value < low ? low - value : value > high ? value - high : 0;
 }
 
 /// <summary>

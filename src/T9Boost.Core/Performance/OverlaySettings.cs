@@ -9,6 +9,11 @@ public enum ScreenCorner
 
     /// <summary>Posição livre, guardada em proporção da tela.</summary>
     Free,
+    Top,
+    Bottom,
+    Left,
+    Right,
+    Center,
 }
 
 /// <summary>Preferências do painel flutuante.</summary>
@@ -66,50 +71,30 @@ public sealed record ScreenArea(string Id, int Left, int Top, int Right, int Bot
 /// <summary>Contas de posição do painel, separadas da janela para poderem ser testadas com qualquer combinação de monitores.</summary>
 public static class OverlayPlacement
 {
-    private const int Margin = 12, SnapDistance = 28;
-
     /// <summary>Monitor escolhido ou, se ele foi desconectado, o principal.</summary>
     public static ScreenArea Choose(IReadOnlyList<ScreenArea> screens, string id) => screens.FirstOrDefault(s => s.Id == id) ?? screens.FirstOrDefault(s => s.IsPrimary) ?? screens[0];
 
     public static (int X, int Y) Resolve(OverlaySettings settings, ScreenArea screen, int width, int height)
     {
-        var margin = (int)(Margin * screen.Scale);
-        var (x, y) = settings.Corner switch
-        {
-            ScreenCorner.TopLeft => (screen.Left + margin, screen.Top + margin),
-            ScreenCorner.TopRight => (screen.Right - width - margin, screen.Top + margin),
-            ScreenCorner.BottomLeft => (screen.Left + margin, screen.Bottom - height - margin),
-            ScreenCorner.BottomRight => (screen.Right - width - margin, screen.Bottom - height - margin),
-            _ => (screen.Left + (int)Math.Round(Fraction(settings.X) * Math.Max(0, screen.Right - screen.Left - width)), screen.Top + (int)Math.Round(Fraction(settings.Y) * Math.Max(0, screen.Bottom - screen.Top - height))),
-        };
-        return Clamp(screen, x, y, width, height);
+        var (column, row) = Magnet.LinesOf(settings.Corner);
+        if (column != MagnetLine.None) return Point(Magnet.At(screen, column, row, width, height, Magnet.PanelMargin));
+        return Point(Magnet.Land(screen, screen.Left + (int)Math.Round(Fraction(settings.X) * Math.Max(0, screen.Right - screen.Left - width)),
+            screen.Top + (int)Math.Round(Fraction(settings.Y) * Math.Max(0, screen.Bottom - screen.Top - height)), width, height, 0, magnetic: false));
+
+        static (int, int) Point(MagnetSpot spot) => (spot.X, spot.Y);
     }
 
-    /// <summary>Converte o ponto em que o painel foi solto em uma preferência: canto, se estiver perto de um, ou posição proporcional.</summary>
-    public static OverlaySettings Drop(OverlaySettings settings, IReadOnlyList<ScreenArea> screens, int x, int y, int width, int height)
+    /// <summary>Converte o ponto em que o painel foi solto em uma preferência: posição pronta, se uma o atraiu, ou lugar proporcional.</summary>
+    public static OverlaySettings Drop(OverlaySettings settings, IReadOnlyList<ScreenArea> screens, int x, int y, int width, int height, bool magnetic = true)
     {
-        int centerX = x + width / 2, centerY = y + height / 2;
-        var screen = screens.MinBy(s => Distance(centerX, s.Left, s.Right) + Distance(centerY, s.Top, s.Bottom))!;
-        (x, y) = Clamp(screen, x, y, width, height);
-        var near = (Margin + SnapDistance) * screen.Scale;
-        bool left = x - screen.Left <= near, right = screen.Right - x - width <= near, top = y - screen.Top <= near, bottom = screen.Bottom - y - height <= near;
-        var corner = (left, right, top, bottom) switch
-        {
-            (true, _, true, _) => ScreenCorner.TopLeft,
-            (_, true, true, _) => ScreenCorner.TopRight,
-            (true, _, _, true) => ScreenCorner.BottomLeft,
-            (_, true, _, true) => ScreenCorner.BottomRight,
-            _ => ScreenCorner.Free,
-        };
+        var screen = Magnet.ScreenOf(screens, x, y, width, height);
+        var spot = Magnet.Land(screen, x, y, width, height, Magnet.PanelMargin, magnetic);
         return settings with
         {
-            Monitor = screen.Id, Corner = corner,
-            X = (x - screen.Left) / (double)Math.Max(1, screen.Right - screen.Left - width), Y = (y - screen.Top) / (double)Math.Max(1, screen.Bottom - screen.Top - height),
+            Monitor = screen.Id, Corner = spot.Corner,
+            X = (spot.X - screen.Left) / (double)Math.Max(1, screen.Right - screen.Left - width), Y = (spot.Y - screen.Top) / (double)Math.Max(1, screen.Bottom - screen.Top - height),
         };
     }
 
     private static double Fraction(double value) => double.IsFinite(value) ? Math.Clamp(value, 0, 1) : 0;
-    private static long Distance(int value, int low, int high) => value < low ? low - value : value > high ? value - high : 0;
-    private static (int, int) Clamp(ScreenArea s, int x, int y, int width, int height) =>
-        (Math.Max(s.Left, Math.Min(x, s.Right - width)), Math.Max(s.Top, Math.Min(y, s.Bottom - height)));
 }

@@ -2,6 +2,14 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.40
+
+- **Arraste magnético:** ao arrastar um widget ou o painel flutuante, nove posições prontas aparecem na tela: os quatro cantos, o meio de cada lado e o centro. Perto de uma delas, a janela é atraída e encaixa com um movimento elástico.
+- **Qualquer lugar:** longe das marcas, a janela fica onde você soltar. Com **Shift** pressionado, nada atrai.
+- **Bordas:** a janela também pode ficar presa só a uma borda ou à linha do meio, em qualquer altura.
+- **Tela toda:** a opção **Usar a tela toda** inclui o espaço da barra de tarefas.
+- **Nos ajustes:** escolha a posição em uma lista, e a janela desliza até lá. O encaixe pode ser desligado. Vale para os widgets e o painel.
+
 ## 0.1.0-beta.39
 
 - **Brilho dos jogos:** mais fraco e contínuo, sem as linhas entre os tons. A luz agora é desenhada dentro do fundo do menu, e não por cima dele.

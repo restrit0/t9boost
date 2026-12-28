@@ -61,6 +61,7 @@ public sealed class WidgetController : IDisposable
     public NotesStore Notes { get; }
     public DesktopSettings Options => _services.Settings.Current.Desktop;
     public bool IsOpen => _windows.Count > 0;
+    internal PlacementSettings Placement => _services.Settings.Current.Placement;
 
     /// <summary>Ligados, mas ocultos porque há um jogo aberto.</summary>
     public bool IsHeldByGame => Options is { Enabled: true, HideInGames: true } && _services.Guard.RunningGame is not null;
@@ -123,7 +124,14 @@ public sealed class WidgetController : IDisposable
         foreach (var window in _windows.Values) window.UpdateLayout();
         var sizes = _windows.Values.Select(w => new WidgetSize(w.Kind, w.Bounds.Width, w.Bounds.Height)).ToList();
         var spots = WidgetPlacement.Arrange(sizes, screen.Right - screen.Left, screen.Bottom - screen.Top, screen.Scale);
-        Save(d => sizes.Aggregate(d, (now, s) => now.With(s.Kind, w => WidgetPlacement.Pin(w with { Monitor = "" }, screen, spots[s.Kind].X, spots[s.Kind].Y, s.Width, s.Height))) with { Arranged = true });
+        Save(d => sizes.Aggregate(d, (now, s) => now.With(s.Kind, w => Pin(w with { Monitor = "" }, screen, spots[s.Kind], s.Width, s.Height))) with { Arranged = true });
+    }
+
+    /// <summary>O lugar é escolhido fora da barra de tarefas, mas guardado em proporção da área em uso.</summary>
+    private WidgetSettings Pin(WidgetSettings look, ScreenArea work, WidgetSpot spot, int width, int height)
+    {
+        var area = OverlayPlacement.Choose(Screens.For(Placement), work.Id);
+        return WidgetPlacement.Pin(look, area, spot.X + work.Left - area.Left, spot.Y + work.Top - area.Top, width, height);
     }
 
     public void Dispose()
@@ -223,7 +231,7 @@ public sealed class WidgetController : IDisposable
             var size = window.Bounds;
             var taken = _windows.Values.Where(w => w != window).Select(w => w.Bounds).Select(b => (b.Left - screen.Left, b.Top - screen.Top, b.Width, b.Height)).ToList();
             var spot = WidgetPlacement.FindFree(taken, size.Width, size.Height, screen.Right - screen.Left, screen.Bottom - screen.Top, screen.Scale);
-            Save(kind, w => WidgetPlacement.Pin(w, screen, spot.X, spot.Y, size.Width, size.Height));
+            Save(kind, w => Pin(w, screen, spot, size.Width, size.Height));
         }
     }
 

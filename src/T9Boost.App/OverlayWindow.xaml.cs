@@ -27,13 +27,14 @@ public partial class OverlayWindow : Window
     private PanelFill? _fill;
     private BackdropWindow? _backdrop;
     private bool _light, _noBackdrop;
-    private Point? _grab;
+    private readonly MagneticDrag _drag;
     private bool _placing;
 
     public OverlayWindow(OverlayViewModel model, SettingsStore settings, PanelFill? fill)
     {
         (_model, _settings, _options, _fill) = (model, settings, settings.Current.Overlay, fill);
         InitializeComponent();
+        _drag = new(this, Magnet.PanelMargin, () => settings.Current.Placement, OnLanded, Place);
         DataContext = model;
         Left = Top = -10000; // Evita um quadro no lugar errado antes de posicionar.
         ApplyLook();
@@ -43,17 +44,14 @@ public partial class OverlayWindow : Window
         Closed += (_, _) =>
         {
             model.Refreshed -= OnRefreshed;
+            _drag.Stop();
             _backdrop?.Dispose();
             _backdrop = null;
         };
-        MouseLeftButtonDown += OnGrab;
-        MouseMove += OnDrag;
-        MouseLeftButtonUp += (o, e) =>
-        {
-            OnDrag(o, e); // O último movimento pode chegar junto com o botão solto.
-            ReleaseMouseCapture();
-        };
-        LostMouseCapture += (_, _) => Release();
+        MouseLeftButtonDown += (_, _) => _drag.Begin();
+        MouseMove += (_, _) => _drag.Move();
+        MouseLeftButtonUp += (_, _) => ReleaseMouseCapture();
+        LostMouseCapture += (_, _) => _drag.End();
     }
 
     internal nint Handle => _handle;
@@ -164,8 +162,8 @@ public partial class OverlayWindow : Window
 
     private void OnRefreshed()
     {
-        // Um jogo sem bordas pode ter se colocado à frente.
-        if (_options.AlwaysOnTop && _model.IsBoosting) SetWindowPos(_handle, TopMost, 0, 0, 0, 0, KeepSize | KeepPosition | WithoutActivating);
+        // Um jogo sem bordas pode ter se colocado à frente; na tela toda, a barra de tarefas também.
+        if (_options.AlwaysOnTop && (_model.IsBoosting || _settings.Current.Placement.WholeScreen)) SetWindowPos(_handle, TopMost, 0, 0, 0, 0, KeepSize | KeepPosition | WithoutActivating);
         if (!_model.IsBoosting || !SystemParameters.ClientAreaAnimation) return;
         // Um pulso curto por leitura, em poucos quadros, no lugar de uma animação contínua.
         var pulse = new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(260)) { AutoReverse = true, FillBehavior = FillBehavior.Stop };
@@ -175,40 +173,31 @@ public partial class OverlayWindow : Window
 
     private void Place()
     {
-        if (_handle == 0 || _grab is not null || _placing || !GetWindowRect(_handle, out var r)) return;
+        if (_handle == 0 || _drag.IsActive || _placing || !GetWindowRect(_handle, out var r)) return;
         _placing = true;
-        var (x, y) = OverlayPlacement.Resolve(_options, OverlayPlacement.Choose(Screens.All(), _options.Monitor), r.Right - r.Left, r.Bottom - r.Top);
+        var (x, y) = OverlayPlacement.Resolve(_options, OverlayPlacement.Choose(Screens.For(_settings.Current.Placement), _options.Monitor), r.Right - r.Left, r.Bottom - r.Top);
         SetWindowPos(_handle, 0, x, y, 0, 0, KeepSize | KeepOrder | WithoutActivating);
         _placing = false;
     }
 
-    private void OnGrab(object sender, MouseButtonEventArgs e)
-    {
-        if (!GetCursorPos(out var cursor) || !GetWindowRect(_handle, out var r)) return;
-        _grab = new(cursor.X - r.Left, cursor.Y - r.Top);
-        CaptureMouse();
-    }
-
-    private void OnDrag(object sender, MouseEventArgs e)
-    {
-        if (_grab is { } grab && GetCursorPos(out var cursor)) SetWindowPos(_handle, 0, cursor.X - (int)grab.X, cursor.Y - (int)grab.Y, 0, 0, KeepSize | KeepOrder | WithoutActivating);
-    }
-
-    private void Release()
-    {
-        if (_grab is null) return;
-        _grab = null;
-        if (GetWindowRect(_handle, out var r)) MoveTo(r.Left, r.Top);
-    }
-
-    /// <summary>Guarda a posição e encaixa no canto mais próximo.</summary>
-    internal void MoveTo(int x, int y)
+    private void OnLanded(int x, int y)
     {
         if (!GetWindowRect(_handle, out var r)) return;
-        _settings.Update(s => s with { Overlay = OverlayPlacement.Drop(s.Overlay, Screens.All(), x, y, r.Right - r.Left, r.Bottom - r.Top) });
+        var place = _settings.Current.Placement;
+        _settings.Update(s => s with { Overlay = OverlayPlacement.Drop(s.Overlay, Screens.For(place), x, y, r.Width, r.Height, _drag.IsMagnetic) });
         Apply(_settings.Current.Overlay);
     }
 
+    /// <summary>Desliza até uma posição pronta.</summary>
+    internal void GoTo(ScreenCorner corner)
+    {
+        if (!GetWindowRect(_handle, out var r)) return;
+        var (column, row) = Magnet.LinesOf(corner);
+        var spot = Magnet.At(OverlayPlacement.Choose(Screens.For(_settings.Current.Placement), _options.Monitor), column, row, r.Width, r.Height, Magnet.PanelMargin);
+        _drag.Glide(spot.X, spot.Y);
+    }
+
+    internal MagneticDrag Drag => _drag;
     internal (int Left, int Top, int Right, int Bottom) Bounds => GetWindowRect(_handle, out var r) ? (r.Left, r.Top, r.Right, r.Bottom) : default;
     internal long NativeStyle => GetWindowLongPtr(_handle, ExtendedStyle);
 

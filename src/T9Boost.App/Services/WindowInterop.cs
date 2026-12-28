@@ -45,6 +45,11 @@ internal static partial class WindowInterop
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetForegroundWindow(nint window);
 
+    public static bool IsKeyDown(int key) => (GetAsyncKeyState(key) & 0x8000) != 0;
+
+    [LibraryImport("user32.dll")]
+    private static partial short GetAsyncKeyState(int key);
+
     /// <summary>Janelas principais deste tipo, como as barras de tarefas de cada monitor.</summary>
     public static IEnumerable<nint> WindowsOf(string type)
     {

@@ -15,6 +15,7 @@
     { "arquivos": ["tests/T9Boost.Core.Tests/*.cs", "tests/T9Boost.Windows.Tests/*.cs"], "nivel": "intermediario", "areas": ["paginas"] },
     { "arquivos": ["src/T9Boost.App/SelfTest.StartMenu.cs"], "nivel": "intermediario", "areas": ["menu"] },
     { "arquivos": ["src/T9Boost.App/SelfTest.Overlay.cs", "src/T9Boost.App/SelfTest.PanelGlass.cs"], "nivel": "intermediario", "areas": ["painel"] },
+    { "arquivos": ["src/T9Boost.App/SelfTest.Magnet.cs"], "nivel": "intermediario", "areas": ["painel", "personalizacao"] },
     { "arquivos": ["src/T9Boost.App/SelfTest.Widgets.cs", "src/T9Boost.App/SelfTest.Cursors.cs", "src/T9Boost.App/SelfTest.Icons.cs"], "nivel": "intermediario", "areas": ["personalizacao"] },
     { "arquivos": ["src/T9Boost.App/SelfTest.CpuBoost.cs", "src/T9Boost.App/SelfTest.FanBoost.cs"], "nivel": "intermediario", "areas": ["cpu"] },
     { "arquivos": ["src/T9Boost.App/SelfTest.Cs2Boost.cs"], "nivel": "intermediario", "areas": ["cs2"] },
@@ -42,6 +43,7 @@
     { "arquivos": ["src/T9Boost.App/Widgets/*", "src/T9Boost.Core/Widgets/*", "src/T9Boost.Windows/Desktop/*", "src/T9Boost.App/Services/WeatherService.cs"], "nivel": "visual", "areas": ["personalizacao"] },
     { "arquivos": ["src/T9Boost.Core/Cursors/CursorArt.cs", "src/T9Boost.App/ViewModels/CursorViewModel.cs"], "nivel": "visual", "areas": ["personalizacao"] },
     { "arquivos": ["src/T9Boost.App/ViewModels/IconsViewModel.cs"], "nivel": "visual", "areas": ["personalizacao", "pastas"] },
+    { "arquivos": ["src/T9Boost.Core/Performance/Magnet.cs", "src/T9Boost.App/Services/MagneticDrag.cs", "src/T9Boost.App/Services/MagnetGuide.cs", "src/T9Boost.App/Services/Placement.cs"], "nivel": "visual", "areas": ["painel", "vidro", "personalizacao"] },
     { "arquivos": ["src/T9Boost.App/OverlayWindow.xaml.cs", "src/T9Boost.App/ViewModels/OverlayViewModel.cs", "src/T9Boost.App/Services/OverlayController.cs", "src/T9Boost.App/Services/PanelGlass.cs", "src/T9Boost.Core/Performance/OverlaySettings.cs", "src/T9Boost.Core/Glass/PanelFill.cs", "src/T9Boost.Windows/Glass/BackdropWindow.cs", "src/T9Boost.Windows/Glass/BlurEffect.cs"], "nivel": "visual", "areas": ["painel", "vidro"] },
 
     { "arquivos": ["src/T9Boost.Windows/Glass/OwnWindhawk.cs", "src/T9Boost.Windows/Glass/WindhawkLocator.cs", "src/T9Boost.Windows/Glass/ModuleStore.cs", "src/T9Boost.Windows/Glass/GlassFiles.cs", "src/T9Boost.Core/Glass/GlassCatalog.cs", "src/T9Boost.Windows/Glass/Modulos/*", "src/T9Boost.Barra/*"], "nivel": "critico" },

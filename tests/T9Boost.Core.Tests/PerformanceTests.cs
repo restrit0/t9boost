@@ -175,6 +175,9 @@ public sealed class OverlayTests
     [InlineData(ScreenCorner.TopRight, 1558, 12)]
     [InlineData(ScreenCorner.BottomLeft, 12, 918)]
     [InlineData(ScreenCorner.BottomRight, 1558, 918)]
+    [InlineData(ScreenCorner.Top, 785, 12)]
+    [InlineData(ScreenCorner.Center, 785, 465)]
+    [InlineData(ScreenCorner.Right, 1558, 465)]
     public void Cantos(ScreenCorner corner, int x, int y) => Assert.Equal((x, y), OverlayPlacement.Resolve(new() { Corner = corner }, Main, 350, 110));
 
     [Fact]

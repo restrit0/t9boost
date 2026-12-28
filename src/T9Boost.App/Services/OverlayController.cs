@@ -53,6 +53,13 @@ public sealed class OverlayController : IDisposable
         Hide();
     }
 
+    /// <summary>Leva o painel a uma posição pronta, deslizando quando ele está aberto.</summary>
+    public void MoveTo(ScreenCorner corner)
+    {
+        if (_window is not null && corner != ScreenCorner.Free) _window.GoTo(corner);
+        else Save(o => o with { Corner = corner });
+    }
+
     /// <summary>Na abertura do T9Boost: volta ao estado anterior. Quando quem abriu foi o Windows, o painel aparece mesmo que tenha sido fechado.</summary>
     public void Restore(bool startedByWindows)
     {

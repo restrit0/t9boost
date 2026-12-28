@@ -28,7 +28,7 @@ internal sealed class WidgetWindow : Window
     private WidgetBody _body = null!;
     private nint _handle;
     private bool _raised, _placing;
-    private Point? _grab;
+    private readonly MagneticDrag _drag;
     private (NativePoint Cursor, WidgetSettings Look, int Width)? _stretch;
     private WidgetSettings? _stretched;
 
@@ -54,6 +54,7 @@ internal sealed class WidgetWindow : Window
         _root.LayoutTransform = _zoom;
         Content = _root;
         BuildBody();
+        _drag = new(this, Magnet.WidgetMargin, () => controller.Placement, OnLanded, Place, () => ShowGlass(ScreenHere()));
         SourceInitialized += OnSourceInitialized;
         SizeChanged += (_, _) =>
         {
@@ -63,12 +64,19 @@ internal sealed class WidgetWindow : Window
         };
         MouseEnter += (_, _) => _grip.Visibility = _look.Locked ? Visibility.Collapsed : Visibility.Visible;
         MouseLeave += (_, _) => HideGrip();
-        MouseLeftButtonDown += OnGrab;
-        MouseMove += OnDrag;
+        MouseLeftButtonDown += (_, _) =>
+        {
+            if (!_look.Locked) _drag.Begin();
+        };
+        MouseMove += (_, _) => _drag.Move();
         MouseLeftButtonUp += (_, _) => ReleaseMouseCapture();
-        LostMouseCapture += (_, _) => OnDrop();
+        LostMouseCapture += (_, _) => _drag.End();
         MouseRightButtonUp += (_, _) => OpenMenu();
-        Closing += (_, _) => _body.Leave();
+        Closing += (_, _) =>
+        {
+            _drag.Stop();
+            _body.Leave();
+        };
     }
 
     public WidgetKind Kind { get; }
@@ -111,7 +119,7 @@ internal sealed class WidgetWindow : Window
     /// <summary>Volta ao lugar guardado e mostra o pedaço certo do papel de parede.</summary>
     public void Place()
     {
-        if (_handle == 0 || _grab is not null || _placing || !GetWindowRect(_handle, out var r)) return;
+        if (_handle == 0 || _drag.IsActive || _placing || !GetWindowRect(_handle, out var r)) return;
         if (_stretch is not null)
         {
             ShowGlass(); // Esticando, o canto oposto fica parado; o lugar novo é calculado ao soltar.
@@ -119,7 +127,7 @@ internal sealed class WidgetWindow : Window
         }
 
         _placing = true;
-        var screen = OverlayPlacement.Choose(Screens.All(), _look.Monitor);
+        var screen = OverlayPlacement.Choose(Screens.For(_controller.Placement), _look.Monitor);
         var (x, y) = WidgetPlacement.Resolve(_look, screen, r.Width, r.Height);
         SetWindowPos(_handle, 0, x, y, 0, 0, KeepSize | KeepOrder | WithoutActivating);
         _placing = false;
@@ -186,28 +194,37 @@ internal sealed class WidgetWindow : Window
         if (_stretch is null) _grip.Visibility = Visibility.Collapsed;
     }
 
-    private void OnGrab(object sender, MouseButtonEventArgs e)
+    private void OnLanded(int x, int y)
     {
-        if (_look.Locked || !GetCursorPos(out var cursor) || !GetWindowRect(_handle, out var r)) return;
-        _grab = new(cursor.X - r.Left, cursor.Y - r.Top);
-        CaptureMouse();
-    }
-
-    private void OnDrag(object sender, MouseEventArgs e)
-    {
-        if (_grab is { } grab && GetCursorPos(out var cursor)) SetWindowPos(_handle, 0, cursor.X - (int)grab.X, cursor.Y - (int)grab.Y, 0, 0, KeepSize | KeepOrder | WithoutActivating);
-    }
-
-    private void OnDrop()
-    {
-        if (_grab is null) return;
-        OnDrag(this, null!); // O último movimento pode chegar junto com o botão solto.
-        _grab = null;
         if (!GetWindowRect(_handle, out var r)) return;
-        var dropped = WidgetPlacement.Drop(_look, Screens.All(), r.Left, r.Top, r.Width, r.Height);
-        if (dropped == _look) Place();
-        else _controller.Save(Kind, w => w with { Monitor = dropped.Monitor, X = dropped.X, Y = dropped.Y });
+        var dropped = WidgetPlacement.Drop(_look, Screens.For(_controller.Placement), x, y, r.Width, r.Height);
+        if (dropped != _look) _controller.Save(Kind, w => w with { Monitor = dropped.Monitor, X = dropped.X, Y = dropped.Y });
     }
+
+    /// <summary>Desliza até uma posição pronta do monitor onde está.</summary>
+    internal void GoTo(ScreenCorner corner)
+    {
+        var (column, row) = Magnet.LinesOf(corner);
+        if (column == MagnetLine.None) return;
+        var spot = Magnet.At(ScreenHere(), column, row, Bounds.Width, Bounds.Height, Magnet.WidgetMargin);
+        _drag.Glide(spot.X, spot.Y);
+    }
+
+    /// <summary>A posição pronta em que o widget está, com folga de um pixel de arredondamento.</summary>
+    internal ScreenCorner Corner
+    {
+        get
+        {
+            var r = Bounds;
+            if (r.Width <= 0) return ScreenCorner.Free;
+            var spot = Magnet.Land(ScreenHere(), r.Left, r.Top, r.Width, r.Height, Magnet.WidgetMargin);
+            return Math.Abs(spot.X - r.Left) <= 1 && Math.Abs(spot.Y - r.Top) <= 1 ? spot.Corner : ScreenCorner.Free;
+        }
+    }
+
+    internal MagneticDrag Drag => _drag;
+
+    private ScreenArea ScreenHere() => Magnet.ScreenOf(Screens.For(_controller.Placement), Bounds.Left, Bounds.Top, Bounds.Width, Bounds.Height);
 
     private void OnStretchStart(object sender, MouseButtonEventArgs e)
     {
@@ -239,7 +256,7 @@ internal sealed class WidgetWindow : Window
         _stretched = null;
         UpdateLayout();
         var r = Bounds;
-        var placed = WidgetPlacement.Drop(next, Screens.All(), r.Left, r.Top, r.Width, r.Height);
+        var placed = WidgetPlacement.Drop(next, Screens.For(_controller.Placement), r.Left, r.Top, r.Width, r.Height);
         _controller.Save(Kind, w => w with { Scale = next.Scale, Width = next.Width, Height = next.Height, Monitor = placed.Monitor, X = placed.X, Y = placed.Y });
     }
 

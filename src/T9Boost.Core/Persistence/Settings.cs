@@ -62,6 +62,7 @@ public sealed record AppSettings
     public int StartupRevision { get; init; }
 
     public OverlaySettings Overlay { get; init; } = new();
+    public PlacementSettings Placement { get; init; } = new();
     public Glass.GlassSettings Glass { get; init; } = new();
     public Fans.FanSettings Fans { get; init; } = new();
     public Widgets.DesktopSettings Desktop { get; init; } = new();

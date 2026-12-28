@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using T9Boost.App.Services;
 using T9Boost.App.Widgets;
 using T9Boost.Core.Common;
+using T9Boost.Core.Performance;
 using T9Boost.Core.Persistence;
 using T9Boost.Core.Widgets;
 using T9Boost.Windows;
@@ -189,6 +190,21 @@ public sealed partial class WidgetsViewModel : PageViewModel
 
     public bool LowPower { get => Options.LowPower; set => Services.Widgets.Save(d => d with { LowPower = value }); }
     public bool HideInGames { get => Options.HideInGames; set => Services.Widgets.Save(d => d with { HideInGames = value }); }
+
+    public bool Magnetic { get => Services.Settings.Current.Placement.Magnetic; set => Placement.SetMagnetic(Services, value); }
+    public bool WholeScreen { get => Services.Settings.Current.Placement.WholeScreen; set => Placement.SetWholeScreen(Services, value); }
+
+    /// <summary>Só existe com o widget na tela: as posições prontas dependem do tamanho dele.</summary>
+    public bool CanPlace => Selected is { } row && Services.Widgets?.Windows.ContainsKey(row.Kind) == true;
+    public IReadOnlyList<Choice<ScreenCorner>> Corners => Placement.Corners;
+    public Choice<ScreenCorner> Corner
+    {
+        get => Corners.First(c => c.Value == (Selected is { } row && Services.Widgets?.Windows.GetValueOrDefault(row.Kind) is { } window ? window.Corner : ScreenCorner.Free));
+        set
+        {
+            if (value is not null && Selected is { } row) Services.Widgets.Windows.GetValueOrDefault(row.Kind)?.GoTo(value.Value);
+        }
+    }
 
     /// <summary>Os widgets são janelas do T9Boost: para aparecerem ao ligar o PC, ele precisa iniciar com o Windows.</summary>
     public bool StartsWithWindows
@@ -386,7 +402,7 @@ public sealed partial class WidgetsViewModel : PageViewModel
     public void Refresh()
     {
         foreach (var row in Rows) row.IsOn = Options.Of(row.Kind).Enabled;
-        foreach (var name in new[] { nameof(IsOn), nameof(StatusText), nameof(StatusColor), nameof(LowPower), nameof(HideInGames), nameof(StartsWithWindows), nameof(Monitor), nameof(Font), nameof(Scale), nameof(TextSize), nameof(Opacity), nameof(Border), nameof(Radius), nameof(HasGlass), nameof(IsLocked), nameof(Color), nameof(Accent) })
+        foreach (var name in new[] { nameof(IsOn), nameof(StatusText), nameof(StatusColor), nameof(LowPower), nameof(HideInGames), nameof(StartsWithWindows), nameof(Monitor), nameof(Font), nameof(Scale), nameof(TextSize), nameof(Opacity), nameof(Border), nameof(Radius), nameof(HasGlass), nameof(IsLocked), nameof(Magnetic), nameof(WholeScreen), nameof(CanPlace), nameof(Corner), nameof(Color), nameof(Accent) })
             OnPropertyChanged(name);
     }
 

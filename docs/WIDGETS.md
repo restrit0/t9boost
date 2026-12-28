@@ -11,6 +11,8 @@ O [Rainmeter](https://www.rainmeter.net/) é gratuito e foi avaliado. Ele exigir
 - Ficam presos ao fundo, atrás de qualquer programa, e não aparecem no `Alt+Tab`. Com `Win+D`, continuam à vista.
 - Não alteram o Explorador. Se ele reiniciar, eles continuam lá.
 - Arraste para mudar de lugar e puxe o canto para mudar o tamanho. O botão direito abre as opções. Tudo é salvo na hora.
+- O arraste é magnético: `Magnet` atrai a janela para nove posições prontas, ou só para uma borda ou linha do meio, e fora delas qualquer lugar vale. **Shift** solta o ímã. A mesma regra vale para o painel flutuante. As marcas e os quadros da mola só existem durante o movimento.
+- **Usar a tela toda** inclui o espaço da barra de tarefas. Os widgets continuam atrás dela; o painel, com **Sempre visível**, fica à frente.
 - Precisam do T9Boost aberto ou na bandeja. Para aparecerem ao ligar o computador, deixe **Iniciar com o Windows** ligado.
 - Se o T9Boost fechar duas vezes seguidas ao abri-los, eles são desligados e você é avisado.
 
