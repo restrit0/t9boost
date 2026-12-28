@@ -448,7 +448,8 @@
                             <Grid x:Name="PlayedArea" Grid.Row="1" Background="Transparent">
                                 <Rectangle Height="1" Margin="8,0,5,0" VerticalAlignment="Top" Fill="{DynamicResource MenuLine}" />
                                 <DockPanel Margin="0,8,0,0">
-                                    <DockPanel DockPanel.Dock="Top" Height="28" Margin="3,0">
+                                    <!-- Na frente: a área da luz passa por baixo do título e do + -->
+                                    <DockPanel DockPanel.Dock="Top" Panel.ZIndex="1" Height="28" Margin="3,0">
                                         <Button x:Name="AddGame" DockPanel.Dock="Right" Style="{StaticResource Round}" Background="Transparent" Width="28" Height="28" FontSize="14" FontWeight="Bold" Content="&#xE710;" AutomationProperties.Name="Adicionar jogo" />
                                         <TextBlock Style="{StaticResource Head}" FontSize="18" Text="Jogos" />
                                     </DockPanel>
