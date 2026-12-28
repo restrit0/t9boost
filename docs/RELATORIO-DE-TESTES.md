@@ -1,5 +1,14 @@
 # Relatório de testes
 
+## 0.1.0-beta.35
+
+Publicada em 28/12/2026, Safe Build, 17 de 17 partes aprovadas, 11 min 41 s.
+
+- **Painel sem quadros:** nenhum programa, jogo ou previsão com fundo próprio, e o texto da previsão na mesma linha do da hora, nas duas máquinas.
+- **Vídeo:** uma imagem de teste de 480 x 360, com as faixas pretas do YouTube, apareceu sem elas, na horizontal e com a largura do texto.
+- **Consumo:** escondido, 0,04% do processador no Windows Server; com o Painel aberto e chuva no céu, 4,14%.
+- **Não verificado:** a miniatura enviada pelo Chrome e a foto da conta do Windows, que as máquinas de teste não têm.
+
 ## 0.1.0-beta.34
 
 Publicada em 27/12/2026, Safe Build, 17 de 17 partes aprovadas, 12 min 19 s.

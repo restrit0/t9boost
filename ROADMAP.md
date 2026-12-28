@@ -6,7 +6,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 
 | Versão | Situação |
 | --- | --- |
-| 0.1 | `0.1.0-beta.34` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.34) em 27/12/2026; aguarda validação no computador do usuário |
+| 0.1 | `0.1.0-beta.35` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.35) em 28/12/2026; aguarda validação no computador do usuário |
 | 1.0 | Em andamento, por etapas |
 | 2.0 | Planejada |
 | 3.0 | Planejada |
@@ -36,7 +36,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Painel organizado pelo usuário, com céu, próximas horas, GPU e temperaturas; barra sem quadros e com bordas limpas (beta.32)
 - [x] Zoom e menus na taxa do monitor, ícones da barra nítidos também parados e cidade reconhecida pelo Windows (beta.33)
 - [x] Ícones da barra buscados de novo quando faltam, troca de ícone nos menus e Painel mais compacto (beta.34)
-- [ ] Painel sem quadros atrás dos programas, jogos em preto com pontos e vídeo no formato original (beta.35)
+- [x] Painel sem quadros atrás dos programas, jogos em preto com pontos e vídeo no formato original (beta.35)
 - [x] Janelas de pastas com a mesma opacidade, desfoque e estilo da barra; macOS Experience retirado a pedido do dono (beta.18; a beta.16 e a beta.17 foram reprovadas na publicação e não saíram; [detalhes](docs/WINDOWS-GLASS.md#janelas-de-pastas))
 
 ## 1.0: central de análise e otimização
