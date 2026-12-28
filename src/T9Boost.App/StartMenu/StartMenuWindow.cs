@@ -457,7 +457,7 @@ internal sealed partial class StartMenuWindow : Window
 
     private Size Natural() => _model.Style switch
     {
-        StartStyle.Glass => new(660, 764), StartStyle.Columns => new(900, 712), StartStyle.Panel => new(1080, 616), _ => new(1080, 612),
+        StartStyle.Glass => new(660, 764), StartStyle.Columns => new(900, 712), StartStyle.Panel => new(1080, 580), _ => new(1080, 612),
     };
 
     private void FollowBlur(bool hide = false)

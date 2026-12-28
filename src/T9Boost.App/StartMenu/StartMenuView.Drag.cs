@@ -116,12 +116,14 @@ public sealed partial class StartMenuView
             {
                 if (list.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement tile) continue;
                 last = PlaceOf(tile);
-                if (isGame ? at.Y < last.Top + (last.Height / 2) : at.Y < last.Top || (at.Y < last.Bottom && at.X < last.Left + (last.Width / 2)))
-                    return new(isGame, list.Items[i], isGame ? new(last.Left + 8, last.Top - 1, Math.Max(0, last.Width - 16), 3) : new(last.Left - 1, last.Top + 10, 3, Math.Max(0, last.Height - 20)));
+                // Os jogos ficam em uma linha só: ali, só a posição na horizontal conta.
+                if ((!isGame && at.Y < last.Top) || ((isGame || at.Y < last.Bottom) && at.X < last.Left + (last.Width / 2))) return new(isGame, list.Items[i], Mark(last.Left - 1));
             }
 
             if (last.IsEmpty) last = PlaceOf(list) is { Width: > 0 } place ? new(place.Left, place.Top, place.Width, 0) : new(at, new Size(40, 0));
-            return new(isGame, null, isGame ? new(last.Left + 8, last.Bottom - 2, Math.Max(0, last.Width - 16), 3) : new(last.Right - 2, last.Top + 10, 3, Math.Max(20, last.Height - 20)));
+            return new(isGame, null, Mark(last.Right - 2));
+
+            Rect Mark(double x) => new(x, last.Top + 10, 3, Math.Max(20, last.Height - 20));
         }
 
         return null;

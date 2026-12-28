@@ -45,6 +45,65 @@ public static class IconPixels
         return cut;
     }
 
+    /// <summary>Lado da imagem da luz. O ícone ocuparia os 28 pontos do meio.</summary>
+    public const int GlowSize = 64;
+
+    private const int GlowIcon = 28, GlowReach = 5;
+
+    /// <summary>
+    /// A luz que o ícone espalharia em volta: o próprio desenho, pequeno e bem desfocado, só com o que ele tem de cor. O preto e o cinza do
+    /// ícone não viram sombra. Pontos já multiplicados pela opacidade, na entrada e na saída.
+    /// </summary>
+    public static byte[] Glow(ReadOnlySpan<byte> pixels, int width, int height)
+    {
+        var glow = new byte[GlowSize * GlowSize * 4];
+        if (width <= 0 || height <= 0 || pixels.Length < width * height * 4) return glow;
+        var scale = Math.Max(width, height) / (double)GlowIcon;
+        double left = (GlowSize - (width / scale)) / 2, top = (GlowSize - (height / scale)) / 2;
+        for (var c = 0; c < 3; c++)
+        {
+            var light = new double[GlowSize * GlowSize];
+            for (var y = 0; y < GlowSize; y++)
+                for (var x = 0; x < GlowSize; x++)
+                {
+                    int x0 = (int)Math.Max(0, (x - left) * scale), x1 = (int)Math.Min(width, (x + 1 - left) * scale), y0 = (int)Math.Max(0, (y - top) * scale), y1 = (int)Math.Min(height, (y + 1 - top) * scale);
+                    if (x + 1 <= left || y + 1 <= top || x0 >= width || y0 >= height) continue;
+                    (x1, y1) = (Math.Max(x1, x0 + 1), Math.Max(y1, y0 + 1));
+                    double sum = 0;
+                    for (var v = y0; v < y1; v++)
+                        for (var u = x0; u < x1; u++)
+                        {
+                            var at = ((v * width) + u) * 4;
+                            sum += pixels[at + c] - (Math.Min(pixels[at], Math.Min(pixels[at + 1], pixels[at + 2])) * 0.6);
+                        }
+
+                    light[(y * GlowSize) + x] = sum / ((x1 - x0) * (y1 - y0));
+                }
+
+            // Três médias seguidas ficam muito perto de um desfoque gaussiano.
+            for (var i = 0; i < 3; i++) light = Spread(Spread(light, 1), GlowSize);
+            for (var i = 0; i < light.Length; i++) glow[(i * 4) + c] = (byte)Math.Clamp(Math.Round(light[i]), 0, 255);
+        }
+
+        for (var i = 0; i < glow.Length; i += 4) glow[i + 3] = Math.Max(glow[i], Math.Max(glow[i + 1], glow[i + 2]));
+        return glow;
+    }
+
+    private static double[] Spread(double[] light, int step)
+    {
+        var spread = new double[light.Length];
+        var other = step == 1 ? GlowSize : 1;
+        for (var line = 0; line < GlowSize; line++)
+            for (var i = 0; i < GlowSize; i++)
+            {
+                double sum = 0;
+                for (var k = Math.Max(0, i - GlowReach); k <= Math.Min(GlowSize - 1, i + GlowReach); k++) sum += light[(line * other) + (k * step)];
+                spread[(line * other) + (i * step)] = sum / ((GlowReach * 2) + 1);
+            }
+
+        return spread;
+    }
+
     /// <summary>Duas imagens do mesmo tamanho com o mesmo desenho, a menos de arredondamentos.</summary>
     public static bool IsSame(ReadOnlySpan<byte> one, ReadOnlySpan<byte> other)
     {

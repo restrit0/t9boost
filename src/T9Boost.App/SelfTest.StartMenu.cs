@@ -233,9 +233,9 @@ internal sealed partial class SelfTest
         var (clock, weather, calendar, gauges, user) = (Part("Clock"), Part("Forecast"), Part("Calendar"), Part("Gauges"), Part("User"));
         Expect(new[] { weather, calendar }.All(r => Math.Abs(r.Left - clock.Left) < 0.6 && Math.Abs(r.Right - clock.Right) < 0.6) && clock.Bottom < weather.Top && weather.Bottom < calendar.Top, $"Painel: a coluna da esquerda está desalinhada ({clock}, {weather}, {calendar}).");
         Expect(Math.Abs(gauges.Left - user.Left) < 0.6 && Math.Abs(calendar.Bottom - user.Bottom) < 0.6, $"Painel: as colunas não terminam juntas ({calendar}, {user}).");
-        Expect(calendar.Height < 250 && user.Height < 60, $"Painel: o calendário ({calendar.Height:0}) e o usuário ({user.Height:0}) continuam grandes.");
+        Expect(calendar.Height < 214 && user.Height < 62, $"Painel: o calendário ({calendar.Height:0}) e o usuário ({user.Height:0}) continuam grandes.");
 var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b.BorderThickness.Left + b.BorderThickness.Right > 0 && b.BorderBrush is System.Windows.Media.SolidColorBrush { Color.A: > 0 }).Select(b => $"{b.ActualWidth:0}x{b.ActualHeight:0}").ToList();
-        Expect(lines.Count <= 1, $"Painel: além do contorno do menu, há outros ({string.Join(", ", lines)}).");
+        Expect(lines.Count <= 2, $"Painel: além dos contornos do menu e da pesquisa, há outros ({string.Join(", ", lines)}).");
 
         // Sem quadro atrás dos programas, dos jogos e da previsão, e o texto dela na mesma linha do da hora.
         var framed = StartMenuView.All<System.Windows.Controls.Button>(view).Where(b => b.IsVisible && b.DataContext is StartItem or StartGameCard && b.Background is System.Windows.Media.SolidColorBrush { Color.A: > 0 }).Select(b => System.Windows.Automation.AutomationProperties.GetName(b)).ToList();
@@ -244,12 +244,58 @@ var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b
         var (dateLeft, cityLeft) = (TextLeft("Clock", model.Date), TextLeft("Forecast", model.City));
         Expect(Math.Abs(dateLeft - cityLeft) < 1.1, $"Painel: o texto da previsão ({cityLeft:0.0}) não está alinhado com o da hora ({dateLeft:0.0}).");
 
+        // Os jogos em uma linha embaixo dos fixados, e as colunas da imagem de referência.
+        var (pinned, played, music, brand) = (Part("FixedArea"), Part("PlayedArea"), Part("Music"), Part("Brand"));
+        Expect(played.Top >= pinned.Bottom - 0.6 && Math.Abs(played.Left - pinned.Left) < 0.6 && played.Bottom <= calendar.Bottom + 0.6, $"Painel: os jogos não estão embaixo dos fixados ({pinned}, {played}).");
+        Expect(new[] { gauges, brand, user }.All(r => Math.Abs(r.Left - music.Left) < 0.6 && Math.Abs(r.Right - music.Right) < 0.6) && Math.Abs(brand.Height - 70) < 1.1, $"Painel: a coluna da direita está desalinhada ({music}, {gauges}, {brand}, {user}).");
+
+        // O calendário anda pelos meses e volta para hoje.
+        var month = model.Month;
+        await ClickAsync(CenterOfButton("Próximo mês"));
+        Expect(model.Month != month && !model.Days.Any(d => d.IsToday), $"Painel: a seta não mudou o mês ({model.Month}).");
+        await ClickAsync(CenterOfButton("Mês anterior"));
+        Expect(model.Month == month && model.Days.Single(d => d.IsToday) is { Name.Length: 3 } now && now.Text == DateTime.Now.Day.ToString(System.Globalization.CultureInfo.InvariantCulture), $"Painel: o calendário não voltou para hoje ({model.Month}).");
+
         await SongAsync(model);
         await CityAsync(model);
+        var row = await RowAsync(model);
         await SkiesAsync(model);
+        foreach (var name in row) if (model.Games.FirstOrDefault(g => g.Name == name) is { } card) model.PinGame(card); // De volta aos fixados: remover também desafixaria.
+        await UntilAsync(() => !model.Games.Any(g => row.Contains(g.Name)), 5);
         await ArrangeAsync(model);
 
+        Point CenterOfButton(string name) => StartMenuView.All<System.Windows.Controls.Button>(view).FirstOrDefault(b => System.Windows.Automation.AutomationProperties.GetName(b) == name) is { } button ? button.PointToScreen(new(button.ActualWidth / 2, button.ActualHeight / 2)) : new(300, 200);
         Rect Part(string name) => StartMenuView.All<FrameworkElement>(view).FirstOrDefault(e => e.Name == name) is { } found ? found.TransformToAncestor(view).TransformBounds(new Rect(found.RenderSize)) : Rect.Empty;
+    }
+
+    /// <summary>A máquina de testes não tem jogos: programas do Windows ocupam a linha, para conferir a luz atrás dos ícones e a linha cheia.</summary>
+    private async Task<IReadOnlyList<string>> RowAsync(StartMenuModel model)
+    {
+        var view = Menu.Window!.View;
+        var before = model.Games.Count;
+        var row = Menu.Library.All.Where(a => a.Name is "Microsoft Edge" or "Paint" or "Calculator" or "Notepad" or "Snipping Tool" or "Settings" or "Clock").Take(6).ToList();
+        foreach (var item in row.Take(5 - before)) model.AddGame(item);
+        await UntilAsync(() => model.Games.Count >= Math.Min(5, before + row.Count) && model.Games.All(g => g.Glow is not null), 15);
+        await Task.Delay(400);
+        var scroll = StartMenuView.All<System.Windows.Controls.ScrollViewer>(view).First(s => s.Name == "PlayedRow");
+        Expect(model.Games.All(g => g.Glow is not null) && scroll.ScrollableWidth < 1, $"Painel: cinco jogos não cabem na linha ou estão sem luz (sobram {scroll.ScrollableWidth:0}).");
+        CaptureScreen("3-Panel-jogos");
+        if (row.Count < 6 || before > 0) return [.. row.Select(r => r.Name)];
+
+        // O sexto aparece em parte, e a roda do mouse anda até ele.
+        model.AddGame(row[5]);
+        await UntilAsync(() => model.Games.Count == 6 && scroll.ScrollableWidth > 1, 10);
+        var area = StartMenuView.All<FrameworkElement>(view).First(e => e.Name == "Played");
+        var at = area.PointToScreen(new(120, 50));
+        SetCursorPos((int)at.X, (int)at.Y);
+        await Task.Delay(300);
+        mouse_event(0x0800, 0, 0, unchecked((uint)-120), 0);
+        await UntilAsync(() => scroll.HorizontalOffset > 1, 5);
+        Expect(scroll.HorizontalOffset > 1, "Painel: a roda do mouse não andou na linha de jogos.");
+        model.PinGame(model.Games.First(g => g.Name == row[5].Name));
+        SetCursorPos(300, 200);
+        await Task.Delay(400);
+        return [.. row.Select(r => r.Name)];
     }
 
     /// <summary>A máquina de testes não toca nada. A imagem abaixo, com as faixas pretas que o YouTube manda, serve só para conferir o formato.</summary>
@@ -332,6 +378,8 @@ var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b
         Expect(Pick(menu, $"Adicionar {game}"), $"Painel: o + não ofereceu o {game} ({Names(menu)}).");
         await UntilAsync(() => InGames(game), 5);
         Expect(InGames(game) && !InPins(game), "Painel: o jogo escolhido não entrou na coluna.");
+        await UntilAsync(() => model.Games.All(g => g.Glow is not null), 10);
+        Expect(model.Games.All(g => g.Icon is null || g.Glow is not null), "Painel: há jogo sem a luz atrás do ícone.");
         await Task.Delay(500);
 
         // Muda a ordem dos fixados.

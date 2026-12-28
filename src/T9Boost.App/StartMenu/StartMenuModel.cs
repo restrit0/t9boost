@@ -18,7 +18,8 @@ using T9Boost.Windows.StartMenu;
 
 namespace T9Boost.App.StartMenu;
 
-public sealed record StartDay(string Text, bool IsToday);
+/// <param name="Name">O dia da semana em três letras, só para hoje.</param>
+public sealed record StartDay(string Text, bool IsToday, string Name);
 
 /// <summary>Uma das próximas horas da previsão.</summary>
 public sealed record StartHour(string Time, WeatherSky Sky, bool IsDay, string Temperature, string Rain);
@@ -35,6 +36,9 @@ public sealed partial class StartGameCard(StartGame game, bool first) : Observab
     [ObservableProperty] private ImageSource? _cover;
     [ObservableProperty] private ImageSource? _icon;
     [ObservableProperty] private Brush? _fill;
+
+    /// <summary>A luz atrás do ícone, na cor dele. Só no Painel.</summary>
+    [ObservableProperty] private ImageSource? _glow;
 }
 
 /// <summary>O que os menus mostram. As leituras de hora, clima, música e uso do computador só acontecem com o menu aberto.</summary>
@@ -50,7 +54,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     private readonly CancellationTokenSource _stop = new();
     private MediaSession? _media;
     private byte[]? _cover, _coverShown;
-    private DateOnly _day;
+    private DateOnly _day, _shownMonth;
     private DateTime _weatherAt;
     private IReadOnlyList<InstalledGame> _installed = [];
     private bool _open, _readingMedia, _readingWeather, _gamesRead, _gamesListed, _fromWindows;
@@ -95,14 +99,20 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     [ObservableProperty] private IReadOnlyList<StartEntry> _everyRow = [];
     [ObservableProperty] private IReadOnlyList<StartItem> _everything = [];
     [ObservableProperty] private IReadOnlyList<StartItem> _otherApps = [];
-    [ObservableProperty] private IReadOnlyList<StartGameCard> _games = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(GameWidth))] private IReadOnlyList<StartGameCard> _games = [];
     [ObservableProperty] private bool _hasNoGames;
 
     /// <summary>O menu terminou de abrir: o céu pode se mover. Escondido, nada se move.</summary>
     [ObservableProperty] private bool _isLive;
 
     /// <summary>Os fixados do Painel, sem o que já tem lugar próprio nele: o T9Boost e os jogos da coluna ao lado.</summary>
-    [ObservableProperty] private IReadOnlyList<StartItem> _panelPins = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PinColumns))] private IReadOnlyList<StartItem> _panelPins = [];
+
+    /// <summary>Três linhas cabem no Painel: a quinta coluna só entra quando elas não bastam.</summary>
+    public int PinColumns => PanelPins.Count > 12 ? 5 : 4;
+
+    /// <summary>Cinco jogos ocupam a linha. Com mais, um pedaço do sexto aparece, para mostrar que a linha anda com a roda do mouse.</summary>
+    public double GameWidth => Games.Count > 5 ? 93 : 102.4;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Rows)), NotifyPropertyChangedFor(nameof(IsHome)), NotifyPropertyChangedFor(nameof(IsSearching)), NotifyPropertyChangedFor(nameof(IsListing)), NotifyPropertyChangedFor(nameof(ListText))]
     private string _query = "";
@@ -183,6 +193,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         _open = true;
         (Query, ShowsAll) = ("", false);
         ShowTime();
+        if (_shownMonth.Month != _day.Month || _shownMonth.Year != _day.Year) ShowMonth(_day);
         _ = _library.RefreshAsync();
         _clock.Start();
         if (Style is StartStyle.Games or StartStyle.Panel) _ = ReadGamesAsync();
@@ -456,11 +467,27 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         if (today == _day) return;
         _day = today;
         Date = Capital(now.ToString("dddd, d 'de' MMMM", Format.Culture));
-        Month = Capital(now.ToString("MMMM yyyy", Format.Culture));
-        Days = [.. StartCatalog.Month(now.Year, now.Month).Select(d => new StartDay(d == 0 ? "" : d.ToString(CultureInfo.InvariantCulture), d == now.Day))];
-
-        static string Capital(string text) => char.ToUpper(text[0], Format.Culture) + text[1..];
+        ShowMonth(today);
     }
+
+    private void ShowMonth(DateOnly day)
+    {
+        var first = new DateOnly(day.Year, day.Month, 1);
+        _shownMonth = first;
+        Month = Capital(first.ToString("MMMM yyyy", Format.Culture));
+        var today = _day.Year == day.Year && _day.Month == day.Month ? _day.Day : -1;
+        var name = Format.Culture.DateTimeFormat.GetAbbreviatedDayName(_day.DayOfWeek).TrimEnd('.').ToUpper(Format.Culture);
+        Days = [.. StartCatalog.Month(first.Year, first.Month).Select(d => new StartDay(d == 0 ? "" : d.ToString(CultureInfo.InvariantCulture), d == today, d == today ? name : ""))];
+    }
+
+    /// <summary>As setas do calendário. Ao abrir de novo, ele volta ao mês de hoje.</summary>
+    [RelayCommand]
+    private void TurnMonth(string months)
+    {
+        if (_shownMonth.Year is > 1900 and < 2200) ShowMonth(_shownMonth.AddMonths(int.Parse(months, CultureInfo.InvariantCulture)));
+    }
+
+    private static string Capital(string text) => char.ToUpper(text[0], Format.Culture) + text[1..];
 
     private void OnPerformance(PerformanceState state) => _dispatcher.BeginInvoke(DispatcherPriority.Background, () => ShowUse(state.Sample));
 
@@ -621,6 +648,16 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         };
     }
 
+    private static BitmapSource GlowOf(BitmapSource icon)
+    {
+        var plain = new FormatConvertedBitmap(icon, PixelFormats.Pbgra32, null, 0);
+        var pixels = new byte[plain.PixelWidth * plain.PixelHeight * 4];
+        plain.CopyPixels(pixels, plain.PixelWidth * 4, 0);
+        var glow = BitmapSource.Create(IconPixels.GlowSize, IconPixels.GlowSize, 96, 96, PixelFormats.Pbgra32, null, IconPixels.Glow(pixels, plain.PixelWidth, plain.PixelHeight), IconPixels.GlowSize * 4);
+        glow.Freeze();
+        return glow;
+    }
+
     private async Task DressAsync(StartGameCard card)
     {
         var chosen = _library.IconOf(KeysOf(card));
@@ -629,6 +666,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         var fill = new LinearGradientBrush(Color.FromRgb(red, green, blue), Color.FromRgb((byte)(red * 0.45), (byte)(green * 0.45), (byte)(blue * 0.45)), 90);
         fill.Freeze();
         (card.Icon, card.Fill) = (chosen ?? StartLibrary.ToImage(picture), fill);
+        if (Style == StartStyle.Panel) card.Glow = card.Icon is BitmapSource { IsFrozen: true } icon ? await Task.Run(() => GlowOf(icon)) : null;
         if (card.Game.Installed is { } game && await Task.Run(() => GameArt.Cover(game)) is { } cover) card.Cover = await Task.Run(() => Open(cover));
     }
 

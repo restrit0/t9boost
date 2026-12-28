@@ -51,7 +51,7 @@ public sealed partial class StartMenuView : ContentControl
     }
 
     /// <summary>Raio dos cantos do vidro. Zero nos estilos sem desfoque.</summary>
-    public static double RadiusOf(StartStyle style) => style switch { StartStyle.Glass => 26, StartStyle.Columns => 20, StartStyle.Panel => 24, _ => 0 };
+    public static double RadiusOf(StartStyle style) => style switch { StartStyle.Glass => 26, StartStyle.Columns => 20, StartStyle.Panel => 28, _ => 0 };
 
     /// <summary>A tinta do fundo de cada estilo, por cima do desfoque.</summary>
     public static string GlassOf(StartStyle style) => style switch { StartStyle.Glass => "MenuGlass", StartStyle.Panel => "MenuPanel", _ => "MenuDark" };
@@ -63,6 +63,7 @@ public sealed partial class StartMenuView : ContentControl
     {
         foreach (var area in All<ScrollViewer>(this)) area.ScrollToHome();
         Find<ScrollViewer>(this, "Cards")?.ScrollToLeftEnd();
+        Find<ScrollViewer>(this, "PlayedRow")?.ScrollToLeftEnd();
         HideTip();
         FocusSearch();
     }
@@ -150,7 +151,7 @@ public sealed partial class StartMenuView : ContentControl
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
     {
         base.OnPreviewMouseWheel(e);
-        if (Find<ScrollViewer>(this, "Cards") is not { IsMouseOver: true } cards) return;
+        if (new[] { "Cards", "PlayedRow" }.Select(n => Find<ScrollViewer>(this, n)).FirstOrDefault(s => s is { IsMouseOver: true, ScrollableWidth: > 0 }) is not { } cards) return;
         cards.ScrollToHorizontalOffset(cards.HorizontalOffset - e.Delta);
         e.Handled = true;
     }

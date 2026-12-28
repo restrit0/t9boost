@@ -2,6 +2,16 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.36
+
+**Painel redesenhado**
+
+- Os **jogos** ficam em uma linha embaixo dos fixados, com um **brilho sutil** atrás de cada ícone, na cor dele. Com mais de cinco, a roda do mouse anda pela linha.
+- O **calendário** ganhou setas para ver os outros meses, e o dia de hoje aparece em uma folhinha com o dia da semana.
+- O quadro do T9Boost mostra o **ícone, o nome e uma seta**.
+- Pesquisa com contorno fino, títulos maiores, medidores e rodapé mais limpos.
+- O menu ficou mais baixo, e todas as colunas começam e terminam juntas.
+
 ## 0.1.0-beta.35
 
 **Painel**

@@ -282,6 +282,29 @@ public sealed class StartMenuTests
     }
 
     [Fact]
+    public void A_luz_atras_do_icone_tem_a_cor_dele_e_some_antes_da_borda()
+    {
+        const int size = 56;
+        var icon = new byte[size * size * 4];
+        for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) (icon[(((y * size) + x) * 4) + (x < size / 2 ? 2 : 0)], icon[(((y * size) + x) * 4) + 3]) = (255, 255); // Vermelho à esquerda, azul à direita.
+        var glow = IconPixels.Glow(icon, size, size);
+        (int Blue, int Red, int Alpha) At(int x, int y) => (glow[((y * IconPixels.GlowSize) + x) * 4], glow[(((y * IconPixels.GlowSize) + x) * 4) + 2], glow[(((y * IconPixels.GlowSize) + x) * 4) + 3]);
+        Assert.True(At(15, 32) is { Red: > 60, Blue: < 10 } && At(48, 32) is { Blue: > 60, Red: < 10 });
+        Assert.True(At(15, 32).Alpha > At(8, 32).Alpha && At(8, 32).Alpha > At(4, 32).Alpha);
+        for (var i = 0; i < IconPixels.GlowSize; i++) Assert.True(At(i, 0).Alpha <= 1 && At(0, i).Alpha <= 1 && At(i, 63).Alpha <= 1 && At(63, i).Alpha <= 1);
+        for (var i = 0; i < glow.Length; i += 4) Assert.True(Math.Max(glow[i], Math.Max(glow[i + 1], glow[i + 2])) <= glow[i + 3]);
+    }
+
+    [Fact]
+    public void Um_icone_preto_nao_vira_sombra_nem_luz()
+    {
+        var icon = new byte[32 * 48 * 4];
+        for (var i = 3; i < icon.Length; i += 4) icon[i] = 255;
+        Assert.All(IconPixels.Glow(icon, 32, 48), b => Assert.Equal(0, b));
+        Assert.All(IconPixels.Glow([], 0, 0), b => Assert.Equal(0, b));
+    }
+
+    [Fact]
     public void A_cor_do_cartao_vem_do_icone()
     {
         byte[] Fill(params (byte B, byte G, byte R, byte A)[] points) => [.. Enumerable.Range(0, 64).Select(i => points[i % points.Length]).SelectMany(p => new[] { p.B, p.G, p.R, p.A })];

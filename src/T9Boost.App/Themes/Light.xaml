@@ -65,8 +65,8 @@
     <SolidColorBrush x:Key="MenuSoft" Color="#C4C4C4" />
     <!-- Atrás da hora, enquanto não há previsão para desenhar o céu. -->
     <LinearGradientBrush x:Key="MenuClock" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#4A4A4A" Offset="0" />
-        <GradientStop Color="#262626" Offset="1" />
+        <GradientStop Color="#1B2026" Offset="0" />
+        <GradientStop Color="#2E363F" Offset="1" />
     </LinearGradientBrush>
     <!-- Escurece o céu do lado do texto, para o branco ser lido até sobre nuvens claras. -->
     <LinearGradientBrush x:Key="MenuSkyShade" StartPoint="0,0" EndPoint="1,0">
@@ -74,22 +74,11 @@
         <GradientStop Color="#59000000" Offset="0.6" />
         <GradientStop Color="#1A000000" Offset="1" />
     </LinearGradientBrush>
-    <!-- Jogos e quadro do T9Boost no Painel: preto, com uma malha de pontos por cima. -->
-    <SolidColorBrush x:Key="MenuPlay" Color="#000000" />
-    <DrawingBrush x:Key="MenuDots" TileMode="Tile" Viewport="0,0,6,6" ViewportUnits="Absolute" Viewbox="0,0,6,6" ViewboxUnits="Absolute">
-        <DrawingBrush.Drawing>
-            <GeometryDrawing Brush="#47FFFFFF"><GeometryDrawing.Geometry><EllipseGeometry Center="3,3" RadiusX="0.75" RadiusY="0.75" /></GeometryDrawing.Geometry></GeometryDrawing>
-        </DrawingBrush.Drawing>
-    </DrawingBrush>
-    <!-- Usuário e energia -->
-    <LinearGradientBrush x:Key="MenuAvatar" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#333333" Offset="0" />
-        <GradientStop Color="#0A0A0A" Offset="1" />
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="MenuRing" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#6BC1FF" Offset="0" />
-        <GradientStop Color="#1D62E8" Offset="1" />
-    </LinearGradientBrush>
+    <!-- Painel: os quadros e a folhinha do dia de hoje. -->
+    <SolidColorBrush x:Key="MenuCard" Color="#17FFFFFF" />
+    <SolidColorBrush x:Key="MenuSheet" Color="#E8E8E8" />
+    <SolidColorBrush x:Key="MenuSheetTop" Color="#E02634" />
+    <SolidColorBrush x:Key="MenuSheetInk" Color="#262626" />
     <LinearGradientBrush x:Key="MenuFade" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#00000000" Offset="0.35" />
         <GradientStop Color="#D9000000" Offset="1" />
