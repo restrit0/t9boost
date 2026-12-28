@@ -63,7 +63,7 @@
     <SolidColorBrush x:Key="MenuEdge" Color="#66FFFFFF" />
     <SolidColorBrush x:Key="MenuInk" Color="#F5F5F5" />
     <SolidColorBrush x:Key="MenuSoft" Color="#C4C4C4" />
-    <!-- Atrás da hora e da inicial do usuário, enquanto não há previsão para desenhar o céu. -->
+    <!-- Atrás da hora, enquanto não há previsão para desenhar o céu. -->
     <LinearGradientBrush x:Key="MenuClock" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#4A4A4A" Offset="0" />
         <GradientStop Color="#262626" Offset="1" />
@@ -74,31 +74,21 @@
         <GradientStop Color="#59000000" Offset="0.6" />
         <GradientStop Color="#1A000000" Offset="1" />
     </LinearGradientBrush>
-    <LinearGradientBrush x:Key="MenuPlay" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#1FFFFFFF" Offset="0" />
-        <GradientStop Color="#40000000" Offset="0.45" />
-        <GradientStop Color="#E6000000" Offset="1" />
-    </LinearGradientBrush>
-    <!-- Quadro do T9Boost no Painel: as cores do fundo do logotipo, a luz azul dele e uma malha de pontos que some para os lados. -->
-    <LinearGradientBrush x:Key="MenuBrand" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#1C2433" Offset="0" />
-        <GradientStop Color="#0B1220" Offset="0.5" />
-        <GradientStop Color="#071A3A" Offset="1" />
-    </LinearGradientBrush>
-    <RadialGradientBrush x:Key="MenuBrandGlow" Center="0.62,0.6" GradientOrigin="0.62,0.6" RadiusX="0.75" RadiusY="1.1">
-        <GradientStop Color="#A61E8BFF" Offset="0" />
-        <GradientStop Color="#4D1E6BE0" Offset="0.45" />
-        <GradientStop Color="#001E8BFF" Offset="1" />
-    </RadialGradientBrush>
-    <DrawingBrush x:Key="MenuBrandDots" TileMode="Tile" Viewport="0,0,6,6" ViewportUnits="Absolute" Viewbox="0,0,6,6" ViewboxUnits="Absolute">
+    <!-- Jogos e quadro do T9Boost no Painel: preto, com uma malha de pontos por cima. -->
+    <SolidColorBrush x:Key="MenuPlay" Color="#000000" />
+    <DrawingBrush x:Key="MenuDots" TileMode="Tile" Viewport="0,0,6,6" ViewportUnits="Absolute" Viewbox="0,0,6,6" ViewboxUnits="Absolute">
         <DrawingBrush.Drawing>
-            <GeometryDrawing Brush="#4DFFFFFF"><GeometryDrawing.Geometry><EllipseGeometry Center="3,3" RadiusX="0.75" RadiusY="0.75" /></GeometryDrawing.Geometry></GeometryDrawing>
+            <GeometryDrawing Brush="#33FFFFFF"><GeometryDrawing.Geometry><EllipseGeometry Center="3,3" RadiusX="0.75" RadiusY="0.75" /></GeometryDrawing.Geometry></GeometryDrawing>
         </DrawingBrush.Drawing>
     </DrawingBrush>
-    <LinearGradientBrush x:Key="MenuBrandFade" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#33000000" Offset="0" />
-        <GradientStop Color="#CC000000" Offset="0.6" />
-        <GradientStop Color="#FF000000" Offset="1" />
+    <!-- Usuário e energia -->
+    <LinearGradientBrush x:Key="MenuAvatar" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#333333" Offset="0" />
+        <GradientStop Color="#0A0A0A" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="MenuRing" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#6BC1FF" Offset="0" />
+        <GradientStop Color="#1D62E8" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="MenuFade" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#00000000" Offset="0.35" />

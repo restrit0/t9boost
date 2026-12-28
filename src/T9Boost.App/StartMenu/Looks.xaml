@@ -38,6 +38,35 @@
     <Style x:Key="Tile" TargetType="Button" BasedOn="{StaticResource Flat}">
         <Setter Property="Background" Value="{DynamicResource MenuTile}" />
     </Style>
+    <!-- Sem quadro nenhum: só o conteúdo, também com o mouse em cima. O teclado continua mostrando onde está. -->
+    <Style x:Key="Bare" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource MenuInk}" /><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" /><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+            <Grid Background="Transparent" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform><ScaleTransform x:Name="Press" /></Grid.RenderTransform>
+                <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsPressed" Value="True"><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="{StaticResource MenuIn}" /><DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="{StaticResource MenuIn}" /></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX" To="1" Duration="{StaticResource MenuOut}" /><DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY" To="1" Duration="{StaticResource MenuOut}" /></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <!-- O ícone cresce um pouco com o mouse em cima do botão. Quem usa define o próprio ScaleTransform. -->
+    <Style x:Key="Lift" TargetType="FrameworkElement">
+        <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+        <Style.Triggers><DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+            <DataTrigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1.12" Duration="{StaticResource MenuIn}" /><DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1.12" Duration="{StaticResource MenuIn}" /></Storyboard></BeginStoryboard></DataTrigger.EnterActions>
+            <DataTrigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="{StaticResource MenuOut}" /><DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="{StaticResource MenuOut}" /></Storyboard></BeginStoryboard></DataTrigger.ExitActions>
+        </DataTrigger></Style.Triggers>
+    </Style>
+    <!-- A engrenagem gira um pouco. Quem usa define o próprio RotateTransform. -->
+    <Style x:Key="Turn" TargetType="FrameworkElement">
+        <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+        <Style.Triggers><DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+            <DataTrigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" To="60" Duration="{StaticResource MenuIn}" /></Storyboard></BeginStoryboard></DataTrigger.EnterActions>
+            <DataTrigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" To="0" Duration="{StaticResource MenuOut}" /></Storyboard></BeginStoryboard></DataTrigger.ExitActions>
+        </DataTrigger></Style.Triggers>
+    </Style>
     <Style x:Key="Round" TargetType="Button">
         <Setter Property="Width" Value="38" /><Setter Property="Height" Value="38" /><Setter Property="Background" Value="{DynamicResource MenuTile}" /><Setter Property="Foreground" Value="{DynamicResource MenuInk}" />
         <Setter Property="FontFamily" Value="{StaticResource IconFont}" /><Setter Property="FontSize" Value="16" /><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
@@ -68,9 +97,14 @@
         </Grid>
     </DataTemplate>
 
-    <!-- Avatar com a inicial -->
+    <!-- A foto da conta do Windows, ou a inicial quando ela não tem foto -->
     <DataTemplate x:Key="Avatar">
-        <Grid><Ellipse Fill="{DynamicResource MenuClock}" /><Viewbox Margin="8"><TextBlock FontFamily="{StaticResource UiFont}" Text="{Binding Initial}" FontWeight="Bold" Foreground="White" /></Viewbox></Grid>
+        <Grid>
+            <Ellipse Stroke="{DynamicResource MenuRing}" StrokeThickness="2" />
+            <Ellipse Margin="4" Fill="{DynamicResource MenuAvatar}" />
+            <Viewbox Margin="11"><TextBlock FontFamily="{StaticResource DisplayFont}" Text="{Binding Initial}" FontWeight="Bold" Foreground="White" /></Viewbox>
+            <Ellipse Margin="4" Fill="{Binding UserPicture}" />
+        </Grid>
     </DataTemplate>
 
     <!-- Rodapé com o usuário, as configurações e a energia -->
@@ -89,11 +123,16 @@
     <DataTemplate x:Key="SmallFooter">
         <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Style="{StaticResource Round}" Background="Transparent" Width="32" Height="32" FontSize="15" Content="&#xE713;" Command="{Binding OpenSettingsCommand}" ToolTip="Configurações" AutomationProperties.Name="Configurações" />
-                <Button x:Name="Power" Style="{StaticResource Round}" Background="Transparent" Width="32" Height="32" FontSize="15" Margin="2,0,0,0" Content="&#xE7E8;" ToolTip="Desligar, reiniciar ou sair" AutomationProperties.Name="Energia" />
+                <Button Style="{StaticResource Round}" Background="{DynamicResource MenuField}" Width="34" Height="34" Command="{Binding OpenSettingsCommand}" ToolTip="Configurações" AutomationProperties.Name="Configurações">
+                    <Grid Style="{StaticResource Turn}"><Grid.RenderTransform><RotateTransform /></Grid.RenderTransform><TextBlock Style="{StaticResource Symbol}" FontSize="15" Text="&#xE713;" /></Grid>
+                </Button>
+                <Button x:Name="Power" Style="{StaticResource Round}" Background="{DynamicResource MenuRing}" Foreground="White" Width="34" Height="34" FontSize="15" Margin="8,0,0,0" Content="&#xE7E8;" ToolTip="Desligar, reiniciar ou sair" AutomationProperties.Name="Energia" />
             </StackPanel>
-            <Button Style="{StaticResource Flat}" HorizontalAlignment="Left" Padding="5,4" Command="{Binding OpenAccountCommand}" AutomationProperties.Name="Sua conta">
-                <DockPanel><ContentPresenter Width="28" Height="28" Content="{Binding}" ContentTemplate="{StaticResource Avatar}" /><TextBlock Style="{StaticResource Label}" FontSize="13" FontWeight="SemiBold" Margin="10,0,6,0" Text="{Binding UserName}" /></DockPanel>
+            <Button Style="{StaticResource Bare}" HorizontalAlignment="Left" VerticalContentAlignment="Center" Command="{Binding OpenAccountCommand}" AutomationProperties.Name="Sua conta">
+                <DockPanel>
+                    <ContentPresenter Width="38" Height="38" Content="{Binding}" ContentTemplate="{StaticResource Avatar}" />
+                    <StackPanel Margin="10,0,6,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Head}" FontSize="13.5" TextTrimming="CharacterEllipsis" Text="{Binding UserName}" /><TextBlock Style="{StaticResource Small}" FontSize="11" Text="Sua conta" /></StackPanel>
+                </DockPanel>
             </Button>
         </DockPanel>
     </DataTemplate>
@@ -175,17 +214,17 @@
             <StackPanel><ContentPresenter Width="42" Height="42" Content="{Binding}" ContentTemplate="{StaticResource Picture}" /><TextBlock Style="{StaticResource Label}" Margin="0,10,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
         </Button>
     </DataTemplate>
-    <!-- Do Painel: fixados e jogos do mesmo tamanho -->
+    <!-- Do Painel: fixados e jogos do mesmo tamanho, sem quadro atrás -->
     <DataTemplate x:Key="PanelTile">
-        <Button Style="{StaticResource Tile}" Height="88" Margin="4" Padding="5,4" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+        <Button Style="{StaticResource Bare}" VerticalContentAlignment="Center" Height="88" Margin="4" Padding="5,4" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
             <Button.ToolTip><ToolTip Content="{Binding Name}" /></Button.ToolTip>
-            <StackPanel><ContentPresenter Width="42" Height="42" Content="{Binding}" ContentTemplate="{StaticResource Picture}" /><TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,6,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
+            <StackPanel><ContentPresenter Width="42" Height="42" Content="{Binding}" ContentTemplate="{StaticResource Picture}" Style="{StaticResource Lift}"><ContentPresenter.RenderTransform><ScaleTransform /></ContentPresenter.RenderTransform></ContentPresenter><TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,6,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
         </Button>
     </DataTemplate>
     <DataTemplate x:Key="GameTile">
-        <Button Style="{StaticResource Tile}" Height="88" Margin="4" Padding="5,4" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
+        <Button Style="{StaticResource Bare}" VerticalContentAlignment="Center" Height="88" Margin="4" Padding="5,4" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=m:StartMenuView}}" CommandParameter="{Binding}">
             <Button.ToolTip><ToolTip Content="{Binding Name}" /></Button.ToolTip>
-            <StackPanel><Image Width="42" Height="42" Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" /><TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,6,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
+            <StackPanel><Image Width="42" Height="42" Source="{Binding Icon}" Style="{StaticResource Lift}" RenderOptions.BitmapScalingMode="HighQuality"><Image.RenderTransform><ScaleTransform /></Image.RenderTransform></Image><TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,6,0,0" TextAlignment="Center" Text="{Binding Name}" /></StackPanel>
         </Button>
     </DataTemplate>
     <DataTemplate x:Key="HourCell">
@@ -309,7 +348,7 @@
                             <TextBlock FontFamily="{StaticResource DisplayFont}" FontSize="58" LineHeight="58" LineStackingStrategy="BlockLineHeight" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Text="{Binding Time}" />
                         </DockPanel>
                     </Grid>
-                    <Button x:Name="Forecast" DockPanel.Dock="Top" MinHeight="186" Height="Auto" Margin="0,12" Style="{StaticResource Tile}" Padding="14,12" Command="{Binding OpenWeatherCommand}" AutomationProperties.Name="Previsão do tempo">
+                    <Button x:Name="Forecast" DockPanel.Dock="Top" MinHeight="190" Margin="0,10" Style="{StaticResource Bare}" VerticalContentAlignment="Center" Padding="18,8" Command="{Binding OpenWeatherCommand}" AutomationProperties.Name="Previsão do tempo">
                         <Grid>
                             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                             <StackPanel>
@@ -329,7 +368,7 @@
                                     <TextBlock Style="{StaticResource Label}" FontWeight="SemiBold" Text="{Binding Notice}" />
                                 </DockPanel>
                             </StackPanel>
-                            <ItemsControl x:Name="Hours" Grid.Row="1" Margin="-4,10,-4,0" ItemsSource="{Binding Hours}" ItemTemplate="{StaticResource HourCell}" ItemsPanel="{StaticResource Five}" />
+                            <ItemsControl x:Name="Hours" Grid.Row="1" Margin="-10,10,-10,0" ItemsSource="{Binding Hours}" ItemTemplate="{StaticResource HourCell}" ItemsPanel="{StaticResource Five}" />
                             <StackPanel Grid.Row="1" Margin="0,6,0,0" Visibility="{Binding NeedsCity, Converter={StaticResource Show}}">
                                 <TextBlock Style="{StaticResource Small}" FontSize="12" TextWrapping="Wrap" Text="{Binding CityHint}" />
                                 <Button Style="{StaticResource Tile}" HorizontalAlignment="Left" Margin="0,10,0,0" Padding="14,6" Content="{Binding CityAction}" Command="{Binding SolveCityCommand}" Visibility="{Binding CityAction, Converter={StaticResource Show}}" />
@@ -366,8 +405,9 @@
                             <ListBox Style="{StaticResource Rows}" Visibility="{Binding IsListing, Converter={StaticResource Show}}" />
                         </Grid>
                         <!-- Jogos: só os que o usuário escolheu, em uma área própria -->
-                        <Border x:Name="PlayedArea" Grid.Column="1" Grid.RowSpan="2" Width="114" Margin="8,10,0,0" Padding="2,0,2,2" CornerRadius="16" Background="{DynamicResource MenuPlay}" Visibility="{Binding IsHome, Converter={StaticResource Show}}">
-                            <DockPanel>
+                        <Border x:Name="PlayedArea" Grid.Column="1" Grid.RowSpan="2" Width="114" Margin="8,10,0,0" CornerRadius="16" Background="{DynamicResource MenuPlay}" Visibility="{Binding IsHome, Converter={StaticResource Show}}">
+                            <Grid><Border CornerRadius="16" Background="{DynamicResource MenuDots}" />
+                            <DockPanel Margin="2,0,2,2">
                                 <DockPanel DockPanel.Dock="Top" Height="36" Margin="10,2,6,4">
                                     <Button x:Name="AddGame" DockPanel.Dock="Right" Style="{StaticResource Round}" Background="Transparent" Width="26" Height="26" FontSize="12" Content="&#xE710;" AutomationProperties.Name="Adicionar jogo" />
                                     <TextBlock Style="{StaticResource Head}" Text="Jogos" />
@@ -376,7 +416,7 @@
                                     <ScrollViewer Style="{StaticResource Area}" VerticalScrollBarVisibility="Hidden"><ItemsControl x:Name="Played" ItemsSource="{Binding Games}" ItemTemplate="{StaticResource GameTile}" /></ScrollViewer>
                                     <TextBlock Style="{StaticResource Empty}" Margin="8,24" FontSize="12" VerticalAlignment="Top" IsHitTestVisible="False" Text="Arraste um jogo para cá ou clique no +." Visibility="{Binding HasNoGames, Converter={StaticResource Show}}" />
                                 </Grid>
-                            </DockPanel>
+                            </DockPanel></Grid>
                         </Border>
                     </Grid>
                 </DockPanel>
@@ -396,9 +436,11 @@
                             </Grid>
                             <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Small}" TextAlignment="Center" Margin="0,2,0,0" Text="{Binding Artist}" />
                             <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Head}" TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,10,0,0" Text="{Binding Song}" />
-                            <Border Width="106" Height="106" CornerRadius="14" Background="{DynamicResource MenuTile}">
-                                <Grid><TextBlock Style="{StaticResource Symbol}" FontSize="34" Text="&#xE8D6;" /><Border CornerRadius="14" Background="{Binding SongCover}" /></Grid>
-                            </Border>
+                            <!-- No formato original: um disco é quadrado, um vídeo ocupa a largura do texto -->
+                            <Grid x:Name="SongPicture" Width="{Binding CoverSize.Width}" Height="{Binding CoverSize.Height}">
+                                <Border CornerRadius="12" Background="{DynamicResource MenuTile}" Visibility="{Binding SongCover, Converter={StaticResource Show}, ConverterParameter=not}"><TextBlock Style="{StaticResource Symbol}" FontSize="34" Text="&#xE8D6;" /></Border>
+                                <Border CornerRadius="12" Background="{Binding SongCover}" />
+                            </Grid>
                         </DockPanel>
                     </Border>
                     <Border x:Name="Gauges" DockPanel.Dock="Top" Height="138" Margin="0,12" Style="{StaticResource Box}" Padding="6,0">
@@ -408,14 +450,13 @@
                             <StackPanel><Grid><c:RingGauge Width="56" Height="56" Thickness="6" Track="{DynamicResource MenuTileHover}" Stroke="{DynamicResource Accent}" Value="{Binding Memory}" /><TextBlock Style="{StaticResource Head}" FontSize="13" HorizontalAlignment="Center" Text="{Binding MemoryText}" /></Grid><TextBlock Style="{StaticResource Label}" FontSize="12" FontWeight="SemiBold" TextAlignment="Center" Margin="0,8,0,0" Text="RAM" /><TextBlock Style="{StaticResource Small}" TextAlignment="Center" Margin="0,2,0,0" Text="{Binding MemoryUse}" /></StackPanel>
                         </UniformGrid>
                     </Border>
-                    <Border x:Name="User" DockPanel.Dock="Bottom" Height="56" Margin="0,12,0,0" Style="{StaticResource Box}" Padding="6,0,8,0"><ContentPresenter VerticalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource SmallFooter}" /></Border>
-                    <!-- O quadro inteiro é o fundo do logotipo, com uma malha de pontos por cima -->
+                    <Border x:Name="User" DockPanel.Dock="Bottom" Height="58" Margin="0,12,0,0" Style="{StaticResource Box}" Padding="10,0,12,0"><ContentPresenter VerticalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource SmallFooter}" /></Border>
+                    <!-- O ícone do aplicativo sobre o mesmo fundo dos jogos -->
                     <Grid x:Name="Brand">
-                        <Border CornerRadius="12" Background="{DynamicResource MenuBrand}" />
-                        <Border CornerRadius="12" Background="{DynamicResource MenuBrandGlow}" />
-                        <Border CornerRadius="12" Background="{DynamicResource MenuBrandDots}" OpacityMask="{DynamicResource MenuBrandFade}" />
-                        <Button Style="{StaticResource Flat}" Command="{Binding OpenAppCommand}" AutomationProperties.Name="Abrir o T9Boost">
-                            <Image Source="/Assets/logo-t9.png" Height="50" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Border CornerRadius="16" Background="{DynamicResource MenuPlay}" />
+                        <Border CornerRadius="16" Background="{DynamicResource MenuDots}" />
+                        <Button Style="{StaticResource Bare}" VerticalContentAlignment="Center" Command="{Binding OpenAppCommand}" AutomationProperties.Name="Abrir o T9Boost">
+                            <Image Width="58" Height="58" Source="/Assets/logo.png" Style="{StaticResource Lift}" RenderOptions.BitmapScalingMode="HighQuality"><Image.RenderTransform><ScaleTransform /></Image.RenderTransform></Image>
                         </Button>
                     </Grid>
                 </DockPanel>

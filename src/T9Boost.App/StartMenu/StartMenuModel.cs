@@ -41,6 +41,7 @@ public sealed partial class StartGameCard(StartGame game, bool first) : Observab
 public sealed partial class StartMenuModel : ObservableObject, IDisposable
 {
     private const int HoursShown = 5;
+    private const double WidestCover = 198, TallestCover = WidestCover * 9 / 16; // A largura do texto e a altura de um vídeo nela.
     private static readonly TimeSpan WeatherValidity = TimeSpan.FromMinutes(30), WeatherPace = TimeSpan.FromSeconds(20);
     private readonly AppServices _services;
     private readonly StartLibrary _library;
@@ -48,7 +49,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     private readonly DispatcherTimer _clock = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     private readonly CancellationTokenSource _stop = new();
     private MediaSession? _media;
-    private byte[]? _cover;
+    private byte[]? _cover, _coverShown;
     private DateOnly _day;
     private DateTime _weatherAt;
     private IReadOnlyList<InstalledGame> _installed = [];
@@ -58,6 +59,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     {
         (_services, _library, Style) = (services, library, style);
         UserName = StartActions.UserName();
+        _ = ShowUserAsync();
         library.Changed += Fill;
         library.IconChanged += OnIcon;
         services.City.Changed += OnCity;
@@ -159,6 +161,8 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
     [ObservableProperty] private string _song = "Nada tocando";
     [ObservableProperty] private string _artist = "Abra uma música para controlar aqui";
     [ObservableProperty] private Brush? _songCover;
+    [ObservableProperty] private Size _coverSize = new(111, 111);
+    [ObservableProperty] private Brush? _userPicture;
     [ObservableProperty] private double _songProgress;
     [ObservableProperty] private bool _hasProgress;
     [ObservableProperty] private bool _hasSong;
@@ -487,7 +491,7 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
             SongProgress = HasProgress ? 100.0 * reading!.Position!.Value.Ticks / reading.Duration!.Value.Ticks : 0;
             if (ReferenceEquals(_cover, reading?.Cover)) return;
             _cover = reading?.Cover;
-            SongCover = _cover is not null && Decode(new MemoryStream(_cover), 240) is { } cover ? Fill(cover) : null;
+            await ShowCoverAsync(_cover);
         }
         catch (Exception e)
         {
@@ -626,22 +630,49 @@ public sealed partial class StartMenuModel : ObservableObject, IDisposable
         fill.Freeze();
         (card.Icon, card.Fill) = (chosen ?? StartLibrary.ToImage(picture), fill);
         if (card.Game.Installed is { } game && await Task.Run(() => GameArt.Cover(game)) is { } cover) card.Cover = await Task.Run(() => Open(cover));
+    }
 
-        static BitmapImage? Open(string file)
+    private static BitmapImage? Open(string file)
+    {
+        try
         {
-            try
-            {
-                using var stream = File.OpenRead(file);
-                return Decode(stream, 420);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                return null;
-            }
+            using var stream = File.OpenRead(file);
+            return Decode(stream, 420);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 
     /// <summary>Pincel pronto: cantos arredondados sem recortar a imagem a cada quadro.</summary>
+    /// <summary>No formato em que o programa entregou: a miniatura de um vídeo fica na horizontal, com a largura do texto.</summary>
+    internal async Task ShowCoverAsync(byte[]? bytes)
+    {
+        _coverShown = bytes;
+        var picture = bytes is null ? null : await Task.Run(() => Decode(new MemoryStream(bytes), 480) is { } whole ? WithoutBars(whole) : null);
+        if (!ReferenceEquals(bytes, _coverShown)) return; // Outra música começou enquanto esta abria.
+        var (width, height) = CoverShape.Fit(picture?.PixelWidth ?? 0, picture?.PixelHeight ?? 0, WidestCover, TallestCover);
+        (CoverSize, SongCover) = (new(width, height), picture is null ? null : Fill(picture));
+    }
+
+    private static BitmapSource WithoutBars(BitmapSource image)
+    {
+        var plain = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
+        var pixels = new byte[plain.PixelWidth * plain.PixelHeight * 4];
+        plain.CopyPixels(pixels, plain.PixelWidth * 4, 0);
+        var (top, height) = CoverShape.Visible(pixels, plain.PixelWidth, plain.PixelHeight);
+        if (height == plain.PixelHeight) return image;
+        var cut = new CroppedBitmap(image, new Int32Rect(0, top, image.PixelWidth, height));
+        cut.Freeze();
+        return cut;
+    }
+
+    private async Task ShowUserAsync()
+    {
+        if (await Task.Run(() => StartActions.UserPicture() is { } file ? Open(file) : null) is { } picture) UserPicture = Fill(picture);
+    }
+
     internal static ImageBrush Fill(ImageSource image)
     {
         var brush = new ImageBrush(image) { Stretch = Stretch.UniformToFill };

@@ -2,6 +2,17 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.35
+
+**Painel**
+
+- Os programas e os jogos ficaram **sem retângulo atrás**. Com o mouse em cima, só o ícone cresce um pouco.
+- A coluna de jogos agora é **preta, com pontos sutis**.
+- O quadro do T9Boost mostra o **ícone do aplicativo**, sobre o mesmo fundo preto com pontos.
+- A imagem do que está tocando aparece **inteira e no formato original**: a miniatura de um vídeo fica na horizontal, com a largura do texto.
+- A previsão do tempo ficou **sem fundo**, só com os textos, alinhada com a hora.
+- O rodapé mostra a **foto da sua conta do Windows**, ou a inicial com um anel azul, e botões novos para as configurações e a energia.
+
 ## 0.1.0-beta.34
 
 **Ícones da barra**

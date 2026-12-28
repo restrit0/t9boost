@@ -237,11 +237,45 @@ internal sealed partial class SelfTest
 var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b.BorderThickness.Left + b.BorderThickness.Right > 0 && b.BorderBrush is System.Windows.Media.SolidColorBrush { Color.A: > 0 }).Select(b => $"{b.ActualWidth:0}x{b.ActualHeight:0}").ToList();
         Expect(lines.Count <= 1, $"Painel: além do contorno do menu, há outros ({string.Join(", ", lines)}).");
 
+        // Sem quadro atrás dos programas, dos jogos e da previsão, e o texto dela na mesma linha do da hora.
+        var framed = StartMenuView.All<System.Windows.Controls.Button>(view).Where(b => b.IsVisible && b.DataContext is StartItem or StartGameCard && b.Background is System.Windows.Media.SolidColorBrush { Color.A: > 0 }).Select(b => System.Windows.Automation.AutomationProperties.GetName(b)).ToList();
+        Expect(framed.Count == 0, $"Painel: ainda há quadros atrás de {string.Join(", ", framed)}.");
+        double TextLeft(string part, string text) => StartMenuView.All<System.Windows.Controls.TextBlock>(StartMenuView.All<FrameworkElement>(view).First(e => e.Name == part)).FirstOrDefault(t => t.Text == text) is { } found ? found.TransformToAncestor(view).Transform(default).X : -1;
+        var (dateLeft, cityLeft) = (TextLeft("Clock", model.Date), TextLeft("Forecast", model.City));
+        Expect(Math.Abs(dateLeft - cityLeft) < 1.1, $"Painel: o texto da previsão ({cityLeft:0.0}) não está alinhado com o da hora ({dateLeft:0.0}).");
+
+        await SongAsync(model);
         await CityAsync(model);
         await SkiesAsync(model);
         await ArrangeAsync(model);
 
         Rect Part(string name) => StartMenuView.All<FrameworkElement>(view).FirstOrDefault(e => e.Name == name) is { } found ? found.TransformToAncestor(view).TransformBounds(new Rect(found.RenderSize)) : Rect.Empty;
+    }
+
+    /// <summary>A máquina de testes não toca nada. A imagem abaixo, com as faixas pretas que o YouTube manda, serve só para conferir o formato.</summary>
+    private async Task SongAsync(StartMenuModel model)
+    {
+        var drawing = new System.Windows.Media.DrawingVisual();
+        using (var dc = drawing.RenderOpen())
+        {
+            dc.DrawRectangle(System.Windows.Media.Brushes.Black, null, new(0, 0, 480, 360));
+            dc.DrawRectangle(new System.Windows.Media.LinearGradientBrush(System.Windows.Media.Colors.OrangeRed, System.Windows.Media.Colors.SeaGreen, 0), null, new(0, 45, 480, 270));
+        }
+
+        var image = new System.Windows.Media.Imaging.RenderTargetBitmap(480, 360, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        image.Render(drawing);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));
+        using var file = new System.IO.MemoryStream();
+        encoder.Save(file);
+        await model.ShowCoverAsync(file.ToArray());
+        Menu.Window!.View.UpdateLayout();
+        var shown = StartMenuView.All<FrameworkElement>(Menu.Window.View).First(e => e.Name == "SongPicture");
+        Expect(Math.Abs(shown.ActualWidth - 198) < 1.1 && Math.Abs(shown.ActualHeight - 111) < 2.1, $"Painel: a imagem de um vídeo apareceu com {shown.ActualWidth:0} x {shown.ActualHeight:0}.");
+        await Task.Delay(300);
+        CaptureScreen("3-Panel-video");
+        await model.ShowCoverAsync(null);
+        Expect(model.SongCover is null && model.CoverSize.Width == model.CoverSize.Height, "Painel: a imagem do vídeo continuou depois de parar.");
     }
 
     /// <summary>Os avisos de quem ainda não tem cidade. Reconhecer de verdade depende da localização do Windows, que a máquina de testes não tem.</summary>

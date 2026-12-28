@@ -259,6 +259,28 @@ public sealed class StartMenuTests
         Assert.False(IconPixels.IsSame(one, one.AsSpan(0, 4)));
     }
 
+    [Theory]
+    [InlineData(1280, 720, 198, 111)] // Vídeo.
+    [InlineData(600, 600, 111, 111)] // Disco.
+    [InlineData(480, 360, 148, 111)]
+    [InlineData(720, 1280, 63, 111)] // Vídeo em pé.
+    [InlineData(0, 0, 111, 111)] // Nada tocando.
+    public void A_imagem_do_que_toca_aparece_inteira_e_no_proprio_formato(int width, int height, double shownWidth, double shownHeight) =>
+        Assert.Equal((shownWidth, shownHeight), CoverShape.Fit(width, height, 198, 198 * 9 / 16.0));
+
+    [Theory]
+    [InlineData(45, 45, true)] // A miniatura do YouTube em 4:3.
+    [InlineData(45, 0, false)] // Um céu escuro só em cima é da própria imagem.
+    [InlineData(0, 0, false)]
+    [InlineData(180, 180, false)] // Tudo escuro.
+    public void So_as_faixas_pretas_iguais_em_cima_e_embaixo_saem(int top, int bottom, bool cuts)
+    {
+        const int width = 40, height = 360;
+        var pixels = new byte[width * height * 4];
+        for (var y = top; y < height - bottom; y++) for (var i = 0; i < width * 4; i++) pixels[(y * width * 4) + i] = 180;
+        Assert.Equal(cuts ? (top + 1, height - top - bottom - 2) : (0, height), CoverShape.Visible(pixels, width, height));
+    }
+
     [Fact]
     public void A_cor_do_cartao_vem_do_icone()
     {

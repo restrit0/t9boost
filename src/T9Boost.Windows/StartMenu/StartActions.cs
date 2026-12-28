@@ -92,6 +92,23 @@ public static partial class StartActions
         return name.Split(' ')[0];
     }
 
+    /// <summary>A foto que a pessoa escolheu para a conta do Windows. Nulo quando ela não escolheu nenhuma. Só é lida para aparecer no menu.</summary>
+    public static string? UserPicture()
+    {
+        try
+        {
+            using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+            using var key = Registry.LocalMachine.OpenSubKey($@"SOFTWARE\Microsoft\Windows\CurrentVersion\AccountPicture\Users\{identity.User}");
+            var folder = Path.Combine(Environment.GetEnvironmentVariable("PUBLIC") ?? @"C:\Users\Public", "AccountPictures");
+            return new[] { "Image240", "Image208", "Image192", "Image448", "Image96" }.Select(size => key?.GetValue(size) as string)
+                .FirstOrDefault(file => file is not null && Path.IsPathFullyQualified(file) && Core.Files.PathGuard.IsInside(file, folder) && File.Exists(file));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
     private static bool Start(ProcessStartInfo info)
     {
         try
