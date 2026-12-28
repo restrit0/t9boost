@@ -242,7 +242,7 @@
             <StackPanel>
                 <Grid Width="38" Height="38" Style="{StaticResource Lift}">
                     <Grid.RenderTransform><ScaleTransform /></Grid.RenderTransform>
-                    <Image Width="121.6" Height="121.6" Margin="-41.8" Source="{Binding Glow}" Opacity="0.32" IsHitTestVisible="False" />
+                    <Image Width="121.6" Height="121.6" Margin="-41.8" Source="{Binding Glow}" Opacity="0.12" IsHitTestVisible="False" />
                     <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality"><Image.Clip><RectangleGeometry Rect="0,0,38,38" RadiusX="7" RadiusY="7" /></Image.Clip></Image>
                 </Grid>
                 <TextBlock Style="{StaticResource Label}" FontSize="12" Margin="0,7,0,0" TextAlignment="Center" Text="{Binding Name}" />

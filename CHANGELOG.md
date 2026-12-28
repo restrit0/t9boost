@@ -2,6 +2,10 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.38
+
+- **Painel:** o brilho atrás dos jogos ficou com cerca de um terço da força, no mesmo tamanho.
+
 ## 0.1.0-beta.37
 
 **Painel**
