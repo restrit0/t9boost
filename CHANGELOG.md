@@ -2,6 +2,12 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.41
+
+- **Painel flutuante:** volta inteiro, com o uso do processador, da placa de vídeo e da memória. Ele estava minimizado, e a seta de detalhes não o trazia de volta. Agora traz.
+- **Barra de tarefas:** uma falha passageira não deixa mais o zoom dos ícones e o vidro desligados por tempo indeterminado. O T9Boost tenta de novo sozinho, e esta atualização já faz uma nova tentativa.
+- **Religar agora:** se algo do Windows Glass estiver desligado por uma falha, **Glass & Dock** mostra o aviso e religa com um clique.
+
 ## 0.1.0-beta.40
 
 - **Arraste magnético:** ao arrastar um widget ou o painel flutuante, nove posições prontas aparecem na tela: os quatro cantos, o meio de cada lado e o centro. Perto de uma delas, a janela é atraída e encaixa com um movimento elástico.

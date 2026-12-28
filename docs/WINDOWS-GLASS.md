@@ -159,10 +159,11 @@ No Windhawk instalado como programa, cada mudança pede administrador. Por isso 
 | Situação | O que acontece |
 | --- | --- |
 | Sem internet, arquivo trocado ou cancelamento | Nada é alterado e os restos são removidos |
-| Um módulo não é confirmado | Só ele é desligado, e fica indisponível até o Windows ser atualizado ou você ligá-lo de novo |
+| Um módulo não é confirmado | Só ele é desligado. O T9Boost tenta de novo em 5 minutos, até três vezes, e a cada versão nova dele ou do Windows. **Religar agora** tenta na hora |
 | O módulo de altura não é baixado ou não é confirmado | A barra flutua na altura original |
 | Nenhum módulo é confirmado | Volta ao ajuste anterior ou à aparência original |
-| O Explorador trava logo depois de uma mudança, ou duas vezes em pouco tempo | Os módulos que atuam nele são desligados |
+| O Explorador trava logo depois de uma mudança, ou duas vezes em pouco tempo | Os módulos que atuam nele são desligados e tentados de novo no dia seguinte, com os mesmos limites |
+| Um módulo sumiu com o restante de pé | É percebido ao abrir o T9Boost ou entrar no Windows, e o efeito é aplicado de novo |
 | Queda de energia no meio de uma mudança | A próxima entrada no Windows conclui ou desfaz |
 | Atualização do Windows | O efeito é conferido de novo na próxima entrada |
 

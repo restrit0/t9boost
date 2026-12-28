@@ -151,7 +151,9 @@ internal sealed partial class SelfTest
         await Task.Delay(300);
         CapturePanel("painel-6-minimizado");
         Expect(Panel.ActualHeight < 70, "Minimizar não reduziu o painel.");
-        PanelModel.ToggleMinimizedCommand.Execute(null);
+        PanelModel.ToggleExpandedCommand.Execute(null);
+        await Task.Delay(300);
+        Expect(!PanelModel.IsMinimized && Panel.ActualHeight > 70, "Mais detalhes não devolveu o painel inteiro.");
         Configure(o => o with { ShowFrameTime = false, ShowClocks = false, ShowVideoMemory = false, ShowPower = false });
 
         app.Model.Navigate("Settings");

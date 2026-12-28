@@ -226,6 +226,14 @@ public sealed class OverlayTests
     }
 
     [Fact]
+    public void Painel_minimizado_volta_inteiro_uma_unica_vez()
+    {
+        var restored = new OverlaySettings { IsMinimized = true, ScalePercent = 120 }.Restored();
+        Assert.Equal((false, 120), (restored.IsMinimized, restored.ScalePercent));
+        Assert.True((restored with { IsMinimized = true }).Restored().IsMinimized);
+    }
+
+    [Fact]
     public void Inicializacao_com_o_Windows_e_ligada_uma_unica_vez_para_quem_ja_usava()
     {
         var used = new AppSettings { OnboardingCompleted = true };

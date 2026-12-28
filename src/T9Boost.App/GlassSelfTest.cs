@@ -453,8 +453,29 @@ internal sealed partial class GlassSelfTest(string output)
         await Task.Delay(3000).ConfigureAwait(false);
         reading = _manager.Read(_settings);
         Check(reading.Parts[GlassPart.Explorer] == GlassPartStatus.Incompatible && reading.Parts[GlassPart.Taskbar] == GlassPartStatus.Incompatible && reading.Parts[GlassPart.StartMenu] is GlassPartStatus.Applied or GlassPartStatus.WhenOpened, "desliga só o que atua no Explorador e mantém o restante");
-        foreach (var part in Enum.GetValues<GlassPart>()) _manager.Retry(part);
-        ExpectActive(await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false), "nova tentativa pedida pelo usuário");
+        Check(reading.HasBlocked && _manager.RetryAtUtc > DateTime.UtcNow.AddHours(1), "a nova tentativa fica marcada para o dia seguinte");
+        Check((await _manager.ResumeAsync(_settings, default).ConfigureAwait(false)).HasBlocked, "abrir de novo no mesmo dia não insiste");
+
+        // Uma atualização do T9Boost, ou um estado gravado por uma versão que nunca tentava de novo.
+        var state = new GlassStateStore(Path.Combine(_paths.DataDirectory, "Glass"));
+        state.Update(s => s with { BlockedBy = null });
+        ExpectWhole(await _manager.ResumeAsync(_settings, default).ConfigureAwait(false), "depois de uma atualização, a barra e o zoom voltam sozinhos");
+
+        // O módulo do zoom sumiu com o restante de pé: antes, isso passava por normal.
+        File.Delete(Path.Combine(_paths.DataDirectory, "Glass", "Windhawk", "AppData", "Engine", "Mods", GlassCatalog.TaskbarZoom.Id + ".ini"));
+        for (var i = 0; i < 40 && _manager.Read(_settings).IsWhole; i++) await Task.Delay(500).ConfigureAwait(false);
+        Check(!_manager.Read(_settings).IsWhole, "a falta do zoom é percebida");
+        ExpectWhole(await _manager.ResumeAsync(_settings, default).ConfigureAwait(false), "o zoom que faltava volta ao abrir o T9Boost");
+
+        await _manager.BlockExplorerAsync(_settings).ConfigureAwait(false);
+        _manager.RetryAll();
+        ExpectWhole(await _manager.ApplyAsync(_settings, null, default).ConfigureAwait(false), "nova tentativa pedida pelo usuário");
+
+        void ExpectWhole(GlassReading now, string what)
+        {
+            ExpectActive(now, what);
+            Check(now is { IsWhole: true, HasBlocked: false, Zoom: GlassPartStatus.Applied }, $"{what}: zoom {now.Zoom}");
+        }
     }
 
     /// <summary>Uma biblioteca inválida impede todos os módulos de carregar, como ocorreria em um Windows incompatível.</summary>

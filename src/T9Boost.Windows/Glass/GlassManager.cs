@@ -24,6 +24,12 @@ public enum GlassCondition
 public sealed record GlassReading(GlassCondition Condition, GlassHostKind Host, IReadOnlyDictionary<GlassPart, GlassPartStatus> Parts, GlassPartStatus DockSize = GlassPartStatus.Off, GlassPartStatus Zoom = GlassPartStatus.Off, GlassPartStatus Folders = GlassPartStatus.Off)
 {
     public IReadOnlyList<GlassPart> Unavailable => [.. Parts.Where(p => p.Value is GlassPartStatus.Failed or GlassPartStatus.Incompatible).Select(p => p.Key)];
+
+    /// <summary>Tudo o que foi pedido está de pé. Uma parte aplicada não basta: a barra pode ter ficado para trás.</summary>
+    public bool IsWhole => Condition == GlassCondition.Active && !Parts.Values.Append(DockSize).Append(Zoom).Append(Folders).Contains(GlassPartStatus.Failed);
+
+    /// <summary>Algo foi desligado depois de uma falha.</summary>
+    public bool HasBlocked => Parts.Values.Append(DockSize).Append(Zoom).Append(Folders).Contains(GlassPartStatus.Incompatible);
 }
 
 /// <summary>
@@ -35,14 +41,20 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
 {
     private const string FolderIcons = "folder-icons";
     private const string NotApplied = "Não foi possível aplicar o efeito. Suas configurações foram preservadas.";
-    private static readonly TimeSpan ConfirmLimit = TimeSpan.FromSeconds(60), PreparationLimit = TimeSpan.FromMinutes(4), Stability = TimeSpan.FromSeconds(6);
+    private static readonly TimeSpan ConfirmLimit = TimeSpan.FromSeconds(60), PreparationLimit = TimeSpan.FromMinutes(4), Stability = TimeSpan.FromSeconds(6), CrashWindow = TimeSpan.FromHours(1);
 
     private readonly SemaphoreSlim _one = new(1, 1);
     private readonly GlassStateStore _state = new(directory);
     private readonly GlassFiles _files = new(http);
     private readonly OwnWindhawk _own = new(directory, new GlassFiles(http));
 
+    /// <summary>Uma falha só vale para a versão do T9Boost em que aconteceu.</summary>
+    private static readonly string App = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(GlassManager).Assembly)!.InformationalVersion;
+
     public GlassState State => _state.Load();
+
+    /// <summary>Quando religar sozinho o que falhou; nulo se nada falhou ou se só o usuário pode pedir.</summary>
+    public DateTime? RetryAtUtc => State is { Active: true, Host: not GlassHostKind.Installed } state ? state.RetryAt(App) : null;
     public bool HasOwnComponents => _own.IsInstalled;
 
     /// <summary>Falso no Windhawk instalado do usuário: cada mudança nele pede administrador, o que tiraria o jogo da tela.</summary>
@@ -72,11 +84,11 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
 
         var condition = !state.Active ? GlassCondition.Off : state.Suspended ? GlassCondition.Suspended : parts.ContainsValue(GlassPartStatus.Applied) ? GlassCondition.Active
             : reports.Count > 0 && parts.ContainsValue(GlassPartStatus.WhenOpened) ? GlassCondition.Active : GlassCondition.Interrupted;
-        return new(condition, kind, parts, size, zoom, StatusOf(GlassCatalog.FolderIcons, settings.FolderIcons));
+        return new(condition, kind, parts, size, zoom, StatusOf(GlassCatalog.FolderIcons, settings.FolderIcons && kind != GlassHostKind.Installed && File.Exists(FolderLibrary)));
 
         GlassPartStatus StatusOf(GlassModule module, bool wanted) => install is not null && !created.Contains(module.Id) && store.Exists(module.Id) ? GlassPartStatus.UserOwned
             : !state.Active || !wanted ? GlassPartStatus.Off
-            : state.Blocked.Contains(module.Id) ? GlassPartStatus.Incompatible
+            : state.Blocked.Contains(module.Id) || (GlassCatalog.IsOptional(module) && state.Blocked.Contains(GlassCatalog.Taskbar.Id)) ? GlassPartStatus.Incompatible
             : state.Suspended ? GlassPartStatus.Off
             : reports.Count == 0 ? GlassPartStatus.Failed : GlassStatus.Of(module, reports, running);
     }
@@ -132,7 +144,10 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
     }
 
     /// <summary>Uma nova tentativa pedida pelo usuário para uma parte que falhou.</summary>
-    public void Retry(GlassPart part) => _state.Update(s => s with { Blocked = [.. s.Blocked.Where(b => GlassCatalog.Find(b)?.Parts.Contains(part) != true)] });
+    public void Retry(GlassPart part) => _state.Update(s => s with { Blocked = [.. s.Blocked.Where(b => GlassCatalog.Find(b)?.Parts.Contains(part) != true)], Failures = 0 });
+
+    /// <summary>O mesmo para tudo o que falhou, inclusive o que não pertence a uma parte, como a pasta comum.</summary>
+    public void RetryAll() => _state.Update(s => s with { Blocked = [], Failures = 0 });
 
     /// <summary>
     /// Ao entrar no Windows e ao abrir o T9Boost: resolve mudanças interrompidas, confere se uma atualização do Windows quebrou algo e
@@ -164,8 +179,17 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
             throw new GlassException("O Windows Glass foi desligado porque agora há outro Windhawk no computador. Ligue de novo para usar os dois juntos.");
         }
 
-        if (state.CheckedUtc != default && WindowsInterface.ExplorerCrashes(state.CheckedUtc) >= 2) BlockExplorerInside();
-        var healthy = state is { Changing: false, Suspended: false } && state.Build == WindowsInterface.BuildWithRevision && state.Plan == GlassPlan.Revision && state.Applied.SequenceEqual(TokensFor(settings, state.Host)) && Read(settings).Condition == GlassCondition.Active;
+        // Só falhas próximas indicam um problema do efeito: duas em semanas diferentes, não.
+        var recent = DateTime.UtcNow - CrashWindow;
+        if (state.CheckedUtc != default && WindowsInterface.ExplorerCrashes(state.CheckedUtc > recent ? state.CheckedUtc : recent) >= 2) BlockExplorerInside();
+        var retry = RetryAtUtc <= DateTime.UtcNow;
+        if (retry)
+        {
+            LocalLog.Info($"Windows Glass: nova tentativa de {string.Join(", ", State.Blocked)}.");
+            _state.Update(s => s with { Blocked = [] });
+        }
+
+        var healthy = !retry && state is { Changing: false, Suspended: false } && state.Build == WindowsInterface.BuildWithRevision && state.Plan == GlassPlan.Revision && state.Applied.SequenceEqual(TokensFor(settings, state.Host)) && Read(settings).IsWhole;
         return healthy ? Read(settings) : await ApplyInsideAsync(settings, null, cancellation).ConfigureAwait(false);
     }
 
@@ -226,7 +250,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
                 LocalLog.Error($"Windows Glass: sem confirmação de {string.Join(", ", failed.Select(f => f.Id))} no Windows {current.Build}; Explorador travou: {explorer.Crashed}.");
                 // Sem internet, a altura e o zoom da barra não têm como ser preparados: não é incompatibilidade, e a próxima entrada tenta de novo.
                 var offline = !System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable();
-                _state.Update(s => s.Block(failed.Where(f => !(offline && GlassCatalog.IsOptional(f))).Select(f => f.Id)));
+                _state.Update(s => s.Block(failed.Where(f => !(offline && GlassCatalog.IsOptional(f))).Select(f => f.Id), App, DateTime.UtcNow, explorer.Crashed));
                 resized &= !failed.Contains(GlassCatalog.TaskbarSize);
                 var remaining = Usable(Plans(tokens, resized)!.Where(p => !IsUsers(p.Module)), [.. current.Blocked, .. failed.Select(f => f.Id)]);
                 if (remaining.Count == 0) throw new GlassException(NotApplied);
@@ -365,7 +389,7 @@ public sealed class GlassManager(string directory, HttpClient http, ElevatedRunn
     private void BlockExplorerInside()
     {
         var modules = GlassCatalog.Modules.Where(m => m.Processes.Contains("explorer.exe")).Select(m => m.Id).ToList();
-        var state = _state.Update(s => s.Block(modules) with { CheckedUtc = DateTime.UtcNow });
+        var state = _state.Update(s => s.Block(modules, App, DateTime.UtcNow, crashed: true) with { CheckedUtc = DateTime.UtcNow });
         if (state.Host == GlassHostKind.Installed) return; // O aviso orienta o usuário: retirar agora exigiria administrador.
         var store = state.Host == GlassHostKind.Portable ? WindhawkLocator.Read(state.PortableRoot)?.Store : _own.Store;
         if (store is not null)

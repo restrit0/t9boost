@@ -98,6 +98,7 @@ public partial class App : Application
         {
             if (_services.Guard.RunningGame is null && _services.Sessions.Recent(1) is [var last]) Model.Notify(SessionRow.Summarize(last));
         });
+        if (_services.Settings.Current.Overlay.Restored() != _services.Settings.Current.Overlay) _services.Settings.Update(s => s with { Overlay = s.Overlay.Restored() });
         _services.Overlay.Restore(_startedByWindows);
         _folders = new(() => FolderGlass.Wanted(_services.Glass.Manager, _services.Settings.Current.Glass));
         _services.Glass.Changed += () => Dispatcher.BeginInvoke(() => _ = _folders.RefreshAsync());

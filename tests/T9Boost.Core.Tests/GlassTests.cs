@@ -432,9 +432,29 @@ public sealed class GlassTests
     }
 
     [Fact]
+    public void Falha_passageira_nunca_desliga_a_barra_para_sempre()
+    {
+        var now = new DateTime(2026, 12, 28, 12, 0, 0, DateTimeKind.Utc);
+        Assert.Null(new GlassState().RetryAt("41"));
+        Assert.Equal(0, new GlassState().Block([], "41", now, false).Failures);
+        Assert.Equal(DateTime.MinValue, new GlassState { Blocked = ["a"] }.RetryAt("41")); // Gravado por uma versão que não tentava de novo.
+
+        var doubt = new GlassState().Block(["a"], "41", now, crashed: false);
+        Assert.Equal(now.AddMinutes(5), doubt.RetryAt("41"));
+        Assert.Equal(DateTime.MinValue, doubt.RetryAt("42"));
+        Assert.Equal(now.AddDays(1), new GlassState().Block(["a"], "41", now, crashed: true).RetryAt("41"));
+
+        var third = (doubt with { Blocked = [] }).Block(["a"], "41", now.AddMinutes(6), false).Block(["a"], "41", now.AddMinutes(12), false);
+        Assert.Equal(3, third.Failures);
+        Assert.Null(third.RetryAt("41"));
+        Assert.Equal(DateTime.MinValue, third.RetryAt("42"));
+        Assert.Equal(1, third.Block(["a"], "41", now.AddDays(8), false).Failures);
+    }
+
+    [Fact]
     public void Falha_vale_para_a_versao_do_Windows_em_que_aconteceu()
     {
-        var state = new GlassState().ForBuild("26200.1").Block(["a"]).Block(["a", "b"]);
+        var state = new GlassState().ForBuild("26200.1").Block(["a"], "41", DateTime.UnixEpoch, false).Block(["a", "b"], "41", DateTime.UnixEpoch, false);
         Assert.Equal(["a", "b"], state.Blocked);
         Assert.Equal(["a", "b"], state.ForBuild("26200.1").Blocked);
         Assert.Empty(state.ForBuild("26200.2").Blocked);

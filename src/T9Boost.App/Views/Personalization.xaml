@@ -26,6 +26,13 @@
                 </DockPanel>
                 <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Busy}" />
 
+                <Border Style="{StaticResource Card}" Margin="0,18,0,0" Visibility="{Binding NeedsRepair, Converter={StaticResource Show}}">
+                    <DockPanel IsEnabled="{Binding IsIdle}">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Religar agora" Command="{Binding RepairCommand}" VerticalAlignment="Center" />
+                        <StackPanel Margin="0,0,24,0" VerticalAlignment="Center"><TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="Parte do efeito está desligada" /><TextBlock Style="{StaticResource Caption}" Text="Uma falha desligou a barra, o zoom ou as pastas. Suas escolhas continuam guardadas." /></StackPanel>
+                    </DockPanel>
+                </Border>
+
                 <Border Style="{StaticResource Card}" Margin="0,18,0,0">
                     <StackPanel>
                         <c:GlassPreview Level="{Binding Level}" Parts="{Binding PreviewParts}" Dock="{Binding Dock}" IsDark="{Binding IsDark}" AutomationProperties.Name="Prévia do efeito" />

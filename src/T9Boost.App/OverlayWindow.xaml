@@ -43,7 +43,7 @@
             <DockPanel Height="20">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Style="{StaticResource PanelButton}" Command="{Binding ToggleExpandedCommand}" ToolTip="Mais detalhes" AutomationProperties.Name="Mais detalhes">
-                        <Button.Resources><Style TargetType="TextBlock"><Setter Property="Text" Value="&#xE70D;" /><Style.Triggers><DataTrigger Binding="{Binding IsExpanded}" Value="True"><Setter Property="Text" Value="&#xE70E;" /></DataTrigger></Style.Triggers></Style></Button.Resources>
+                        <Button.Resources><Style TargetType="TextBlock"><Setter Property="Text" Value="&#xE70D;" /><Style.Triggers><DataTrigger Binding="{Binding IsExpanded}" Value="True"><Setter Property="Text" Value="&#xE70E;" /></DataTrigger><DataTrigger Binding="{Binding IsMinimized}" Value="True"><Setter Property="Text" Value="&#xE70D;" /></DataTrigger></Style.Triggers></Style></Button.Resources>
                         <TextBlock />
                     </Button>
                     <Button Style="{StaticResource PanelButton}" Command="{Binding ToggleMinimizedCommand}" Content="&#xE921;" ToolTip="Minimizar ou restaurar" AutomationProperties.Name="Minimizar" />

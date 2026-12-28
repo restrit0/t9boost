@@ -26,9 +26,10 @@ public sealed class GlassService : IDisposable
     private readonly HttpClient _http = CreateHttpClient();
     private readonly GameSuspension _suspension = new(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(15));
     private readonly ExplorerCrashRule _crashes = new();
+    private static readonly TimeSpan MinimumRetry = TimeSpan.FromMinutes(1);
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _reacting = new(1, 1);
-    private readonly Timer _games, _theme, _rewatch;
+    private readonly Timer _games, _theme, _rewatch, _retry;
     private ExplorerWatch? _watch;
     private bool _started;
 
@@ -39,6 +40,7 @@ public sealed class GlassService : IDisposable
         _games = new(_ => _ = ReactAsync(FollowGameAsync));
         _theme = new(_ => _ = ReactAsync(FollowThemeAsync));
         _rewatch = new(_ => Watch());
+        _retry = new(_ => _ = ReactAsync(RetryAsync));
     }
 
     public GlassManager Manager { get; }
@@ -155,7 +157,7 @@ public sealed class GlassService : IDisposable
             SystemEvents.UserPreferenceChanged -= OnPreference;
         }
 
-        foreach (var timer in new[] { _games, _theme, _rewatch }) timer.Dispose();
+        foreach (var timer in new[] { _games, _theme, _rewatch, _retry }) timer.Dispose();
         _watch?.Dispose();
         _http.Dispose();
     }
@@ -194,7 +196,22 @@ public sealed class GlassService : IDisposable
     {
         _crashes.Applied(DateTime.UtcNow);
         Watch();
+        PlanRetry();
         Changed?.Invoke();
+    }
+
+    /// <summary>Marca uma única hora para religar o que falhou. Sem falha, nada fica marcado.</summary>
+    private void PlanRetry()
+    {
+        if (_stop.IsCancellationRequested) return;
+        var wait = Manager.RetryAtUtc is { } at ? at - DateTime.UtcNow : Timeout.InfiniteTimeSpan;
+        _retry.Change(wait == Timeout.InfiniteTimeSpan ? wait : wait > MinimumRetry ? wait : MinimumRetry, Timeout.InfiniteTimeSpan);
+    }
+
+    private async Task RetryAsync()
+    {
+        // Durante um jogo nada muda na tela: quando ele fechar, a hora é marcada de novo.
+        if (_guard.RunningGame is null) await ResumeAsync();
     }
 
     private async Task ResumeAsync()
@@ -204,7 +221,8 @@ public sealed class GlassService : IDisposable
             var before = Manager.State;
             var reading = await Manager.ResumeAsync(Settings, _stop.Token);
             if (before.Suspended && reading.Condition == GlassCondition.Active) Announced?.Invoke("Efeitos visuais restaurados.", NoticeKind.Success);
-            if (Manager.State.Blocked.Except(before.Blocked).Any()) Announced?.Invoke("Parte do Windows Glass ficou temporariamente indisponível nesta versão do Windows.", NoticeKind.Warning);
+            if (reading.HasBlocked && before.Blocked.Count == 0) Announced?.Invoke("O Windows não confirmou parte do Windows Glass. O T9Boost vai tentar de novo sozinho.", NoticeKind.Warning);
+            else if (before.Blocked.Count > 0 && reading.IsWhole && !reading.HasBlocked) Announced?.Invoke("Os efeitos da barra e das pastas voltaram.", NoticeKind.Success);
         }
         catch (GlassException e)
         {
@@ -221,6 +239,7 @@ public sealed class GlassService : IDisposable
     {
         if (!_started || _stop.IsCancellationRequested) return;
         _games.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+        if (game is null) PlanRetry();
     }
 
     private async Task FollowGameAsync()
@@ -281,8 +300,9 @@ public sealed class GlassService : IDisposable
     {
         LocalLog.Error("O Explorador travou com o Windows Glass ligado. Os efeitos dele foram desligados.");
         await Manager.BlockExplorerAsync(Settings);
-        Announced?.Invoke("O Explorador fechou inesperadamente. Os efeitos dele foram desligados e o restante foi mantido.", NoticeKind.Warning);
+        Announced?.Invoke("O Explorador fechou inesperadamente. Os efeitos dele foram desligados e serão ligados de novo amanhã. Para ligar agora: Aparência > Glass & Dock.", NoticeKind.Warning);
         _rewatch.Change(TimeSpan.FromSeconds(5), Timeout.InfiniteTimeSpan);
+        PlanRetry();
         Changed?.Invoke();
     }
 

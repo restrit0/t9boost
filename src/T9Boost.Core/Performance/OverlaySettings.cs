@@ -31,6 +31,16 @@ public sealed record OverlaySettings
     /// <summary>O painel estava aberto quando o T9Boost foi encerrado.</summary>
     public bool IsOpen { get; init; }
     public bool IsMinimized { get; init; }
+
+    /// <summary>Última arrumação única do painel já feita para este usuário.</summary>
+    public int LayoutRevision { get; init; }
+    public const int CurrentLayoutRevision = 1;
+
+    /// <summary>
+    /// Volta uma única vez ao painel inteiro. Nas versões anteriores, minimizado, o botão de detalhes não fazia nada visível, e o painel
+    /// parecia ter perdido o uso do processador, da placa de vídeo e da memória.
+    /// </summary>
+    public OverlaySettings Restored() => LayoutRevision >= CurrentLayoutRevision ? this : this with { IsMinimized = false, LayoutRevision = CurrentLayoutRevision };
     public bool AlwaysOnTop { get; init; } = true;
     public bool ClickThrough { get; init; }
 

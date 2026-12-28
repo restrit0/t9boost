@@ -40,8 +40,18 @@ public sealed record GlassState
     /// <summary>Até quando as falhas do Explorador já foram examinadas.</summary>
     public DateTime CheckedUtc { get; init; }
 
-    /// <summary>Módulos desligados nesta versão do Windows por falha.</summary>
+    /// <summary>Módulos desligados por falha, até a próxima tentativa.</summary>
     public IReadOnlyList<string> Blocked { get; init; } = [];
+
+    /// <summary>Versão do T9Boost em que falharam. Nulo nos estados de versões que nunca tentavam de novo.</summary>
+    public string? BlockedBy { get; init; }
+    public DateTime BlockedUtc { get; init; }
+
+    /// <summary>A falha derrubou o Explorador, e não só ficou sem confirmação.</summary>
+    public bool BlockedByCrash { get; init; }
+
+    /// <summary>Falhas seguidas nesta versão do T9Boost.</summary>
+    public int Failures { get; init; }
 
     /// <summary>Versão do Windows, com revisão, em que o efeito foi confirmado ou reprovado.</summary>
     public string Build { get; init; } = "";
@@ -59,9 +69,25 @@ public sealed record GlassState
     public bool Suspended { get; init; }
 
     /// <summary>Depois de uma atualização do Windows, o que falhou na versão anterior ganha uma nova e única tentativa.</summary>
-    public GlassState ForBuild(string build) => Build == build ? this : this with { Build = build, Blocked = [] };
+    public GlassState ForBuild(string build) => Build == build ? this : this with { Build = build, Blocked = [], Failures = 0 };
 
-    public GlassState Block(IEnumerable<string> modules) => this with { Blocked = [.. Blocked.Union(modules)] };
+    public GlassState Block(IEnumerable<string> modules, string app, DateTime nowUtc, bool crashed)
+    {
+        IReadOnlyList<string> failed = [.. modules];
+        if (failed.Count == 0) return this;
+        var again = BlockedBy == app && nowUtc - BlockedUtc < ForgetAfter;
+        return this with { Blocked = [.. Blocked.Union(failed)], BlockedBy = app, BlockedUtc = nowUtc, BlockedByCrash = crashed, Failures = again ? Failures + 1 : 1 };
+    }
+
+    /// <summary>
+    /// Quando o que falhou pode ser tentado de novo sem o usuário pedir: já, em outra versão do T9Boost; em minutos, se só faltou a
+    /// confirmação; no dia seguinte, se o Explorador travou. Depois de três falhas, só com outra versão ou a pedido.
+    /// </summary>
+    public DateTime? RetryAt(string app) => Blocked.Count == 0 ? null : BlockedBy != app ? DateTime.MinValue
+        : Failures >= MaximumFailures ? null : BlockedUtc + (BlockedByCrash ? AfterCrash : AfterDoubt);
+
+    private const int MaximumFailures = 3;
+    private static readonly TimeSpan AfterCrash = TimeSpan.FromDays(1), AfterDoubt = TimeSpan.FromMinutes(5), ForgetAfter = TimeSpan.FromDays(7);
 }
 
 [JsonSerializable(typeof(GlassState))]

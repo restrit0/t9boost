@@ -36,7 +36,7 @@ public sealed partial class GlassPartRow(GlassPart part) : ObservableObject
         GlassPartStatus.Applied => "Aplicado",
         GlassPartStatus.WhenOpened => "Aparece ao abrir",
         GlassPartStatus.Failed => "Sem confirmação do Windows",
-        GlassPartStatus.Incompatible => "Indisponível nesta versão do Windows",
+        GlassPartStatus.Incompatible => "Desligado depois de uma falha",
         GlassPartStatus.UserOwned => "Já personalizado por você no Windhawk",
         _ => "",
     };
@@ -129,6 +129,9 @@ public sealed partial class GlassViewModel : PageViewModel
     private GlassHostKind _host;
 
     [ObservableProperty] private bool _canRemove;
+
+    /// <summary>Algo que o usuário pediu não está na tela, e ele pode religar com um clique.</summary>
+    [ObservableProperty] private bool _needsRepair;
 
     public bool IsOn => Condition != GlassCondition.Off;
 
@@ -259,6 +262,15 @@ public sealed partial class GlassViewModel : PageViewModel
         PreviewParts = _original ? [.. Parts.Where(p => p != GlassPart.Taskbar)] : [.. Parts.Append(GlassPart.Taskbar).Distinct()];
         // O painel é uma janela do T9Boost: acompanha cada ajuste na hora, antes mesmo de "Aplicar" mudar o Windows.
         Services.PanelGlass.Preview(_shown && IsOn && HasDockChanges ? Services.Settings.Current.Glass with { Dock = Dock.Normalize(), Parts = PreviewParts } : null);
+    }
+
+    /// <summary>Religa agora tudo o que uma falha desligou.</summary>
+    [RelayCommand]
+    private async Task Repair()
+    {
+        if (Blocked()) return;
+        Services.Glass.Manager.RetryAll();
+        await ChangeAsync(Services.Settings.Current.Glass);
     }
 
     [RelayCommand]
@@ -418,6 +430,7 @@ public sealed partial class GlassViewModel : PageViewModel
         var settings = Services.Settings.Current.Glass;
         (Level, Parts, IsDark, Condition, Host) = (settings.Level, settings.Parts, WindowsInterface.IsDark, reading.Condition, reading.Host);
         CanRemove = Services.Glass.Manager.HasOwnComponents;
+        NeedsRepair = reading.Condition is GlassCondition.Active or GlassCondition.Interrupted && (reading.HasBlocked || !reading.IsWhole);
         foreach (var row in Rows)
         {
             row.Status = reading.Parts.GetValueOrDefault(row.Part);
@@ -427,14 +440,14 @@ public sealed partial class GlassViewModel : PageViewModel
         HasTaskbar = reading.Parts.GetValueOrDefault(GlassPart.Taskbar) != GlassPartStatus.UserOwned;
         DockSizeNote = !settings.Dock.Normalize().Enabled ? "" : reading.DockSize switch
         {
-            GlassPartStatus.Incompatible => "Nesta versão do Windows, a altura e o tamanho dos ícones continuam os originais. O restante funciona.",
+            GlassPartStatus.Incompatible => "A altura e o tamanho dos ícones foram desligados depois de uma falha.",
             GlassPartStatus.UserOwned => "A altura e o tamanho dos ícones seguem o ajuste que você já fez no Windhawk.",
             GlassPartStatus.Failed when reading.Condition == GlassCondition.Active => "O Windows ainda não confirmou a altura e o tamanho dos ícones. Confira a internet e clique em Aplicar.",
             _ => "",
         };
         DockZoomNote = settings.Dock.Zoom == 0 ? "" : reading.Zoom switch
         {
-            GlassPartStatus.Incompatible => "O zoom dos ícones não funciona nesta versão do Windows. O restante da barra funciona.",
+            GlassPartStatus.Incompatible => "O zoom dos ícones foi desligado depois de uma falha.",
             GlassPartStatus.UserOwned => "O zoom dos ícones segue o ajuste que você já fez no Windhawk.",
             GlassPartStatus.Failed when reading.Condition == GlassCondition.Active => "O Windows ainda não confirmou o zoom dos ícones. Confira a internet e clique em Aplicar.",
             _ => "",

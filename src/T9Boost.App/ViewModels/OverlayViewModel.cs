@@ -106,7 +106,9 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
     [RelayCommand]
     private void ToggleExpanded()
     {
-        IsExpanded = !IsExpanded;
+        // Minimizado, "mais detalhes" devolve o painel inteiro: os detalhes ficam dentro dele.
+        if (IsMinimized) controller.Save(o => o with { IsMinimized = false });
+        else IsExpanded = !IsExpanded;
         if (services.Performance.Latest is { } latest) Show(latest);
     }
 
