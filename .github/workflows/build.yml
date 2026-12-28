@@ -275,6 +275,22 @@ jobs:
           retention-days: 14
           overwrite: true
 
+  # Motor nativo em avaliação: roda ao lado do aplicativo, que ainda não o usa. As medidas ficam no registro da execução.
+  motor:
+    name: Motor nativo
+    needs: plano
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compilar
+        working-directory: src/T9Boost.Motor
+        run: cargo build --release --locked --example medir
+      - name: Medir
+        run: ./tests/Testar-Motor.ps1 -Programa src/T9Boost.Motor/target/release/examples/medir.exe
+
   instalador:
     name: Instalador
     needs: compilar
@@ -325,7 +341,7 @@ jobs:
   # Só aprova com todas as partes do plano concluídas. Uma parte pulada sem que o plano a dispense reprova.
   aprovar:
     name: Aprovar
-    needs: [plano, compilar, nucleo, windows, interface, instalador, glass]
+    needs: [plano, compilar, nucleo, windows, motor, interface, instalador, glass]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
