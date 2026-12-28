@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using T9Boost.App.Services;
@@ -62,6 +63,9 @@ internal sealed partial class SelfTest
     /// <summary>Atrai para o centro, segura só na borda, solta longe das linhas e respeita o Shift e o ajuste desligado.</summary>
     private async Task MagnetAsync(string name, MagneticDrag drag, Func<(int X, int Y, int Width, int Height)> area, (int X, int Y) hold, int margin, Func<ScreenCorner> corner)
     {
+        // As máquinas de teste vêm com as animações do Windows desligadas; o movimento é medido com elas ligadas.
+        var still = !SystemParameters.ClientAreaAnimation && Environment.GetEnvironmentVariable("CI") == "true";
+        if (still) await AnimateWindowsAsync(true);
         var work = Work;
         var start = area();
         var center = Magnet.At(work, MagnetLine.Middle, MagnetLine.Middle, start.Width, start.Height, margin);
@@ -105,21 +109,26 @@ internal sealed partial class SelfTest
         Expect((area().X, area().Y) == (center.X - 20, center.Y + 15), $"Com o ímã desligado, o {name} foi atraído.");
         Placement.SetMagnetic(services, true);
 
-        // Quantos quadros o encaixe teve e quanto durou, medidos na janela.
+        // Quantos quadros o encaixe teve, quanto durou e se balançou, medidos na janela.
         if (SystemParameters.ClientAreaAnimation)
         {
-            var places = new HashSet<int>();
+            var places = new List<int>();
             void Note(object? sender, EventArgs e) => places.Add(area().X);
             var clock = Stopwatch.StartNew();
             CompositionTarget.Rendering += Note;
             drag.Glide(center.X + 200, center.Y);
-            await RestAsync(drag);
+            while (drag.IsActive && clock.ElapsedMilliseconds < 3000) await Task.Delay(5);
+            var took = clock.ElapsedMilliseconds;
             CompositionTarget.Rendering -= Note;
-            _measures[$"ima_{name}"] = $"{places.Count} posições em {clock.ElapsedMilliseconds} ms, até {places.Max() - center.X - 200} px além";
-            Expect(places.Count >= 4, $"O encaixe do {name} foi seco: {places.Count} posições.");
+            var beyond = places.Max() - center.X - 200;
+            _measures[$"ima_{name}"] = $"{places.Distinct().Count()} posições em {took} ms, até {beyond} px além";
+            Expect(places.Distinct().Count() >= 6 && took is > 150 and < 1500, $"O encaixe do {name} não foi suave: {places.Distinct().Count()} posições em {took} ms.");
+            Expect(beyond is > 2 and < 40 && area().X == center.X + 200, $"O encaixe do {name} não teve o balanço esperado: {beyond} px.");
+            await Task.Delay(300);
+            Expect(!drag.IsAnimating, $"O {name} parado continuou pedindo quadros.");
         }
-        else _measures[$"ima_{name}"] = "animações desligadas neste Windows";
 
+        if (still) await AnimateWindowsAsync(false);
         SetCursorPos(5, 5);
 
         async Task HoldAsync(int x, int y)
@@ -145,6 +154,16 @@ internal sealed partial class SelfTest
             await RestAsync(drag);
         }
     }
+
+    private async Task AnimateWindowsAsync(bool on)
+    {
+        SetAnimation(0x1043, 0, on ? 1 : 0, 2);
+        await UntilAsync(() => SystemParameters.ClientAreaAnimation == on, 5);
+        Expect(SystemParameters.ClientAreaAnimation == on, "Não foi possível mudar as animações do Windows de teste.");
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+    private static partial int SetAnimation(uint action, uint parameter, nint value, uint flags);
 
     private static async Task RestAsync(MagneticDrag drag)
     {
