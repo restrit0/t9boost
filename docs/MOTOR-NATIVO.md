@@ -2,6 +2,10 @@
 
 `src/T9Boost.Motor` desenha janelas flutuantes com Direct2D e DirectWrite, sob demanda, em uma só linha de execução e com recursos compartilhados. **Ainda não faz parte do aplicativo.** Serve para medir antes de trocar o que funciona.
 
+## Decisão do dono, 28/12/2026
+
+Rust só nas novidades. Os widgets, o painel e o zoom da barra continuam como estão. Uma novidade só usa o motor se a medição mostrar ganho sobre fazê-la com o que já existe.
+
 ## Medidas de 28/12/2026
 
 Windows Server 2025 do GitHub Actions, sem placa de vídeo. O motor abre 9 janelas (painel e oito widgets) com textos e gráficos parecidos com os reais, atualizadas a cada 1 e 2 segundos, em um programa separado. Os números do aplicativo são da beta.39.

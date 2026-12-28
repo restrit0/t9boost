@@ -28,6 +28,7 @@ Leia antes de alterar qualquer coisa. Situação e próximas etapas em [ROADMAP.
 
 - `T9Boost.Core` não depende do Windows e concentra as regras. `T9Boost.Windows` fala com o sistema. `T9Boost.App` é a interface. `T9Boost.Elevado` executa operações administrativas. Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md).
 - Não use Electron, navegador embarcado, drivers próprios nem serviços permanentes. O PawnIO de `CpuDriver` é o único driver que o T9Boost instala: a pedido do usuário, com versão, hash e assinatura fixados, sem redistribuir e com remoção só do que ele instalou. Regras em [docs/PAINEL-FLUTUANTE.md](docs/PAINEL-FLUTUANTE.md).
+- Rust (`src/T9Boost.Motor`) só em novidades que pesem no desempenho, com ganho medido. Por decisão do dono em 28/12/2026, o que já funciona não é migrado. Medidas em [docs/MOTOR-NATIVO.md](docs/MOTOR-NATIVO.md).
 - O aplicativo principal nunca pede administrador. Operações elevadas são valores de `ElevatedOperation`, sem caminhos ou comandos recebidos por parâmetro. Única exceção ao aviso do Windows, autorizada pelo dono em 25/12/2026: a leitura `CpuSensors`, pela tarefa de `SensorTask` e pelo iniciador nativo `T9Boost.Leitor`. A autorização é pedida uma vez e guardada, também pelo instalador, para quem já ativou a leitura; quem escolheu "Voltar a avisar" é respeitado, e o início sozinho segue `CpuStartPolicy`. Não a estenda a outra operação; limites em [docs/PAINEL-FLUTUANTE.md](docs/PAINEL-FLUTUANTE.md).
 
 ## Segurança
