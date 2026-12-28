@@ -78,7 +78,7 @@
     <SolidColorBrush x:Key="MenuPlay" Color="#000000" />
     <DrawingBrush x:Key="MenuDots" TileMode="Tile" Viewport="0,0,6,6" ViewportUnits="Absolute" Viewbox="0,0,6,6" ViewboxUnits="Absolute">
         <DrawingBrush.Drawing>
-            <GeometryDrawing Brush="#33FFFFFF"><GeometryDrawing.Geometry><EllipseGeometry Center="3,3" RadiusX="0.75" RadiusY="0.75" /></GeometryDrawing.Geometry></GeometryDrawing>
+            <GeometryDrawing Brush="#47FFFFFF"><GeometryDrawing.Geometry><EllipseGeometry Center="3,3" RadiusX="0.75" RadiusY="0.75" /></GeometryDrawing.Geometry></GeometryDrawing>
         </DrawingBrush.Drawing>
     </DrawingBrush>
     <!-- Usuário e energia -->
