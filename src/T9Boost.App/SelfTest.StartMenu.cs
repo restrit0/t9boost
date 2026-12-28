@@ -390,8 +390,10 @@ var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b
 
         // De um lado para o outro, e de volta.
         await DragAsync(CenterOf(game), CenterOf(order[1]));
+        await UntilAsync(() => InPins(game) && !InGames(game), 5);
         Expect(InPins(game) && !InGames(game), "Painel: o jogo não passou para os fixados.");
         await DragAsync(CenterOf(game), CenterOfPart("PlayedArea"));
+        await UntilAsync(() => InGames(game) && !InPins(game), 5);
         Expect(InGames(game) && !InPins(game), "Painel: o jogo não voltou para a coluna.");
 
         // Desistir não muda nada nem fecha o menu.
@@ -437,7 +439,12 @@ var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b
             return true;
         }
 
-        FrameworkElement? Named(string name) => StartMenuView.All<System.Windows.Controls.Button>(view).FirstOrDefault(b => b.IsVisible && System.Windows.Automation.AutomationProperties.GetName(b) == name);
+        FrameworkElement? Named(string name)
+        {
+            view.UpdateLayout(); // As listas acabaram de mudar: sem isto, o quadro antigo ainda responderia pelo nome.
+            return StartMenuView.All<System.Windows.Controls.Button>(view).FirstOrDefault(b => b.IsVisible && System.Windows.Automation.AutomationProperties.GetName(b) == name);
+        }
+
         Point CenterOf(string name) => At(Named(name), 0.5);
         Point RightOf(string name) => At(Named(name), 0.9);
         Point CenterOfPart(string name) => At(StartMenuView.All<FrameworkElement>(view).FirstOrDefault(e => e.Name == name), 0.5);
@@ -457,6 +464,7 @@ var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b
     {
         SetCursorPos((int)from.X, (int)from.Y);
         await Task.Delay(200);
+        var grabbed = (System.Windows.Input.Mouse.DirectlyOver as FrameworkElement)?.DataContext?.GetType().Name ?? "nada";
         mouse_event(0x0002, 0, 0, 0, 0);
         for (var i = 1; i <= 12; i++)
         {
@@ -466,7 +474,7 @@ var lines = StartMenuView.All<System.Windows.Controls.Border>(view).Where(b => b
 
         await UntilAsync(() => Menu.Window!.View.IsDragging, 3); // Em uma máquina ocupada, o movimento chega à janela depois do teste.
         await Task.Delay(150);
-        Expect(Menu.Window!.View is { IsDragging: true, Ghosts: 1 }, $"Painel: segurar e mover o mouse não começou a arrastar ({Menu.Window.View.Ghosts} imagens).");
+        Expect(Menu.Window!.View is { IsDragging: true, Ghosts: 1 }, $"Painel: segurar e mover o mouse não começou a arrastar ({Menu.Window.View.Ghosts} imagens; saiu de {from.X:0},{from.Y:0}, sobre \"{grabbed}\").");
         if (photo is not null) CaptureScreen(photo);
         if (cancel) Tap(EscapeKey);
         await Task.Delay(100);
