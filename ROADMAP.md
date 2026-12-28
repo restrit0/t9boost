@@ -41,6 +41,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Brilho dos jogos mais suave e fixados em cinco colunas (beta.37)
 - [x] Brilho dos jogos calibrado pelo print do dono (beta.38)
 - [x] Brilho contínuo e ícone próprio em PNG, ICO, SVG, WebP e JPG (beta.39)
+- [ ] Motor nativo em Rust: medido, aguardando decisão do dono ([docs/MOTOR-NATIVO.md](docs/MOTOR-NATIVO.md))
 - [x] Janelas de pastas com a mesma opacidade, desfoque e estilo da barra; macOS Experience retirado a pedido do dono (beta.18; a beta.16 e a beta.17 foram reprovadas na publicação e não saíram; [detalhes](docs/WINDOWS-GLASS.md#janelas-de-pastas))
 
 ## 1.0: central de análise e otimização
