@@ -1,5 +1,14 @@
 # Relatório de testes
 
+## 0.1.0-beta.37
+
+Publicada em 28/12/2026, Smart Build, 7 de 7 partes aprovadas, 6 min 58 s.
+
+- **Fixados:** a primeira linha tem cinco ícones e vai até o fim da área.
+- **Brilho dos jogos:** mais fraco e mais largo, comparado por simulação com a imagem de referência e com o print do dono.
+- **Primeira tentativa reprovada:** a área do brilho cobria o botão + dos jogos, que não recebia o clique. Corrigido antes de publicar.
+- **Não verificado:** a aparência do brilho com os jogos e o monitor do usuário.
+
 ## 0.1.0-beta.36
 
 Publicada em 28/12/2026, Smart Build, 8 de 8 partes aprovadas, 7 min 31 s.
