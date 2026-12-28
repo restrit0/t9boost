@@ -58,8 +58,15 @@ internal sealed partial class SelfTest
                 Expect(Menu.Window.IsOpen && GetForegroundWindow() == Menu.Window.Handle, $"{style}: o menu não ficou na frente ({Front()}).");
                 if (i == 2) break;
                 poses = Follow();
+                var closing = Beat();
                 Tap(WinKey);
-                await Task.Delay(400);
+                // O primeiro fechamento encontra a máquina ainda ocupada: a espera vai até ele terminar, e o atraso é medido e tem limite.
+                clock.Restart();
+                while ((Menu.Window.IsOpen || Menu.Window.IsVisible) && clock.ElapsedMilliseconds < 3000) await Task.Delay(5);
+                var (closed, stall) = (clock.ElapsedMilliseconds, closing());
+                _measures[$"menu_{style}_fechar_{i + 1}_ms"] = $"{closed}, interface parada por até {stall} ms";
+                await Task.Delay(Math.Max(0, 400 - (int)closed));
+                Expect(closed < (i == 0 ? 1000 : 400), $"{style}: o menu levou {closed} ms para fechar, com a interface parada por até {stall} ms.");
                 CheckMotion($"{style}: o fechamento", poses(), 0);
                 Expect(!Menu.Window.IsVisible, $"{style}: a janela não foi escondida depois de fechar.");
                 Expect(!Menu.Window.IsOpen && !IsOriginalInFront(), $"{style}: a tecla Windows não fechou o menu ({Front()}).");
@@ -207,6 +214,27 @@ internal sealed partial class SelfTest
         {
             System.Windows.Media.CompositionTarget.Rendering -= OnFrame;
             return poses;
+        };
+    }
+
+    /// <summary>Maior tempo em que a interface deixou de responder, medido de fora dela.</summary>
+    private Func<long> Beat()
+    {
+        var (worst, stop) = (0L, false);
+        _ = Task.Run(() =>
+        {
+            while (!Volatile.Read(ref stop))
+            {
+                var clock = Stopwatch.StartNew();
+                app.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Send);
+                Volatile.Write(ref worst, Math.Max(worst, clock.ElapsedMilliseconds));
+                Thread.Sleep(5);
+            }
+        });
+        return () =>
+        {
+            Volatile.Write(ref stop, true);
+            return Volatile.Read(ref worst);
         };
     }
 
