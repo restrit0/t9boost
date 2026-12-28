@@ -41,6 +41,7 @@ internal sealed partial class SelfTest
 
     private async Task WidgetMagnetAsync()
     {
+        CloseMachineNotice();
         var clock = Widget(WidgetKind.Clock);
         Desk.Save(WidgetKind.Clock, w => w with { Scale = 100 });
         await Task.Delay(500);

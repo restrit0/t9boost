@@ -29,6 +29,7 @@ internal sealed partial class SelfTest
         if (Environment.GetEnvironmentVariable("CI") == "true")
             foreach (var type in new[] { "CASCADIA_HOSTING_WINDOW_CLASS", "ConsoleWindowClass" })
                 if (FindWindow(type, null) is not 0 and var console) ShowWindow(console, 6);
+        CloseMachineNotice();
         Expect(Desk.Start() is null, "Os widgets avisaram de uma falha que não houve.");
         app.Model.Navigate("Glass");
         var page = (PersonalizationViewModel)app.Model.Page;
@@ -116,6 +117,15 @@ internal sealed partial class SelfTest
         Desk.Save(_ => new());
         services.City.Show(CitySearch.Idle);
     }
+
+    /// <summary>Aviso do Windows da máquina de testes sobre o arquivo de paginação, que abre no meio da tela e recebe os cliques no lugar dos widgets.</summary>
+    private static void CloseMachineNotice()
+    {
+        if (Environment.GetEnvironmentVariable("CI") == "true" && FindWindow("#32770", "System Properties") is not 0 and var notice) PostNotice(notice, 0x0010, 0, 0);
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    private static partial int PostNotice(nint window, uint message, nint w, nint l);
 
     private void CheckDefaults()
     {
