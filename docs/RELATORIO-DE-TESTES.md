@@ -1,5 +1,12 @@
 # Relatório de testes
 
+## 0.1.0-beta.38
+
+Publicada em 28/12/2026, Fast Build, 6 de 6 partes aprovadas, 7 min 28 s.
+
+- **Brilho dos jogos:** opacidade de 0,32 para 0,12. No print do dono, a luz ao lado do ícone do Roblox somava 70 níveis de azul, contra 30 na imagem de referência.
+- **Não verificado:** o resultado no monitor do usuário, onde as cores aparecem mais fortes do que nas máquinas de teste.
+
 ## 0.1.0-beta.37
 
 Publicada em 28/12/2026, Smart Build, 7 de 7 partes aprovadas, 6 min 58 s.

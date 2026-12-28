@@ -6,7 +6,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 
 | Versão | Situação |
 | --- | --- |
-| 0.1 | `0.1.0-beta.37` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.37) em 28/12/2026; aguarda validação no computador do usuário |
+| 0.1 | `0.1.0-beta.38` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.38) em 28/12/2026; aguarda validação no computador do usuário |
 | 1.0 | Em andamento, por etapas |
 | 2.0 | Planejada |
 | 3.0 | Planejada |
@@ -39,7 +39,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Painel sem quadros atrás dos programas, jogos em preto com pontos e vídeo no formato original (beta.35)
 - [x] Painel conforme a imagem de referência do dono, com brilho nos jogos e setas no calendário (beta.36)
 - [x] Brilho dos jogos mais suave e fixados em cinco colunas (beta.37)
-- [ ] Brilho dos jogos calibrado pelo print do dono (beta.38)
+- [x] Brilho dos jogos calibrado pelo print do dono (beta.38)
 - [x] Janelas de pastas com a mesma opacidade, desfoque e estilo da barra; macOS Experience retirado a pedido do dono (beta.18; a beta.16 e a beta.17 foram reprovadas na publicação e não saíram; [detalhes](docs/WINDOWS-GLASS.md#janelas-de-pastas))
 
 ## 1.0: central de análise e otimização
