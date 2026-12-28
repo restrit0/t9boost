@@ -1,5 +1,14 @@
 # Relatório de testes
 
+## 0.1.0-beta.36
+
+Publicada em 28/12/2026, Smart Build, 8 de 8 partes aprovadas, 7 min 31 s.
+
+- **Painel conforme a imagem de referência:** colunas alinhadas, jogos embaixo dos fixados, cinco jogos na linha e o sexto alcançado pela roda do mouse, calendário que muda de mês e volta para hoje.
+- **Primeira tentativa reprovada:** no Windows 11 ARM, um arraste não começou. A causa provável é o teste ter achado o quadro antigo antes de a tela se atualizar. A ordem das áreas foi corrigida no menu e o teste passou a esperar.
+- **Consumo:** escondido, de 0 a 0,04% do processador; com o Painel aberto e chuva no céu, de 3,4% a 5%.
+- **Não verificado:** o brilho atrás dos ícones dos jogos do usuário; nas máquinas de teste, a linha foi conferida com programas do Windows.
+
 ## 0.1.0-beta.35
 
 Publicada em 28/12/2026, Safe Build, 17 de 17 partes aprovadas, 11 min 41 s.
