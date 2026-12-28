@@ -69,7 +69,7 @@ internal sealed class MagnetGuide : Window
 
     private void Fade(double to, Action? then)
     {
-        if (!SystemParameters.ClientAreaAnimation)
+        if (!MagneticDrag.IsAnimated)
         {
             _marks.Opacity = to;
             then?.Invoke();

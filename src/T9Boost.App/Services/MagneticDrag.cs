@@ -13,6 +13,10 @@ namespace T9Boost.App.Services;
 /// </summary>
 internal sealed class MagneticDrag(Window window, int margin, Func<PlacementSettings> settings, Action<int, int> landed, Action settled, Action? moved = null)
 {
+    /// <summary>Só o autoteste liga: as máquinas de teste não aceitam ligar as animações do Windows.</summary>
+    internal static bool AlwaysAnimated { get; set; }
+    internal static bool IsAnimated => AlwaysAnimated || SystemParameters.ClientAreaAnimation;
+
     private const int Threshold = 4, ShiftKey = 0x10;
 
     private IReadOnlyList<ScreenArea> _screens = [];
@@ -109,7 +113,7 @@ internal sealed class MagneticDrag(Window window, int margin, Func<PlacementSett
 
     private void Follow()
     {
-        if (!SystemParameters.ClientAreaAnimation)
+        if (!IsAnimated)
         {
             _x.Stop(_target.X);
             _y.Stop(_target.Y);

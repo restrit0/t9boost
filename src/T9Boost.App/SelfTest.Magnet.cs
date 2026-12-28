@@ -5,6 +5,7 @@ using System.Windows.Media;
 using T9Boost.App.Services;
 using T9Boost.Core.Performance;
 using T9Boost.Core.Widgets;
+using static T9Boost.App.Services.WindowInterop;
 
 namespace T9Boost.App;
 
@@ -63,9 +64,7 @@ internal sealed partial class SelfTest
     /// <summary>Atrai para o centro, segura só na borda, solta longe das linhas e respeita o Shift e o ajuste desligado.</summary>
     private async Task MagnetAsync(string name, MagneticDrag drag, Func<(int X, int Y, int Width, int Height)> area, (int X, int Y) hold, int margin, Func<ScreenCorner> corner)
     {
-        // As máquinas de teste vêm com as animações do Windows desligadas; o movimento é medido com elas ligadas.
-        var still = !SystemParameters.ClientAreaAnimation && Environment.GetEnvironmentVariable("CI") == "true";
-        if (still) await AnimateWindowsAsync(true);
+        MagneticDrag.AlwaysAnimated = true; // As máquinas de teste vêm com as animações do Windows desligadas.
         var work = Work;
         var start = area();
         var center = Magnet.At(work, MagnetLine.Middle, MagnetLine.Middle, start.Width, start.Height, margin);
@@ -110,7 +109,6 @@ internal sealed partial class SelfTest
         Placement.SetMagnetic(services, true);
 
         // Quantos quadros o encaixe teve, quanto durou e se balançou, medidos na janela.
-        if (SystemParameters.ClientAreaAnimation)
         {
             var places = new List<int>();
             void Note(object? sender, EventArgs e) => places.Add(area().X);
@@ -128,7 +126,7 @@ internal sealed partial class SelfTest
             Expect(!drag.IsAnimating, $"O {name} parado continuou pedindo quadros.");
         }
 
-        if (still) await AnimateWindowsAsync(false);
+        MagneticDrag.AlwaysAnimated = false; // Daqui em diante, o encaixe direto, de quem desligou as animações.
         SetCursorPos(5, 5);
 
         async Task HoldAsync(int x, int y)
@@ -138,6 +136,7 @@ internal sealed partial class SelfTest
             await Task.Delay(150);
             mouse_event(0x0002, 0, 0, 0, 0);
             await Task.Delay(100);
+            Expect(drag.IsActive, $"O {name} não recebeu o clique: {UnderMouse()}, janela em {from}.");
             for (var i = 1; i <= 12; i++)
             {
                 SetCursorPos(from.X + hold.X + ((x - from.X) * i / 12), from.Y + hold.Y + ((y - from.Y) * i / 12));
@@ -155,15 +154,17 @@ internal sealed partial class SelfTest
         }
     }
 
-    private async Task AnimateWindowsAsync(bool on)
+    /// <summary>O que está embaixo do mouse, para uma reprovação dizer quem recebeu o clique.</summary>
+    private static unsafe string UnderMouse()
     {
-        SetAnimation(0x1043, 0, on ? 1 : 0, 2);
-        await UntilAsync(() => SystemParameters.ClientAreaAnimation == on, 5);
-        Expect(SystemParameters.ClientAreaAnimation == on, "Não foi possível mudar as animações do Windows de teste.");
+        GetCursorPos(out NativePoint at);
+        var window = WindowFromPoint(new() { X = at.X, Y = at.Y });
+        var name = stackalloc char[128];
+        return $"{new string(name, 0, GetClassName(window, name, 128))} em {at.X},{at.Y}";
     }
 
-    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
-    private static partial int SetAnimation(uint action, uint parameter, nint value, uint flags);
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
+    private static unsafe partial int GetClassName(nint window, char* name, int size);
 
     private static async Task RestAsync(MagneticDrag drag)
     {
