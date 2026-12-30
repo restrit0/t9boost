@@ -241,7 +241,7 @@ internal sealed partial class SelfTest
             for (var round = 1; round <= 2; round++)
             {
                 File.Delete(count);
-                using var game = Process.Start(new ProcessStartInfo(program, $"livre \"{count}\"") { UseShellExecute = false })!;
+                using var game = Process.Start(new ProcessStartInfo(program, $"livre \"{count}\" 5") { UseShellExecute = false })!;
                 try
                 {
                     await UntilAsync(() => services.Guard.Activity?.ProcessId == game.Id, 40);

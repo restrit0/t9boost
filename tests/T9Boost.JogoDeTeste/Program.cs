@@ -11,9 +11,9 @@ internal static partial class Program
 {
     private static void Main(string[] arguments)
     {
-        if (arguments is ["livre", var count])
+        if (arguments is ["livre", var count, ..])
         {
-            Free(count);
+            Free(count, arguments.Length > 2 ? int.Parse(arguments[2], System.Globalization.CultureInfo.InvariantCulture) : 0);
             return;
         }
 
@@ -27,9 +27,11 @@ internal static partial class Program
     }
 
     /// <summary>Sem limite de quadros: qualquer custo do que está na tela aparece no ritmo. O arquivo recebe o total de quadros.</summary>
-    private static void Free(string count)
+    /// <param name="milliseconds">Duração de cada quadro, quando o que se quer é um ritmo de jogo.</param>
+    private static void Free(string count, int milliseconds)
     {
-        var game = new SyntheticGame(0, CancellationToken.None);
+        if (milliseconds > 0) _ = TimeBeginPeriod(1);
+        var game = new SyntheticGame(milliseconds, CancellationToken.None);
         while (true)
         {
             Thread.Sleep(100);

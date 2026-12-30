@@ -75,10 +75,10 @@
                     </StackPanel>
                     <!-- Minimizado: só o FPS e as temperaturas, na mesma altura. -->
                     <StackPanel Width="52" Visibility="{Binding IsMinimized, Converter={StaticResource Show}}">
-                        <TextBlock Style="{StaticResource Label}" Margin="0,0,0,2" Text="CPU" /><ContentPresenter Content="{Binding CpuTemperature}" ContentTemplate="{StaticResource Temperature}" />
+                        <TextBlock Style="{StaticResource Value}"><Run Style="{StaticResource Name}" Text="CPU" /><Run Text=" " /></TextBlock><ContentPresenter Content="{Binding CpuTemperature}" ContentTemplate="{StaticResource Temperature}" />
                     </StackPanel>
                     <StackPanel Width="50" Visibility="{Binding IsMinimized, Converter={StaticResource Show}}">
-                        <TextBlock Style="{StaticResource Label}" Margin="0,0,0,2" Text="GPU" /><ContentPresenter Content="{Binding GpuTemperature}" ContentTemplate="{StaticResource Temperature}" />
+                        <TextBlock Style="{StaticResource Value}"><Run Style="{StaticResource Name}" Text="GPU" /><Run Text=" " /></TextBlock><ContentPresenter Content="{Binding GpuTemperature}" ContentTemplate="{StaticResource Temperature}" />
                     </StackPanel>
                 </StackPanel>
             </DockPanel>
