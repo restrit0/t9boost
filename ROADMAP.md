@@ -6,7 +6,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 
 | Versão | Situação |
 | --- | --- |
-| 0.1 | `0.1.0-beta.41` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.41) em 28/12/2026; aguarda validação no computador do usuário |
+| 0.1 | `0.1.0-beta.42` [publicada](https://github.com/restrit0/t9boost/releases/tag/v0.1.0-beta.42) em 30/12/2026; aguarda validação no computador do usuário |
 | 1.0 | Em andamento, por etapas |
 | 2.0 | Planejada |
 | 3.0 | Planejada |
@@ -42,6 +42,7 @@ Atualize este arquivo ao concluir cada etapa. Ele permite continuar o desenvolvi
 - [x] Brilho dos jogos calibrado pelo print do dono (beta.38)
 - [x] Brilho contínuo e ícone próprio em PNG, ICO, SVG, WebP e JPG (beta.39)
 - [x] Arraste magnético e elástico, com nove posições prontas, nos widgets e no painel (beta.40)
+- [x] Painel flutuante em uma faixa e FPS do desktop pelo compositor do Windows (beta.42)
 - [x] Motor nativo em Rust: medido; por decisão do dono, só para novidades ([docs/MOTOR-NATIVO.md](docs/MOTOR-NATIVO.md))
 - [x] Janelas de pastas com a mesma opacidade, desfoque e estilo da barra; macOS Experience retirado a pedido do dono (beta.18; a beta.16 e a beta.17 foram reprovadas na publicação e não saíram; [detalhes](docs/WINDOWS-GLASS.md#janelas-de-pastas))
 
