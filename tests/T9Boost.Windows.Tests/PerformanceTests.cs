@@ -200,12 +200,46 @@ public sealed class CaptureTests
     [Theory]
     [InlineData("1 4321 0", true)]
     [InlineData("1 4321 2", true)]
-    [InlineData("1 4321 3", false)]
+    [InlineData("1 4321 4", true)]
+    [InlineData("1 4321 5", false)]
     [InlineData("1 -4 0", false)]
     [InlineData("1 cmd.exe 0", false)]
     [InlineData("1 4321 0 extra", false)]
     [InlineData("", false)]
     public void Pedido_de_medicao_so_aceita_numeros(string line, bool valid) => Assert.Equal(valid, FrameCommand.Parse(line) is not null);
+
+    /// <summary>O compositor de verdade: com algo se mexendo há quadros, parado eles caem, e uma mudança de permissão ou o fim não deixam nada aberto.</summary>
+    [WindowsFact(NeedsElevatedHelper = "Exige T9BOOST_PUBLISH com o T9Boost publicado.")]
+    public async Task Fps_do_desktop_vem_do_compositor_e_acompanha_a_tela()
+    {
+        var capture = new FrameCapture(ElevatedTests.HelperDirectory!);
+        Assert.NotNull(DesktopMonitor.FindCompositor());
+        IFrameSource? source = null;
+        using (var desktop = new DesktopMonitor(() => source))
+        {
+            using var stop = new CancellationTokenSource();
+            _ = new SyntheticGame(16, stop.Token);
+            desktop.Set(true);
+            await Task.Delay(1500);
+            Assert.Null(desktop.Fps); // Sem permissão não há número.
+            Assert.Empty(Process.GetProcessesByName("PresentMon"));
+            source = capture;
+            desktop.Restart();
+            await Until(() => desktop.Fps is not null, 40);
+            await Task.Delay(3000);
+            var moving = desktop.Fps;
+            await stop.CancelAsync();
+            await Task.Delay(5000);
+            Console.WriteLine($"FPS do desktop: {moving:0.0} com uma janela a 60, {desktop.Fps:0.0} depois de fechá-la.");
+            Assert.InRange(moving!.Value, 10, 500);
+            Assert.True(desktop.Fps < moving * 0.6);
+            desktop.Set(false);
+            Assert.Null(desktop.Fps);
+            desktop.Set(true);
+        }
+
+        Assert.Empty(Process.GetProcessesByName("PresentMon"));
+    }
 
     private static async Task Until(Func<bool> condition, int seconds)
     {

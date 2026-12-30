@@ -10,7 +10,7 @@ internal readonly record struct FrameCommand(int Run, int ProcessId, FrameDetail
     public override string ToString() => $"{Run} {ProcessId} {(int)Detail}";
 
     public static FrameCommand? Parse(string line) =>
-        line.Split(' ') is [var run, var process, "0" or "1" or "2"] parts && int.TryParse(run, System.Globalization.NumberStyles.None, null, out var r) && int.TryParse(process, System.Globalization.NumberStyles.None, null, out var p) ? new(r, p, (FrameDetail)(parts[2][0] - '0')) : null;
+        line.Split(' ') is [var run, var process, "0" or "1" or "2" or "3" or "4"] parts && int.TryParse(run, System.Globalization.NumberStyles.None, null, out var r) && int.TryParse(process, System.Globalization.NumberStyles.None, null, out var p) ? new(r, p, (FrameDetail)(parts[2][0] - '0')) : null;
 }
 
 /// <summary>Lado administrativo: concede a permissão permanente e mede os processos pedidos até o T9Boost fechar o canal.</summary>

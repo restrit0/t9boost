@@ -445,7 +445,7 @@ internal sealed partial class SelfTest
         return (int)((color & 255) + ((color >> 8) & 255) + ((color >> 16) & 255)) / 3;
     }
 
-    /// <summary>Lê a tela: o fundo na faixa vazia do cabeçalho, e os textos na coluna do processador e na da placa de vídeo.</summary>
+    /// <summary>Lê a tela: o fundo na faixa vazia acima dos textos, e os textos na coluna do processador e na da placa de vídeo.</summary>
     private PanelView View()
     {
         var (left, top, right, bottom) = Panel.Bounds;
@@ -458,8 +458,8 @@ internal sealed partial class SelfTest
         try
         {
             BitBlt(memory, 0, 0, width, height, screen, left, top, 0x40CC0020);
-            var texts = Values(At(100), At(170) - At(100), At(36), At(100) - At(36));
-            var others = Values(middle + At(12), At(70), At(36), At(100) - At(36));
+            var texts = Values(At(100), At(170) - At(100), At(9), At(40) - At(9));
+            var others = Values(middle + At(12), At(70), At(9), At(40) - At(9));
             return new(Median(middle - At(105), At(30)), Median(middle + At(65), At(30)), Median(middle - 6, 4), Median(middle + 3, 4), texts[^20], others[20]);
         }
         finally
@@ -474,7 +474,7 @@ internal sealed partial class SelfTest
 
         double Median(int x, int length)
         {
-            var values = Values(x, length, At(11), At(10));
+            var values = Values(x, length, At(3), At(4));
             return values[values.Count / 2];
         }
 

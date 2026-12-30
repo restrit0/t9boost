@@ -33,7 +33,7 @@ public interface IFrameSource
 public sealed class FrameCapture(string directory) : IFrameSource
 {
     public const string ExecutableName = "PresentMon.exe";
-    private const string SessionName = "T9Boost-FPS";
+    private const string SessionName = "T9Boost-FPS", DesktopSessionName = "T9Boost-Desktop";
     private const int AccessDenied = 6;
 
     public string ExecutablePath => Path.Combine(directory, ExecutableName);
@@ -72,7 +72,11 @@ public sealed class FrameCapture(string directory) : IFrameSource
     /// </summary>
     public async Task RunAsync(int processId, FrameDetail detail, Action<PresentedFrame> frame, CancellationToken cancellation)
     {
-        using var process = Start($"--process_id {processId} --output_stdout --no_console_stats --v1_metrics --no_track_input {(detail == FrameDetail.Benchmark ? "" : "--no_track_gpu ")}{(detail == FrameDetail.Light ? "--no_track_display " : "")}--terminate_on_proc_exit --stop_existing_session --session_name {SessionName}");
+        var session = detail is FrameDetail.Desktop or FrameDetail.DesktopFull ? DesktopSessionName : SessionName;
+        // O fim do compositor não pode ser observado sem administrador: quem mede o desktop confere por conta própria.
+        using var process = session == DesktopSessionName
+            ? Start($"--process_id {processId} --output_stdout --no_console_stats --v1_metrics --no_track_input --no_track_gpu {(detail == FrameDetail.Desktop ? "--no_track_display " : "")}--stop_existing_session --session_name {DesktopSessionName}")
+            : Start($"--process_id {processId} --output_stdout --no_console_stats --v1_metrics --no_track_input {(detail == FrameDetail.Benchmark ? "" : "--no_track_gpu ")}{(detail == FrameDetail.Light ? "--no_track_display " : "")}--terminate_on_proc_exit --stop_existing_session --session_name {SessionName}");
         var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
         try
         {
@@ -91,12 +95,12 @@ public sealed class FrameCapture(string directory) : IFrameSource
         }
         finally
         {
-            if (!process.HasExited) await StopAsync(process).ConfigureAwait(false);
+            if (!process.HasExited) await StopAsync(process, session).ConfigureAwait(false);
         }
     }
 
     /// <summary>Pede ao PresentMon que feche a sessão. Encerrar o processo à força deixaria a sessão de eventos aberta no Windows.</summary>
-    private async Task StopAsync(Process process)
+    private async Task StopAsync(Process process, string session)
     {
         try
         {
@@ -106,7 +110,7 @@ public sealed class FrameCapture(string directory) : IFrameSource
             while (!ended.IsCompleted)
             {
                 // Repetido porque um medidor recém-aberto pode ainda não ter criado a sessão quando o primeiro pedido chega.
-                using var stop = Start($"--terminate_existing_session --session_name {SessionName}");
+                using var stop = Start($"--terminate_existing_session --session_name {session}");
                 _ = stop.StandardOutput.ReadToEndAsync(CancellationToken.None);
                 await stop.WaitForExitAsync(limit.Token).ConfigureAwait(false);
                 await Task.WhenAny(ended, Task.Delay(700, limit.Token)).ConfigureAwait(false);

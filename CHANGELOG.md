@@ -2,6 +2,12 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.42
+
+- **Painel flutuante:** agora é uma faixa única e baixa, com logotipo, FPS, CPU, GPU e RAM. Os números não empurram mais nada ao mudar, e os botões só aparecem com o mouse por cima.
+- **FPS do desktop:** sem jogo aberto, o painel mostra os quadros que o Windows está apresentando de verdade. Com a tela parada o número é baixo, porque não há nada novo para desenhar; ele sobe quando algo se mexe.
+- **FPS nos jogos:** a medição é a mesma de antes. Quando um jogo abre, a do desktop para; quando ele fecha, ela volta sozinha.
+
 ## 0.1.0-beta.41
 
 - **Painel flutuante:** volta inteiro, com o uso do processador, da placa de vídeo e da memória. Ele estava minimizado, e a seta de detalhes não o trazia de volta. Agora traz.

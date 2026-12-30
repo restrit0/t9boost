@@ -134,6 +134,12 @@ public enum FrameDetail
 
     /// <summary>Também mede a placa de vídeo e o caminho até a tela. Usado apenas durante um benchmark.</summary>
     Benchmark,
+
+    /// <summary>O compositor do Windows, no modo leve. Tem a própria sessão de eventos, para nunca disputar a do jogo.</summary>
+    Desktop,
+
+    /// <summary>O mesmo, também com a tela acompanhada, para quando o modo leve não entrega nada.</summary>
+    DesktopFull,
 }
 
 /// <summary>Lê a saída CSV do PresentMon pelo nome das colunas, que muda de posição entre versões.</summary>

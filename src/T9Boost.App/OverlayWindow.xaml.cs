@@ -50,6 +50,8 @@ public partial class OverlayWindow : Window
         };
         MouseLeftButtonDown += (_, _) => _drag.Begin();
         MouseMove += (_, _) => _drag.Move();
+        MouseEnter += (_, _) => ShowControls(true);
+        MouseLeave += (_, _) => ShowControls(false);
         MouseLeftButtonUp += (_, _) => ReleaseMouseCapture();
         LostMouseCapture += (_, _) => _drag.End();
     }
@@ -164,12 +166,11 @@ public partial class OverlayWindow : Window
     {
         // Um jogo sem bordas pode ter se colocado à frente; na tela toda, a barra de tarefas também.
         if (_options.AlwaysOnTop && (_model.IsBoosting || _settings.Current.Placement.WholeScreen)) SetWindowPos(_handle, TopMost, 0, 0, 0, 0, KeepSize | KeepPosition | WithoutActivating);
-        if (!_model.IsBoosting || !SystemParameters.ClientAreaAnimation) return;
-        // Um pulso curto por leitura, em poucos quadros, no lugar de uma animação contínua.
-        var pulse = new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(260)) { AutoReverse = true, FillBehavior = FillBehavior.Stop };
-        Timeline.SetDesiredFrameRate(pulse, 12);
-        Pulse.BeginAnimation(OpacityProperty, pulse);
     }
+
+    /// <summary>Os botões têm lugar reservado: aparecer não muda o tamanho nem cobre um número.</summary>
+    private void ShowControls(bool shown) =>
+        Controls.BeginAnimation(OpacityProperty, new DoubleAnimation(shown ? 1 : 0, TimeSpan.FromMilliseconds(MagneticDrag.IsAnimated ? 130 : 0)));
 
     private void Place()
     {

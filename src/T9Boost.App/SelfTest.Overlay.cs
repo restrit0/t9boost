@@ -38,16 +38,17 @@ internal sealed partial class SelfTest
         Expect(GetForegroundWindow() == focused, "O painel tirou o foco da janela ativa ao abrir.");
         Expect((Panel.NativeStyle & 0x08000088) == 0x08000088, $"O painel não está sempre visível e sem ativação: {Panel.NativeStyle:X}");
         Expect(Panel.FindName("Logo") is Image { Source: BitmapSource { PixelWidth: > 0 }, IsVisible: true }, "O logotipo oficial não aparece no painel.");
-        Expect(PanelModel is { Fps: "—", FpsDetail: "sem jogo" }, "O painel mostrou FPS sem nenhum jogo aberto.");
+        Expect(PanelModel.FpsDetail == "Desktop", $"Sem jogo, o painel identifica o FPS como {PanelModel.FpsDetail}.");
         Expect(PanelModel.Memory.EndsWith('%') && PanelModel.Cpu.EndsWith('%'), "O painel não recebeu as leituras do monitoramento.");
         _measures["painel_tamanho"] = $"{Panel.ActualWidth:0}x{Panel.ActualHeight:0}";
-        Expect(Panel.ActualWidth is > 330 and < 370 && Panel.ActualHeight is > 95 and < 125, $"Tamanho inicial do painel fora do pedido: {Panel.ActualWidth:0}x{Panel.ActualHeight:0}");
+        Expect(Panel.ActualWidth is > 330 and < 370 && Panel.ActualHeight is > 40 and < 52, $"Tamanho inicial do painel fora do pedido: {Panel.ActualWidth:0}x{Panel.ActualHeight:0}");
 
         await PositionAsync();
         await InputAsync(focused);
         await PanelMagnetAsync();
         await AppearanceAsync();
         await PanelGlassAsync();
+        await DesktopFramesAsync();
         await CpuTemperatureAsync();
         await LifecycleAsync();
     }
@@ -119,6 +120,7 @@ internal sealed partial class SelfTest
         Configure(o => o with { Corner = ScreenCorner.TopRight });
         await Task.Delay(300);
         CapturePanel("painel-1-sem-jogo");
+        await StripAsync();
         var memory = services.Performance.Latest!.Sample.Memory;
         foreach (var (name, cpu, gpu, tints) in new[]
                  {
@@ -150,10 +152,10 @@ internal sealed partial class SelfTest
         PanelModel.ToggleMinimizedCommand.Execute(null);
         await Task.Delay(300);
         CapturePanel("painel-6-minimizado");
-        Expect(Panel.ActualHeight < 70, "Minimizar não reduziu o painel.");
+        Expect(Panel.ActualHeight is > 40 and < 52 && Panel.ActualWidth < 280, $"Minimizado, o painel ficou com {Panel.ActualWidth:0} x {Panel.ActualHeight:0}.");
         PanelModel.ToggleExpandedCommand.Execute(null);
         await Task.Delay(300);
-        Expect(!PanelModel.IsMinimized && Panel.ActualHeight > 70, "Mais detalhes não devolveu o painel inteiro.");
+        Expect(!PanelModel.IsMinimized && Panel.ActualWidth > 300, "Mais detalhes não devolveu o painel inteiro.");
         Configure(o => o with { ShowFrameTime = false, ShowClocks = false, ShowVideoMemory = false, ShowPower = false });
 
         app.Model.Navigate("Settings");
@@ -163,6 +165,186 @@ internal sealed partial class SelfTest
             Scroll(app.Window!, offset);
             await Task.Delay(300);
             Capture(name);
+        }
+    }
+
+    /// <summary>Uma faixa só: os botões aparecem com o mouse por cima, e nem eles nem os valores mudam o tamanho ou empurram uma coluna.</summary>
+    private async Task StripAsync()
+    {
+        var controls = (FrameworkElement)Panel.FindName("Controls");
+        var (width, height) = (Panel.ActualWidth, Panel.ActualHeight);
+        SetCursorPos(5, 600);
+        await Task.Delay(500);
+        Expect(controls.Opacity < 0.01, "Os botões aparecem sem o mouse no painel.");
+        var b = Panel.Bounds;
+        SetCursorPos(b.Left + 40, b.Top + 23);
+        await UntilAsync(() => controls.Opacity > 0.99, 5);
+        Expect(controls.Opacity > 0.99 && (Panel.ActualWidth, Panel.ActualHeight) == (width, height), "Os botões não apareceram com o mouse, ou mudaram o tamanho do painel.");
+        CapturePanel("painel-1-com-o-mouse");
+        SetCursorPos(5, 600);
+
+        var names = new[] { "CpuColumn", "GpuColumn", "RamColumn" };
+        double[] Places() => [.. names.Select(n => ((FrameworkElement)Panel.FindName(n)).TranslatePoint(new(), Panel).X)];
+        var places = Places();
+        var latest = services.Performance.Latest!;
+        foreach (var percent in new[] { 1.0, 100.0 })
+        {
+            PanelModel.Show(latest with { Sample = latest.Sample with { CpuPercent = percent, GpuPercent = percent }, Activity = new("Um jogo com o nome bem comprido", null, false), Frames = new(percent * 9.99, null, 1) });
+            Panel.UpdateLayout();
+            Expect(Places().SequenceEqual(places) && Panel.ActualWidth == width, $"Com {percent}%, as colunas saíram do lugar.");
+            foreach (var name in names.Prepend("FpsColumn"))
+            {
+                var column = (StackPanel)Panel.FindName(name);
+                var value = (TextBlock)column.Children[0];
+                value.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+                Expect(value.DesiredSize.Width <= column.Width, $"{name}: o valor não cabe na coluna ({value.DesiredSize.Width:0} de {column.Width:0}).");
+                value.InvalidateMeasure();
+            }
+
+            CapturePanel($"painel-1-valores-{percent:0}");
+        }
+    }
+
+    /// <summary>
+    /// Sem jogo, os quadros do Windows; com um jogo, só os dele, pela medição de sempre; ao fechar, os do Windows de novo. O programa que
+    /// faz o papel do jogo conta os próprios quadros, e a medição precisa conferir com ele.
+    /// </summary>
+    private async Task DesktopFramesAsync()
+    {
+        if (Environment.GetEnvironmentVariable("T9BOOST_JOGO_DE_TESTE") is not { Length: > 0 } source) throw new InvalidOperationException("Falta T9BOOST_JOGO_DE_TESTE.");
+        Expect(services.Performance.FpsAccess == FpsAccess.Ready, "A medição não está liberada na máquina de teste.");
+        await UntilAsync(() => services.Performance.Latest?.DesktopFps is not null, 60);
+        Expect(services.Performance.Latest?.DesktopFps is not null, "O FPS do desktop não apareceu.");
+        await Task.Delay(4000);
+        _measures["fps_desktop_parado"] = PanelModel.Fps;
+        var moving = await MoveWindowAsync(TimeSpan.FromSeconds(8));
+        _measures["fps_desktop_movendo_janela"] = string.Join(", ", moving);
+        Expect(PanelModel.FpsDetail == "Desktop" && moving.Max() >= 15, $"Movendo uma janela, o desktop ficou em {string.Join(", ", moving)} FPS.");
+        await Task.Delay(5000);
+        _measures["fps_desktop_parado_de_novo"] = PanelModel.Fps;
+        Expect(services.Performance.Latest!.DesktopFps is { } rest && rest < moving.Max() * 0.6, $"Com a tela parada de novo, o FPS não caiu: {PanelModel.Fps}.");
+        CapturePanel("painel-15-desktop");
+
+        var folder = Directory.CreateDirectory(Path.Combine(output, "troca")).FullName;
+        foreach (var file in Directory.GetFiles(source)) File.Copy(file, Path.Combine(folder, Path.GetFileName(file) == "cs2.exe" ? "troca.exe" : Path.GetFileName(file)), overwrite: true);
+        var (program, count, added) = (Path.Combine(folder, "troca.exe"), Path.Combine(folder, "quadros.txt"), services.Guard.Added);
+        var mixed = 0;
+        void Watch(PerformanceState state)
+        {
+            if (state.Activity is not null && state.DesktopFps is not null || state.Activity is null && state.Frames.Current is not null) Interlocked.Increment(ref mixed);
+        }
+
+        services.Guard.Added = () => [program];
+        services.Performance.Updated += Watch;
+        try
+        {
+            for (var round = 1; round <= 2; round++)
+            {
+                File.Delete(count);
+                using var game = Process.Start(new ProcessStartInfo(program, $"livre \"{count}\"") { UseShellExecute = false })!;
+                try
+                {
+                    await UntilAsync(() => services.Guard.Activity?.ProcessId == game.Id, 40);
+                    Expect(services.Guard.Activity?.ProcessId == game.Id, "O jogo de teste não foi reconhecido.");
+                    await UntilAsync(() => services.Performance.Latest?.Frames.Current is not null, 40);
+                    await Task.Delay(3000);
+                    var (before, start) = await CountAsync(count);
+                    await Task.Delay(1500);
+                    var shown = services.Performance.Latest!;
+                    var (after, end) = await CountAsync(count);
+                    var real = (after - before) / ((end - start) / (double)Stopwatch.Frequency);
+                    _measures[$"fps_jogo_{round}"] = $"{shown.Frames.Current:0.0} medidos, {real:0.0} contados pelo jogo";
+                    Expect(shown.Frames.Current is { } fps && fps > real * 0.8 && fps < real * 1.2 && shown.DesktopFps is null, $"FPS do jogo: {_measures[$"fps_jogo_{round}"]}.");
+                    await Task.Delay(300);
+                    Expect(PanelModel.FpsDetail == services.Guard.Activity?.Name && PanelModel.Fps != "—", $"O painel não mostrou o jogo: {PanelModel.FpsDetail}, {PanelModel.Fps}.");
+                    CapturePanel("painel-16-jogo");
+
+                    // Minimizado, continua sendo o jogo; restaurado, o número segue o dele.
+                    game.Refresh();
+                    ShowWindow(game.MainWindowHandle, 6);
+                    await Task.Delay(3000);
+                    Expect(services.Performance.Latest is { Activity: not null, DesktopFps: null }, "Minimizar o jogo trocou para o FPS do desktop.");
+                    ShowWindow(game.MainWindowHandle, 9);
+                    await Task.Delay(3000);
+                    Expect(services.Performance.Latest is { DesktopFps: null, Frames.Current: not null }, "Restaurado, o jogo ficou sem FPS.");
+                    Expect(Meters() == 1, $"Com o jogo, há {Meters()} medidores abertos.");
+                }
+                finally
+                {
+                    game.Kill(); // Aberto por este autoteste.
+                    await game.WaitForExitAsync();
+                }
+
+                var clock = Stopwatch.StartNew();
+                await UntilAsync(() => services.Performance.Latest is { Activity: null, DesktopFps: not null }, 60);
+                _measures[$"volta_ao_desktop_{round}_s"] = Math.Round(clock.Elapsed.TotalSeconds, 1);
+                Expect(services.Performance.Latest is { Activity: null, DesktopFps: not null }, "Fechado o jogo, o FPS do desktop não voltou.");
+                await Task.Delay(500);
+                Expect(PanelModel.FpsDetail == "Desktop", $"Fechado o jogo, o painel ficou com {PanelModel.FpsDetail}.");
+                Expect(Meters() == 1, $"No desktop, há {Meters()} medidores abertos.");
+            }
+        }
+        finally
+        {
+            services.Performance.Updated -= Watch;
+            services.Guard.Added = added;
+        }
+
+        Expect(mixed == 0, $"Em {mixed} leituras, o FPS do jogo e o do desktop apareceram juntos.");
+
+        // O custo da novidade: o medidor e o T9Boost, com o painel aberto no desktop.
+        using (var meter = Process.GetProcessesByName("PresentMon").First())
+        {
+            var used = meter.TotalProcessorTime;
+            var own = await CpuAsync(TimeSpan.FromSeconds(12));
+            meter.Refresh();
+            _measures["cpu_medidor_desktop_percentual"] = Math.Round(100 * (meter.TotalProcessorTime - used).TotalSeconds / 12 / Environment.ProcessorCount, 2);
+            _measures["cpu_t9boost_com_fps_do_desktop_percentual"] = own;
+            _measures["memoria_medidor_desktop_mb"] = Math.Round(meter.PrivateMemorySize64 / 1048576.0, 1);
+        }
+
+        services.Overlay.Close();
+        await UntilAsync(() => Meters() == 0, 12);
+        Expect(Meters() == 0, "Fechar o painel deixou o medidor aberto.");
+        _measures["cpu_t9boost_sem_painel_percentual"] = await CpuAsync(TimeSpan.FromSeconds(8));
+        services.Overlay.Open();
+        await Task.Delay(1000);
+
+        static int Meters()
+        {
+            var all = Process.GetProcessesByName("PresentMon");
+            foreach (var one in all) one.Dispose();
+            return all.Length;
+        }
+
+        async Task<List<double>> MoveWindowAsync(TimeSpan time)
+        {
+            var window = new System.Windows.Interop.WindowInteropHelper(app.Window!).Handle;
+            WindowInterop.GetWindowRect(window, out var r);
+            var (clock, values) = (Stopwatch.StartNew(), new List<double>());
+            for (var i = 0; clock.Elapsed < time; i++)
+            {
+                WindowInterop.SetWindowPos(window, 0, r.Left + i % 60, r.Top, 0, 0, WindowInterop.KeepSize | WindowInterop.KeepOrder | WindowInterop.WithoutActivating);
+                await Task.Delay(8);
+                if (i % 60 == 59 && services.Performance.Latest?.DesktopFps is { } fps) values.Add(Math.Round(fps));
+            }
+
+            WindowInterop.SetWindowPos(window, 0, r.Left, r.Top, 0, 0, WindowInterop.KeepSize | WindowInterop.KeepOrder | WindowInterop.WithoutActivating);
+            return values.Count > 0 ? values : [0];
+        }
+
+        static async Task<(long Frames, long Ticks)> CountAsync(string file)
+        {
+            for (var i = 0; ; i++)
+                try
+                {
+                    var parts = (await File.ReadAllTextAsync(file)).Split(' ');
+                    return (long.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture), long.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture));
+                }
+                catch (Exception e) when (i < 50 && e is IOException or UnauthorizedAccessException)
+                {
+                    await Task.Delay(20); // O arquivo estava sendo trocado.
+                }
         }
     }
 
@@ -199,7 +381,7 @@ internal sealed partial class SelfTest
         PanelModel.Show(services.Performance.Latest!);
         Panel.UpdateLayout();
         Expect(PanelModel.NeedsCpuSensor && Panel.FindName("ActivateCpu") is FrameworkElement { IsVisible: true }, "O painel não ofereceu a temperatura do processador.");
-        Expect(Panel.ActualHeight is > 95 and < 125, $"Oferecer a temperatura mudou o tamanho do painel: {Panel.ActualHeight:0}.");
+        Expect(Panel.ActualHeight is > 40 and < 52, $"Oferecer a temperatura mudou o tamanho do painel: {Panel.ActualHeight:0}.");
         CapturePanel("painel-10-ver-temperatura");
         PanelModel.ActivateCpuCommand.Execute(null);
         await Task.Delay(600);

@@ -45,11 +45,13 @@ public sealed partial class TemperatureReadout : ObservableObject
 
 public sealed partial class OverlayViewModel(AppServices services, OverlayController controller) : ObservableObject, IDisposable
 {
+    private const string DesktopName = "Desktop";
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private bool _disposed;
 
     [ObservableProperty] private string _fps = "—";
-    [ObservableProperty] private string _fpsDetail = "sem jogo";
+    [ObservableProperty] private string _fpsDetail = DesktopName;
+    [ObservableProperty] private string _low = "";
     [ObservableProperty] private string _fpsTip = "";
     [ObservableProperty] private bool _needsPermission;
     [ObservableProperty] private bool _needsCpuSensor;
@@ -58,7 +60,6 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
     [ObservableProperty] private string _memory = "—";
     [ObservableProperty] private string _memoryDetail = "";
     [ObservableProperty] private bool _isBoosting;
-    [ObservableProperty] private string _status = "Nenhum jogo aberto";
     [ObservableProperty] private string _extras = "";
     [ObservableProperty] private bool _isExpanded;
     [ObservableProperty] private bool _isMinimized = services.Settings.Current.Overlay.IsMinimized;
@@ -78,6 +79,7 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
         services.Performance.Updated += OnUpdated;
         services.Settings.Changed += OnSettings;
         services.Performance.AddViewer();
+        services.Performance.ShowDesktop(true);
         if (services.Performance.Latest is { } latest) Show(latest);
     }
 
@@ -87,6 +89,7 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
         _disposed = true;
         services.Performance.Updated -= OnUpdated;
         services.Settings.Changed -= OnSettings;
+        services.Performance.ShowDesktop(false);
         services.Performance.RemoveViewer();
     }
 
@@ -125,7 +128,8 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
     {
         var s = state.Sample;
         var options = services.Settings.Current.Overlay;
-        (Fps, FpsDetail, FpsTip) = DescribeFrames(state);
+        (Fps, FpsDetail, FpsTip) = DescribePanel(state);
+        Low = state.Activity is not null && state.Frames.Low1 is { } low ? $"1% low {low:0}" : "";
         NeedsPermission = state.Access == FpsAccess.NeedsPermission;
         Cpu = Percent(s.CpuPercent);
         Gpu = Percent(s.GpuPercent);
@@ -135,9 +139,20 @@ public sealed partial class OverlayViewModel(AppServices services, OverlayContro
         NeedsCpuSensor = state.Cpu.Current is null && services.CpuSensor.State is (CpuSensorState.Off or CpuSensorState.Declined);
         GpuTemperature.Set(state.Gpu, "A placa de vídeo não informou a temperatura.", IsExpanded);
         IsBoosting = state.Activity is not null;
-        Status = state.Activity is { } game ? $"{game.Name}: análises do T9Boost suspensas" : "Nenhum jogo aberto";
         Extras = DescribeExtras(options, state, services.FanBoost.Status);
-        if (IsExpanded) Drives = [.. s.Drives.Select(d => new DriveRow(d.Name, TemperatureReadout.Degrees(d.Celsius), TemperatureReadout.TintOf(Thermals.Classify(d))))];
+        if (!IsExpanded) return;
+        DriveRow[] drives = [.. s.Drives.Select(d => new DriveRow(d.Name, TemperatureReadout.Degrees(d.Celsius), TemperatureReadout.TintOf(Thermals.Classify(d))))];
+        if (!Drives.SequenceEqual(drives)) Drives = drives;
+    }
+
+    /// <summary>Com um jogo, só os quadros dele. Sem jogo, os do Windows. Nunca um no lugar do outro.</summary>
+    internal static (string Value, string Detail, string Tip) DescribePanel(PerformanceState state)
+    {
+        var frames = DescribeFrames(state);
+        if (state.Access != FpsAccess.Ready) return frames;
+        if (state.Activity is { } game) return (frames.Value, game.Name, $"{game.Name}. {(state.Frames.Low1 is { } low ? $"1% low: {low:0}. " : "")}{(state.Frames.Current is null ? frames.Tip + " " : "")}As análises do T9Boost ficam suspensas durante o jogo.");
+        return (state.DesktopFps is { } fps ? $"{fps:0}" : "—", DesktopName, state.DesktopFps is null ? "Medindo os quadros do Windows."
+            : "Quadros por segundo que o Windows apresenta no monitor mais ativo. Com a tela parada o número cai, porque não há nada novo para desenhar. Não é a frequência do monitor.");
     }
 
     /// <summary>Sem captura não existe número: o motivo aparece no lugar.</summary>

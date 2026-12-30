@@ -7,6 +7,7 @@ Janela comum do Windows, fora do processo do jogo. Não há injeção de DLL, le
 | Indicador | Origem | Exige |
 | --- | --- | --- |
 | FPS, 1% low e frametime | [PresentMon](https://github.com/GameTechDev/PresentMon) 2.3.1, da Intel, que lê eventos do próprio Windows (ETW) | Autorização única do Windows |
+| FPS do desktop, quando não há jogo | O mesmo PresentMon, apontado para o compositor do Windows (`dwm.exe`) | A mesma autorização |
 | CPU, GPU e memória | Monitoramento que o T9Boost já tinha (`LiveMonitor`) | Nada |
 | Temperatura da GPU | LibreHardwareMonitor, pela biblioteca do driver de vídeo | Nada |
 | Limite e redução por temperatura da GPU | NVML, da NVIDIA | Placa NVIDIA |
@@ -23,6 +24,17 @@ Um valor que não pode ser lido aparece como `N/D` ou `—`, com o motivo ao pas
 - **0,1% low**, no histórico: o mesmo cálculo sobre a partida toda. Precisa de 2.000 quadros.
 - **Pico de frametime**: quadro de 10 ms ou mais que levou mais de 2,5 vezes o ritmo do momento.
 - Pausas acima de um segundo são carregamento ou jogo minimizado e não contam.
+
+### FPS do desktop
+
+Sem jogo aberto, o painel mostra quantos quadros por segundo o Windows está apresentando, contados nos eventos do compositor dele.
+
+- **É uma fonte separada.** Tem a própria sessão de eventos, `T9Boost-Desktop`, e o próprio cálculo. O coletor, o cálculo e o reconhecimento dos jogos não mudaram.
+- **Nunca se mistura com o do jogo.** Quando um jogo é reconhecido, a medição do desktop para, e só vale a dele, mesmo minimizado. Quando ele fecha, a do desktop recomeça do zero.
+- **Tela parada mostra um número baixo.** O Windows só desenha quando algo muda. Alguns quadros por segundo, ou zero, com tudo parado é o correto; o número sobe ao mover janelas, rolar páginas ou ver vídeos.
+- **Não é a frequência do monitor.** Com mais de um, vale o mais ativo, sem somar.
+- **Janela de dois segundos**, para o número não oscilar. Sem um segundo medido, aparece `—`.
+- **Só enquanto é visto.** Existe apenas com o painel aberto, sem jogo e com a permissão. Não entra no histórico de partidas.
 
 ## Permissão para medir FPS
 
@@ -85,7 +97,7 @@ O FACEIT [recusava versões anteriores à 2.1.0](https://github.com/namazso/Pawn
 
 ## Cores térmicas
 
-A cor depende da distância até o limite **do seu modelo**, nunca de uma temperatura fixa. O nível do termômetro muda junto, para a cor não ser a única indicação.
+A cor depende da distância até o limite **do seu modelo**, nunca de uma temperatura fixa. O número está sempre ao lado, para a cor não ser a única indicação.
 
 | Situação | Distância até o limite |
 | --- | --- |
@@ -119,6 +131,8 @@ A medição começa pelo modo leve, que cobre DirectX. Sem quadros em 8 segundos
 
 ## Aparência
 
+Uma faixa só: logotipo, FPS, CPU, GPU e RAM. Cada coluna tem largura fixa e algarismos de largura igual, para nada se mexer quando os valores mudam. Os botões de fechar, minimizar e expandir aparecem com o mouse por cima, em um lugar reservado. Minimizado, ficam o FPS e as duas temperaturas. O 1% low aparece ao passar o mouse no FPS e nos detalhes.
+
 Com o Windows Glass ligado, o fundo do painel é o da barra de tarefas, sem ajuste separado, e a opacidade das configurações do painel espera. Regras em [WINDOWS-GLASS.md](WINDOWS-GLASS.md#painel-flutuante).
 
 ## Abrir junto com o Windows
@@ -132,6 +146,7 @@ Ligado por padrão em **Configurações > Painel flutuante > Abrir junto com o W
 ## Limitações
 
 - **Tela cheia exclusiva**: o Windows não mostra outras janelas por cima. Use janela ou janela sem bordas. O T9Boost não tenta contornar isso; a partida continua sendo registrada.
+- **FPS do desktop**: programas em tela cheia que o Windows apresenta direto no monitor, sem passar pelo compositor, não entram na conta.
 - Placas AMD e Intel mostram a temperatura sem cor, por não informarem um limite.
 - Com a passagem de cliques ligada, feche o painel pelo atalho, pela bandeja ou pelas Configurações.
 

@@ -12,20 +12,24 @@
             <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="Themes/Dark.xaml" /></ResourceDictionary.MergedDictionaries>
             <Style x:Key="PanelButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
                 <Setter Property="Focusable" Value="False" />
-                <Setter Property="FontSize" Value="9" />
+                <Setter Property="FontSize" Value="8" />
                 <Setter Property="Padding" Value="0" />
-                <Setter Property="Width" Value="22" />
-                <Setter Property="Height" Value="18" />
-                <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+                <Setter Property="Width" Value="20" />
+                <Setter Property="Height" Value="14" />
             </Style>
-            <Style x:Key="Label" TargetType="TextBlock"><Setter Property="FontSize" Value="10" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="{DynamicResource Faint}" /><Setter Property="HorizontalAlignment" Value="Center" /></Style>
-            <Style x:Key="Value" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource DisplayFont}" /><Setter Property="FontSize" Value="22" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="HorizontalAlignment" Value="Center" /><Setter Property="LineHeight" Value="27" /><Setter Property="LineStackingStrategy" Value="BlockLineHeight" /></Style>
-            <Style x:Key="Detail" TargetType="TextBlock"><Setter Property="FontSize" Value="11" /><Setter Property="Foreground" Value="{DynamicResource Muted}" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+            <!-- Algarismos de largura igual e colunas fixas: nada se mexe quando um valor muda. -->
+            <Style x:Key="Value" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource DisplayFont}" /><Setter Property="FontSize" Value="15" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="Typography.NumeralAlignment" Value="Tabular" /><Setter Property="Typography.NumeralStyle" Value="Lining" /></Style>
+            <Style x:Key="Detail" TargetType="TextBlock"><Setter Property="FontSize" Value="11" /><Setter Property="Foreground" Value="{DynamicResource Muted}" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Typography.NumeralAlignment" Value="Tabular" /></Style>
+            <Style x:Key="Name" TargetType="Run"><Setter Property="FontFamily" Value="{StaticResource UiFont}" /><Setter Property="FontSize" Value="10" /><Setter Property="Foreground" Value="{DynamicResource Muted}" /></Style>
+            <Style x:Key="Label" TargetType="TextBlock"><Setter Property="FontSize" Value="10" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="{DynamicResource Faint}" /></Style>
+            <Style x:Key="Link" TargetType="Button">
+                <Setter Property="Focusable" Value="False" /><Setter Property="Cursor" Value="Hand" /><Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border Background="Transparent"><TextBlock Style="{StaticResource Detail}" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Text="{TemplateBinding Content}" /></Border></ControlTemplate></Setter.Value></Setter>
+            </Style>
             <DataTemplate x:Key="Temperature">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Background="Transparent" ToolTip="{Binding Tip}">
-                    <c:Thermometer Width="8" Height="13" Margin="0,0,4,0" Level="{Binding Level}" c:Tint.Mercury="{Binding Tint}" />
-                    <TextBlock Style="{StaticResource Detail}" FontSize="12" FontWeight="SemiBold" c:Tint.Foreground="{Binding Tint}" Text="{Binding Text}" />
-                    <TextBlock FontFamily="{StaticResource IconFont}" FontSize="10" Margin="4,1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Bad}" Text="&#xE7BA;" Visibility="{Binding IsThrottling, Converter={StaticResource Show}}" />
+                <StackPanel Orientation="Horizontal" Background="Transparent" ToolTip="{Binding Tip}">
+                    <TextBlock Style="{StaticResource Detail}" FontWeight="SemiBold" c:Tint.Foreground="{Binding Tint}" Text="{Binding Text}" />
+                    <TextBlock FontFamily="{StaticResource IconFont}" FontSize="9" Margin="3,1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Bad}" Text="&#xE7BA;" Visibility="{Binding IsThrottling, Converter={StaticResource Show}}" />
                 </StackPanel>
             </DataTemplate>
             <DataTemplate x:Key="History">
@@ -39,61 +43,59 @@
     <Grid x:Name="Root">
         <Grid.LayoutTransform><ScaleTransform x:Name="Zoom" /></Grid.LayoutTransform>
         <Border x:Name="Backdrop" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource BorderStrong}" BorderThickness="1" CornerRadius="14" />
-        <StackPanel Margin="12,7,8,9">
-            <DockPanel Height="20">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <StackPanel>
+            <DockPanel x:Name="Strip" Height="46" HorizontalAlignment="Left">
+                <Image x:Name="Logo" Source="/Assets/logo.png" Width="22" Height="22" Margin="10,0,0,0" RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding ShowLogo, Converter={StaticResource Show}}" AutomationProperties.Name="T9Boost" />
+                <StackPanel x:Name="Controls" DockPanel.Dock="Right" Width="20" Margin="0,0,3,0" VerticalAlignment="Center" Opacity="0">
+                    <Button Style="{StaticResource PanelButton}" Command="{Binding CloseCommand}" Content="&#xE8BB;" ToolTip="Fechar o painel" AutomationProperties.Name="Fechar" />
+                    <Button Style="{StaticResource PanelButton}" Command="{Binding ToggleMinimizedCommand}" Content="&#xE921;" ToolTip="Minimizar ou restaurar" AutomationProperties.Name="Minimizar" />
                     <Button Style="{StaticResource PanelButton}" Command="{Binding ToggleExpandedCommand}" ToolTip="Mais detalhes" AutomationProperties.Name="Mais detalhes">
                         <Button.Resources><Style TargetType="TextBlock"><Setter Property="Text" Value="&#xE70D;" /><Style.Triggers><DataTrigger Binding="{Binding IsExpanded}" Value="True"><Setter Property="Text" Value="&#xE70E;" /></DataTrigger><DataTrigger Binding="{Binding IsMinimized}" Value="True"><Setter Property="Text" Value="&#xE70D;" /></DataTrigger></Style.Triggers></Style></Button.Resources>
                         <TextBlock />
                     </Button>
-                    <Button Style="{StaticResource PanelButton}" Command="{Binding ToggleMinimizedCommand}" Content="&#xE921;" ToolTip="Minimizar ou restaurar" AutomationProperties.Name="Minimizar" />
-                    <Button Style="{StaticResource PanelButton}" Command="{Binding CloseCommand}" Content="&#xE8BB;" ToolTip="Fechar o painel" AutomationProperties.Name="Fechar" />
                 </StackPanel>
-                <Image x:Name="Logo" Source="/Assets/logo.png" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding ShowLogo, Converter={StaticResource Show}}" AutomationProperties.Name="T9Boost" />
-                <Border Background="Transparent" Padding="8,0" ToolTip="{Binding Status}">
-                    <Ellipse x:Name="Pulse" Width="7" Height="7" HorizontalAlignment="Left">
-                        <Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Fill" Value="{DynamicResource BorderStrong}" /><Style.Triggers><DataTrigger Binding="{Binding IsBoosting}" Value="True"><Setter Property="Fill" Value="{DynamicResource Good}" /></DataTrigger></Style.Triggers></Style></Ellipse.Style>
-                    </Ellipse>
-                </Border>
+                <StackPanel Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <StackPanel x:Name="FpsColumn" Width="86" Background="Transparent" ToolTip="{Binding FpsTip}">
+                        <TextBlock Style="{StaticResource Value}"><Run Style="{StaticResource Name}" Text="FPS" /><Run Text=" " /><Run Text="{Binding Fps, Mode=OneWay}" /></TextBlock>
+                        <TextBlock Style="{StaticResource Detail}" Margin="0,0,8,0" TextTrimming="CharacterEllipsis" Text="{Binding FpsDetail}" Visibility="{Binding NeedsPermission, Converter={StaticResource Show}, ConverterParameter=not}" />
+                        <Button x:Name="Authorize" Style="{StaticResource Link}" Content="autorizar" Command="{Binding AuthorizeCommand}" AutomationProperties.Name="Autorizar a medição de FPS" Visibility="{Binding NeedsPermission, Converter={StaticResource Show}}" />
+                    </StackPanel>
+                    <StackPanel x:Name="CpuColumn" Width="70" Visibility="{Binding IsMinimized, Converter={StaticResource Show}, ConverterParameter=not}">
+                        <TextBlock Style="{StaticResource Value}"><Run Style="{StaticResource Name}" Text="CPU" /><Run Text=" " /><Run Text="{Binding Cpu, Mode=OneWay}" /></TextBlock>
+                        <Border Visibility="{Binding NeedsCpuSensor, Converter={StaticResource Show}, ConverterParameter=not}"><ContentPresenter Content="{Binding CpuTemperature}" ContentTemplate="{StaticResource Temperature}" /></Border>
+                        <Button x:Name="ActivateCpu" Style="{StaticResource Link}" Content="ver °C" Command="{Binding ActivateCpuCommand}" ToolTip="{Binding CpuTemperature.Tip}" AutomationProperties.Name="Mostrar a temperatura do processador" Visibility="{Binding NeedsCpuSensor, Converter={StaticResource Show}}" />
+                    </StackPanel>
+                    <StackPanel x:Name="GpuColumn" Width="70" Visibility="{Binding IsMinimized, Converter={StaticResource Show}, ConverterParameter=not}">
+                        <TextBlock Style="{StaticResource Value}"><Run Style="{StaticResource Name}" Text="GPU" /><Run Text=" " /><Run Text="{Binding Gpu, Mode=OneWay}" /></TextBlock>
+                        <ContentPresenter Content="{Binding GpuTemperature}" ContentTemplate="{StaticResource Temperature}" />
+                    </StackPanel>
+                    <StackPanel x:Name="RamColumn" Width="68" Visibility="{Binding IsMinimized, Converter={StaticResource Show}, ConverterParameter=not}">
+                        <TextBlock Style="{StaticResource Value}"><Run Style="{StaticResource Name}" Text="RAM" /><Run Text=" " /><Run Text="{Binding Memory, Mode=OneWay}" /></TextBlock>
+                        <TextBlock Style="{StaticResource Detail}" Text="{Binding MemoryDetail}" />
+                    </StackPanel>
+                    <!-- Minimizado: só o FPS e as temperaturas, na mesma altura. -->
+                    <StackPanel Width="52" Visibility="{Binding IsMinimized, Converter={StaticResource Show}}">
+                        <TextBlock Style="{StaticResource Label}" Margin="0,0,0,2" Text="CPU" /><ContentPresenter Content="{Binding CpuTemperature}" ContentTemplate="{StaticResource Temperature}" />
+                    </StackPanel>
+                    <StackPanel Width="50" Visibility="{Binding IsMinimized, Converter={StaticResource Show}}">
+                        <TextBlock Style="{StaticResource Label}" Margin="0,0,0,2" Text="GPU" /><ContentPresenter Content="{Binding GpuTemperature}" ContentTemplate="{StaticResource Temperature}" />
+                    </StackPanel>
+                </StackPanel>
             </DockPanel>
             <StackPanel Visibility="{Binding IsMinimized, Converter={StaticResource Show}, ConverterParameter=not}">
-                <UniformGrid Columns="4" Width="328" Margin="0,5,4,0">
-                    <StackPanel Background="Transparent" ToolTip="{Binding FpsTip}">
-                        <TextBlock Style="{StaticResource Label}" Text="FPS" /><TextBlock Style="{StaticResource Value}" Foreground="{DynamicResource Accent}" Text="{Binding Fps}" /><TextBlock Style="{StaticResource Detail}" HorizontalAlignment="Center" Text="{Binding FpsDetail}" Visibility="{Binding NeedsPermission, Converter={StaticResource Show}, ConverterParameter=not}" />
-                        <Button x:Name="Authorize" Command="{Binding AuthorizeCommand}" Focusable="False" Cursor="Hand" HorizontalAlignment="Center" AutomationProperties.Name="Autorizar a medição de FPS" Visibility="{Binding NeedsPermission, Converter={StaticResource Show}}">
-                            <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="6,0"><TextBlock Style="{StaticResource Detail}" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" TextDecorations="Underline" Text="autorizar" /></Border></ControlTemplate></Button.Template>
-                        </Button>
-                    </StackPanel>
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource Label}" Text="CPU" /><TextBlock Style="{StaticResource Value}" Text="{Binding Cpu}" /><Border Visibility="{Binding NeedsCpuSensor, Converter={StaticResource Show}, ConverterParameter=not}"><ContentPresenter Content="{Binding CpuTemperature}" ContentTemplate="{StaticResource Temperature}" /></Border>
-                        <Button x:Name="ActivateCpu" Command="{Binding ActivateCpuCommand}" Focusable="False" Cursor="Hand" HorizontalAlignment="Center" ToolTip="{Binding CpuTemperature.Tip}" AutomationProperties.Name="Mostrar a temperatura do processador" Visibility="{Binding NeedsCpuSensor, Converter={StaticResource Show}}">
-                            <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="6,0"><TextBlock Style="{StaticResource Detail}" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" TextDecorations="Underline" Text="ver °C" /></Border></ControlTemplate></Button.Template>
-                        </Button>
-                    </StackPanel>
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource Label}" Text="GPU" /><TextBlock Style="{StaticResource Value}" Text="{Binding Gpu}" /><ContentPresenter Content="{Binding GpuTemperature}" ContentTemplate="{StaticResource Temperature}" />
-                    </StackPanel>
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource Label}" Text="RAM" /><TextBlock Style="{StaticResource Value}" Text="{Binding Memory}" /><TextBlock Style="{StaticResource Detail}" HorizontalAlignment="Center" Text="{Binding MemoryDetail}" />
-                    </StackPanel>
-                </UniformGrid>
-                <TextBlock Style="{StaticResource Detail}" FontSize="10.5" HorizontalAlignment="Center" Margin="0,6,4,0" Text="{Binding Extras}" Visibility="{Binding Extras, Converter={StaticResource Show}}" />
-                <StackPanel Margin="4,9,8,2" Visibility="{Binding IsExpanded, Converter={StaticResource Show}}">
+                <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Margin" Value="12,0,12,10" /><Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Extras}" Value="" /><Condition Binding="{Binding IsExpanded}" Value="False" /></MultiDataTrigger.Conditions><Setter Property="Margin" Value="0" /></MultiDataTrigger></Style.Triggers></Style></StackPanel.Style>
+                <TextBlock Style="{StaticResource Detail}" FontSize="10.5" MaxWidth="316" HorizontalAlignment="Left" TextWrapping="Wrap" Text="{Binding Extras}" Visibility="{Binding Extras, Converter={StaticResource Show}}" />
+                <StackPanel Margin="0,7,0,0" Visibility="{Binding IsExpanded, Converter={StaticResource Show}}">
+                    <TextBlock Style="{StaticResource Detail}" FontWeight="SemiBold" Margin="0,0,0,7" ToolTip="Ritmo dos quadros mais lentos do último minuto. É o que mais se sente como travamento." Text="{Binding Low}" Visibility="{Binding Low, Converter={StaticResource Show}}" />
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <StackPanel><TextBlock Style="{StaticResource Label}" HorizontalAlignment="Left" Text="CPU nesta sessão" /><ContentPresenter Content="{Binding CpuTemperature}" ContentTemplate="{StaticResource History}" /></StackPanel>
-                        <StackPanel Grid.Column="2"><TextBlock Style="{StaticResource Label}" HorizontalAlignment="Left" Text="GPU nesta sessão" /><ContentPresenter Content="{Binding GpuTemperature}" ContentTemplate="{StaticResource History}" /></StackPanel>
+                        <StackPanel><TextBlock Style="{StaticResource Label}" Text="CPU nesta sessão" /><ContentPresenter Content="{Binding CpuTemperature}" ContentTemplate="{StaticResource History}" /></StackPanel>
+                        <StackPanel Grid.Column="2"><TextBlock Style="{StaticResource Label}" Text="GPU nesta sessão" /><ContentPresenter Content="{Binding GpuTemperature}" ContentTemplate="{StaticResource History}" /></StackPanel>
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Drives}" Focusable="False" Margin="0,7,0,0" MaxWidth="316">
                         <ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,1"><TextBlock DockPanel.Dock="Right" Style="{StaticResource Detail}" FontWeight="SemiBold" c:Tint.Foreground="{Binding Tint}" Text="{Binding Text}" /><TextBlock Style="{StaticResource Detail}" TextTrimming="CharacterEllipsis" Text="{Binding Name}" /></DockPanel></DataTemplate></ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
-            </StackPanel>
-            <!-- Minimizado: as temperaturas continuam à vista. -->
-            <StackPanel Orientation="Horizontal" Margin="0,5,4,0" Visibility="{Binding IsMinimized, Converter={StaticResource Show}}">
-                <TextBlock Style="{StaticResource Detail}" Margin="0,0,12,0"><Run Text="{Binding Fps, Mode=OneWay}" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" /><Run Text=" FPS" /></TextBlock>
-                <TextBlock Style="{StaticResource Detail}" Text="CPU" Margin="0,0,5,0" /><ContentPresenter Content="{Binding CpuTemperature}" ContentTemplate="{StaticResource Temperature}" />
-                <TextBlock Style="{StaticResource Detail}" Text="GPU" Margin="12,0,5,0" /><ContentPresenter Content="{Binding GpuTemperature}" ContentTemplate="{StaticResource Temperature}" />
             </StackPanel>
         </StackPanel>
     </Grid>

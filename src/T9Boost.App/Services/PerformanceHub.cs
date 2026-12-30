@@ -13,7 +13,11 @@ public sealed record SensorState(double? Current, double? Minimum, double? Avera
 }
 
 /// <summary>Retrato publicado a cada leitura. O painel e a página de desempenho mostram exatamente os mesmos números.</summary>
-public sealed record PerformanceState(LiveSample Sample, FrameSnapshot Frames, GameActivity? Activity, FpsAccess Access, SensorState Cpu, SensorState Gpu);
+public sealed record PerformanceState(LiveSample Sample, FrameSnapshot Frames, GameActivity? Activity, FpsAccess Access, SensorState Cpu, SensorState Gpu)
+{
+    /// <summary>Quadros do próprio Windows. Só existe sem jogo aberto e nunca entra em <see cref="Frames"/>.</summary>
+    public double? DesktopFps { get; init; }
+}
 
 public enum FpsAccess
 {
@@ -36,6 +40,7 @@ public sealed class PerformanceHub : IDisposable
     private readonly SettingsStore _settings;
     private readonly ActivityGuard _guard;
     private readonly GameMonitor _games;
+    private readonly DesktopMonitor _desktop;
     private readonly CpuSensorSession _cpuSensor;
     private readonly FrameCapture _capture;
     private readonly ElevatedFrameSession _frames;
@@ -43,6 +48,7 @@ public sealed class PerformanceHub : IDisposable
     private readonly ThermalAlert _cpuAlert = new(), _gpuAlert = new();
     private ThermalHistory _cpu = new(), _gpu = new();
     private int _viewers;
+    private volatile bool _showsDesktop;
     private readonly Dictionary<object, TimeSpan> _paces = [];
     private TimeSpan? _widgets;
     private bool _attached;
@@ -51,7 +57,11 @@ public sealed class PerformanceHub : IDisposable
     public PerformanceHub(LiveFeed feed, SettingsStore settings, ActivityGuard guard, FrameCapture capture, ElevatedFrameSession frames, GameSessionStore sessions, CpuSensorSession cpuSensor)
     {
         (_feed, _settings, _guard, _capture, _frames, _cpuSensor) = (feed, settings, guard, capture, frames, cpuSensor);
-        _games = new GameMonitor(() => capture.Access == CaptureAccess.Allowed ? capture : frames.State == FrameSessionState.Running ? frames : null, sessions) { Candidates = () => guard.Candidates };
+        _games = new GameMonitor(Source, sessions) { Candidates = () => guard.Candidates };
+        _desktop = new(Source);
+
+        IFrameSource? Source() => capture.Access == CaptureAccess.Allowed ? capture : frames.State == FrameSessionState.Running ? frames : null;
+
         frames.Changed += OnFrames;
         guard.ActivityChanged += OnActivity;
         settings.Changed += OnSettings;
@@ -76,6 +86,16 @@ public sealed class PerformanceHub : IDisposable
         lock (_gate) _viewers--;
         Attach();
     }
+
+    /// <summary>O painel flutuante está aberto e mostra o FPS do desktop quando não há jogo.</summary>
+    public void ShowDesktop(bool shown)
+    {
+        _showsDesktop = shown;
+        FollowDesktop();
+    }
+
+    /// <summary>Com um jogo reconhecido, a medição do desktop para: vale só a do jogo.</summary>
+    private void FollowDesktop() => _desktop.Set(_showsDesktop && _guard.Activity is null);
 
     /// <summary>
     /// Ritmo pedido por quem mostra poucas leituras, como os widgets; nulo quando nada disso está à vista. Vale o mais
@@ -137,7 +157,7 @@ public sealed class PerformanceHub : IDisposable
         if (_cpuAlert.Update(sample.CpuTemperature, cpuLevel, options.Alerts, options.CpuAlertCelsius)) Alerted?.Invoke($"Processador a {sample.CpuTemperature:0} °C. Confira a ventilação do gabinete e do cooler.");
         if (_gpuAlert.Update(sample.GpuTemperature, gpuLevel, options.Alerts, options.GpuAlertCelsius)) Alerted?.Invoke($"Placa de vídeo a {sample.GpuTemperature:0} °C. Confira a ventilação do gabinete.");
         return Latest = new(sample, activity is null ? FrameSnapshot.Empty : _games.Frames, activity, FpsAccess,
-            State(_cpu, cpuLevel, sample.CpuLimit, sample.CpuThrottling, _cpuAlert), State(_gpu, gpuLevel, sample.GpuLimit, sample.GpuThrottling, _gpuAlert));
+            State(_cpu, cpuLevel, sample.CpuLimit, sample.CpuThrottling, _cpuAlert), State(_gpu, gpuLevel, sample.GpuLimit, sample.GpuThrottling, _gpuAlert)) { DesktopFps = activity is null && _guard.Activity is null ? _desktop.Fps : null };
     }
 
     public void Dispose()
@@ -145,7 +165,9 @@ public sealed class PerformanceHub : IDisposable
         _guard.ActivityChanged -= OnActivity;
         _settings.Changed -= OnSettings;
         _frames.Changed -= OnFrames;
+        _desktop.Set(false); // Os dois fecham ao mesmo tempo.
         _games.Dispose();
+        _desktop.Dispose();
         _frames.Dispose();
         _cpuSensor.Dispose();
     }
@@ -159,12 +181,14 @@ public sealed class PerformanceHub : IDisposable
     {
         _capture.Refresh();
         if (_frames.State == FrameSessionState.Running) _games.Restart(); // Autorizado com o jogo aberto: mede na hora.
+        _desktop.Restart();
         // A resposta ao aviso aparece no painel sem esperar a próxima leitura.
         if (Latest is { } latest) Updated?.Invoke(Latest = latest with { Access = FpsAccess });
     }
 
     private void OnActivity(GameActivity? activity)
     {
+        FollowDesktop();
         var wanted = IsRecording ? activity : null;
         if (wanted is not null && wanted.Name != _games.Activity?.Name) (_cpu, _gpu) = (new(), new()); // Cada partida tem as próprias mínimas e máximas.
         _games.Update(wanted);

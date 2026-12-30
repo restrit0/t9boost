@@ -19,7 +19,7 @@ Mudanças pequenas testam a parte alterada e o que depende dela; mudanças crít
 | Rede e atualização | Assinatura de um release real aceita; falsificações, redirecionamentos e quedas recusados | `T9Boost.Core.Tests` |
 | Processo administrativo | Resultados pelo canal; argumentos desconhecidos recusados | `T9Boost.Windows.Tests` |
 | Jogos | Reconhecimento pela escolha do usuário, pela lista do Windows e pela tela inteira; um processo com nome de jogo pausa as análises; ao fechar, elas voltam | `T9Boost.Windows.Tests` |
-| Medição de FPS | Um programa Direct3D com ritmo conhecido é medido pelo PresentMon e registrado como partida; um usuário comum só mede com a permissão do grupo; autorizar com o jogo aberto mede na hora | `T9Boost.Windows.Tests` e `tests/instalador` |
+| Medição de FPS | Um programa Direct3D com ritmo conhecido é medido pelo PresentMon e registrado como partida; um usuário comum só mede com a permissão do grupo; autorizar com o jogo aberto mede na hora. FPS do desktop: parado, com uma janela se movendo, por usuário comum e na troca de ida e volta com um programa no papel do jogo, também minimizado | `T9Boost.Windows.Tests` e `tests/instalador` |
 | Cálculos de desempenho | FPS, percentis, picos, limites térmicos por modelo, alertas, posição com vários monitores e escalas | `T9Boost.Core.Tests` |
 | CPU Boost | Regras com falha em cada etapa, valor ignorado pelo Windows e queda no meio; plano de energia real criado, ativado, lido, restaurado e apagado; cálculo de teste sem erros; perfis, benchmark, cancelamento e T9Recovery na interface | `T9Boost.Core.Tests`, `T9Boost.Windows.Tests` e autoteste do aplicativo |
 | Fan Boost | Motor com controlador simulado: curvas, proteção, recusa, falhas de leitura, devolução e suspensão; processo administrativo e vigia por um canal real; recusa em máquina sem ventoinhas; página, editor de curvas e cancelamento na interface. O controlador simulado existe só nos testes | `T9Boost.Core.Tests`, `T9Boost.Windows.Tests` e autoteste do aplicativo |
@@ -66,6 +66,8 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Painel com o vidro da barra: aparência em cada modo, leitura sobre o seu papel de parede e custo do desfoque na placa de vídeo, com e sem jogo
 - [ ] Temperatura do processador depois de reiniciar o PC de verdade, com o aviso do Windows ligado: aparece sozinha e sem perguntar
 - [ ] Painel aparecendo sozinho depois de ligar o PC de verdade
+- [ ] FPS do desktop com placa de vídeo real, a 180 Hz e com monitores de frequências diferentes
+- [ ] Troca entre o FPS do desktop e o do CS2: abrir, minimizar, restaurar e fechar o jogo de verdade
 - [ ] Painel em mais de um monitor e nas escalas de 125%, 150% e 200%
 - [ ] Botão **autorizar** com o aviso do Windows, FPS na hora e, depois de reiniciar, sem perguntar
 - [ ] FPS em um jogo Vulkan e em um OpenGL
