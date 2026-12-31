@@ -17,6 +17,12 @@ internal static partial class Program
             return;
         }
 
+        if (arguments is ["limitado", var limit, ..])
+        {
+            Limited(limit, onlyAtStart: arguments.Contains("abertura"));
+            return;
+        }
+
         var video = File.ReadAllText(arguments[0]);
         var milliseconds = 20 + (Value("setting.shaderquality") == 0 ? -8 : 0) + (Value("setting.videocfg_shadow_quality") < 3 ? 12 : 0);
         _ = TimeBeginPeriod(1);
@@ -37,6 +43,45 @@ internal static partial class Program
             Thread.Sleep(100);
             File.WriteAllText(count + ".novo", $"{game.Frames} {System.Diagnostics.Stopwatch.GetTimestamp()}");
             File.Move(count + ".novo", count, overwrite: true);
+        }
+    }
+
+    /// <summary>
+    /// Como um jogo com a placa cheia: 100 FPS com uma engasgada a cada 20 quadros. Um limite menor, lido de um arquivo, deixa os quadros
+    /// regulares. O ritmo certo é sempre conhecido.
+    /// </summary>
+    /// <param name="onlyAtStart">O limite só é lido ao abrir, como em um driver que não o troca durante o jogo.</param>
+    private static void Limited(string file, bool onlyAtStart)
+    {
+        const double natural = 10;
+        var limit = Read(file, 0);
+        var (due, asked, frame) = (0.0, 0L, 0);
+        _ = TimeBeginPeriod(1);
+        _ = new SyntheticGame(() =>
+        {
+            var held = Volatile.Read(ref limit) is > 0 and < 100 and var fps ? 1000.0 / fps : 0;
+            due += held > 0 ? held : frame++ % 20 == 0 ? natural * 3 : natural * 17 / 19;
+            var wait = (int)((long)due - asked);
+            asked += wait;
+            return wait;
+        }, CancellationToken.None);
+        while (true)
+        {
+            Thread.Sleep(100);
+            if (!onlyAtStart) Volatile.Write(ref limit, Read(file, limit));
+        }
+    }
+
+    /// <summary>Durante a gravação o arquivo pode estar em uso: vale o que já se sabia.</summary>
+    private static int Read(string file, int known)
+    {
+        try
+        {
+            return int.TryParse(File.ReadAllText(file), System.Globalization.CultureInfo.InvariantCulture, out var fps) ? fps : known;
+        }
+        catch (IOException)
+        {
+            return known;
         }
     }
 

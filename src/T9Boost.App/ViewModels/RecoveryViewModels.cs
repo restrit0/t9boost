@@ -166,6 +166,7 @@ public sealed record ChangeRow(SettingChange Change)
         ChangeKind.SensorTask => "Leitor de temperatura: abre como administrador sem o aviso do Windows",
         ChangeKind.Power => $"CPU Boost: {Change.Name}",
         ChangeKind.Cs2 => $"CS2 Boost: {Change.Name}",
+        ChangeKind.Gpu => $"GPU Boost: {Change.Name}. Antes: {Core.GpuBoost.GpuLimitManager.OriginalOf(Change).Describe()}",
         ChangeKind.Cursor => $"Cursor do mouse: {Change.Name}",
         ChangeKind.Icons => $"Ícones do Windows: {Change.Name}",
         ChangeKind.Fans => "Fan Boost: ventoinhas sob controle do T9Boost",
@@ -234,6 +235,13 @@ public sealed partial class RecoveryViewModel(AppServices services, IUserInterfa
         if (change.Kind == ChangeKind.Cs2)
         {
             await RunAsync("Desfazendo o ajuste do CS2...", async _ => Cs2BoostViewModel.Report(await Services.Cs2Boost.RevertAsync(change), Ui));
+            Reload();
+            return;
+        }
+
+        if (change.Kind == ChangeKind.Gpu)
+        {
+            await RunAsync("Devolvendo o limite de FPS original...", async _ => GpuBoostViewModel.Report(await Services.GpuBoost.RestoreAsync(), Ui));
             Reload();
             return;
         }

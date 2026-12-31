@@ -26,6 +26,7 @@ Software nativo para Windows 11 que diagnostica o computador, limpa arquivos des
 | CPU Boost | Perfis de energia reversíveis, otimização com prova, benchmark, estabilidade, diagnóstico térmico e assistente de BIOS ([detalhes](docs/CPU-BOOST.md)) |
 | Fan Boost | Turbo Cooling, perfis e curvas para as ventoinhas da placa-mãe, com conferência, proteção térmica e devolução à BIOS ([detalhes](docs/FAN-BOOST.md)) |
 | CS2 Boost | Benchmark, teste A/B com decisão automática, perfis gráficos e cuidado com o segundo plano para o Counter-Strike 2 ([detalhes](docs/CS2-BOOST.md)) |
+| GPU Boost | Limite de FPS automático para o CS2 pelo driver da NVIDIA, com meta de uso da placa, calibração e diagnóstico de rede ([detalhes](docs/GPU-BOOST.md)) |
 | Memória RAM | Pressão real de memória e consumo por aplicativo, com fechamento gentil |
 | Hardware | Componentes, sensores disponíveis e SMART |
 | Glass & Dock | Barra de tarefas em seis modos, flutuante e ajustável, com a bandeja separada, e transparência no Explorador, no Menu Iniciar e nas notificações, suspensa durante jogos e reversível ([detalhes](docs/WINDOWS-GLASS.md)) |

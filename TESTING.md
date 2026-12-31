@@ -31,6 +31,7 @@ Mudanças pequenas testam a parte alterada e o que depende dela; mudanças crít
 | Widgets | Mouse e teclado reais: arrastar com ímã e com a mola medida quadro a quadro, bloquear, redimensionar e anotar; atrás dos programas, `Win+D`, parados quando cobertos, fechados durante um jogo, reinício do Explorador, 20 ciclos sem vazamento e consumo; leitura da previsão com respostas guardadas | autoteste do aplicativo e `T9Boost.Core.Tests` |
 | Menu Iniciar | No Windows 11 e no Windows Server, com teclado e mouse reais: os cinco menus abrem, pesquisam, fecham e trocam; o original volta quando escolhido, durante um jogo e com a interface travada; a abertura e o fechamento quadro a quadro; o alinhamento do Painel, arrastar, adicionar e remover fixados e jogos e o céu em quatro condições; `Win+D`, tecla presa e consumo escondido |
 | CS2 Boost | Detecção, edição do arquivo sem perder nada, fórmulas, decisão, gargalo e perfis; medição do PresentMon, também quando a detalhada não funciona, opções do Windows e prioridade gravadas e devolvidas; benchmark e testes A/B completos com um programa Direct3D no lugar do jogo: um ganho mantido, uma piora desfeita sozinha, queda no meio e volta idêntica do arquivo | `T9Boost.Core.Tests`, `T9Boost.Windows.Tests` e autoteste do aplicativo |
+| GPU Boost | Controle, calibração, veredito, rede e volta ao original com placa e driver de teste; formatos que a NVAPI confere, computador sem NVIDIA e contadores do Windows; ponta a ponta com um programa de teste que obedece, ignora ou só lê o limite ao abrir, falha do driver, queda e T9Recovery. Sem placa NVIDIA nem CS2 |
 | Ícones | Troca com um clique conferida pela imagem que o Windows entrega, restauração exata, lixeira que enche e esvazia, troca feita por fora, disco novo, recusa do Windows e desenhos em todos os tamanhos; pastas comuns e pessoais medidas na janela do Explorador, trocadas e devolvidas | autoteste do aplicativo, `tests/glass` e `T9Boost.Core.Tests` |
 | Zoom da barra | Ponteiro real sobre a barra: o ícone passa por cima de uma janela maximizada, a imagem para com o ponteiro parado, volta ao sair e não gasta processador, em quatro formas de barra e desligado | `tests/glass` |
 | Cursor | Os seis estilos aplicados e lidos de volta no Windows, tamanho gravado e aceito pelo Windows, importação, arquivo inválido, troca feita por fora e restauração exata pelo T9Recovery | autoteste do aplicativo e `T9Boost.Core.Tests` |
@@ -61,6 +62,14 @@ Não são considerados aprovados até serem conferidos.
 - [ ] Temperatura da CPU com o PawnIO e limites térmicos do seu processador e da sua placa
 - [ ] CPU Boost: perfil aplicado na sua conta comum, sem administrador; consumo, tensão, frequência efetiva e ventoinhas; efeito dos perfis na temperatura e no desempenho; interrupção por temperatura; teste de estabilidade longo; perfil mantido depois de reiniciar ([roteiro](docs/CPU-BOOST.md#conferir-no-seu-computador))
 - [ ] CS2 Boost com o Counter-Strike 2: detecção, benchmark comparado ao contador do jogo, configurações aceitas pelo jogo, ganho real de cada mudança, medição detalhada da placa de vídeo, proteção térmica e energia durante a partida ([roteiro](docs/CS2-BOOST.md#conferir-no-seu-computador))
+- [ ] GPU Boost com a placa NVIDIA e o Counter-Strike 2 ([detalhes](docs/GPU-BOOST.md)):
+  - [ ] **Testar neste PC** com o jogo fechado: o driver aceita, confirma e devolve o limite sem administrador
+  - [ ] O limite aparece no Painel da NVIDIA, no perfil do CS2, e some ao fechar o jogo
+  - [ ] O driver muda o limite com o jogo aberto, ou só na abertura
+  - [ ] Cena leve e cena pesada: o limite entra, segura e sobe, com o contador do jogo confirmando
+  - [ ] Calibração: FPS, 1% low, P99, resposta e perda antes e depois
+  - [ ] Reiniciar o PC e encerrar o T9Boost pelo Gerenciador de Tarefas com o limite aplicado
+  - [ ] Convivência com Reflex, G-Sync e uma partida em servidor com VAC
 - [ ] Fan Boost em uma placa-mãe real: leitura, controle, Turbo, curvas, devolução ao fechar, suspender e reiniciar, e vigia ([roteiro](docs/FAN-BOOST.md#conferir-no-seu-computador))
 - [ ] Painel sobre o CS2 em janela sem bordas, FPS comparado ao contador do jogo e impacto no FPS com e sem painel
 - [ ] Painel com o vidro da barra: aparência em cada modo, leitura sobre o seu papel de parede e custo do desfoque na placa de vídeo, com e sem jogo

@@ -94,6 +94,11 @@ public partial class App : Application
             if (_services.Guard.RunningGame is null && Window is not { IsActive: true }) _tray.Notify("CS2 Boost", message.Replace("CS2 Boost: ", "", StringComparison.Ordinal));
             Model.Notify(message);
         });
+        _services.GpuBoost.Announced += message => Dispatcher.BeginInvoke(() =>
+        {
+            if (Window is not { IsActive: true }) _tray.Notify("GPU Boost", message.Replace("GPU Boost: ", "", StringComparison.Ordinal));
+            Model.Notify(message);
+        });
         _services.Sessions.Changed += () => Dispatcher.BeginInvoke(() =>
         {
             if (_services.Guard.RunningGame is null && _services.Sessions.Recent(1) is [var last]) Model.Notify(SessionRow.Summarize(last));
@@ -264,6 +269,7 @@ public partial class App : Application
             await ExtendIconsAsync();
             foreach (var notice in await _services.CpuBoost.RecoverAsync()) Model.Notify(notice, NoticeKind.Warning);
             if (await _services.Cs2Boost.RecoverAsync() is { } cs2) Model.Notify(cs2, NoticeKind.Warning);
+            if (await _services.GpuBoost.RecoverAsync() is { } gpu) Model.Notify(gpu, NoticeKind.Warning);
             if (_services.FanBoost.Recover(DateTime.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64)) is { } fans) Model.Notify(fans, NoticeKind.Warning);
             await Task.Delay(TimeSpan.FromSeconds(20), _stop.Token);
             if (startupEnabled) Model.Notify("O painel flutuante agora abre junto com o Windows. Para mudar, use Configurações > Painel flutuante.");

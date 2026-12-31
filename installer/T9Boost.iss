@@ -75,6 +75,8 @@ Filename: "{app}\T9Boost.exe"; Parameters: "--restaurar-cursor"; Flags: runhidde
 Filename: "{app}\T9Boost.exe"; Parameters: "--restaurar-icones"; Flags: runhidden; RunOnceId: "Icones"
 ; Religa o plano de energia de antes do CPU Boost e apaga a cópia criada por ele.
 Filename: "{app}\T9Boost.exe"; Parameters: "--restaurar-energia"; Flags: runhidden; RunOnceId: "PlanoDeEnergia"
+; Devolve o limite de FPS do CS2 que estava no driver antes do GPU Boost.
+Filename: "{app}\T9Boost.exe"; Parameters: "--restaurar-gpu"; Flags: runhidden; RunOnceId: "LimiteDeFps"
 Filename: "{app}\T9Boost.exe"; Parameters: "--desativar-inicializacao"; Flags: runhidden; RunOnceId: "Inicializacao"
 
 [UninstallDelete]

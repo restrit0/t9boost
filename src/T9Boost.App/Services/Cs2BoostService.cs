@@ -522,6 +522,18 @@ public sealed class Cs2BoostService : IDisposable
 
     private static bool IsThermal(Cs2Capture capture) => capture.Problem?.Contains("limite térmico", StringComparison.Ordinal) == true;
 
+    /// <summary>Há uma medição em andamento: nada pode mudar o ritmo do jogo agora.</summary>
+    public bool IsMeasuring => _measuring.CurrentCount == 0;
+
+    /// <summary>Uma captura avulsa, com as mesmas regras das do benchmark.</summary>
+    /// <exception cref="InvalidOperationException">A captura não vale, com o motivo.</exception>
+    public async Task<Cs2Capture> MeasureOnceAsync(Cs2TestOptions options, string title, IProgress<TestProgress> progress, CancellationToken cancellation)
+    {
+        Cs2Capture? capture = null;
+        await ExclusiveAsync(async () => capture = await CaptureAsync(options, "GPU Boost", title, first: true, progress, cancellation).ConfigureAwait(false)).ConfigureAwait(false);
+        return capture!.Problem is { } problem ? throw new InvalidOperationException($"A medida não vale: {problem}") : capture;
+    }
+
     private async Task ExclusiveAsync(Func<Task> work)
     {
         if (!await _measuring.WaitAsync(0).ConfigureAwait(false)) throw new InvalidOperationException("Já há uma medição em andamento.");

@@ -119,6 +119,20 @@ public static partial class Program
             }
         }
 
+        if (args is ["--restaurar-gpu"])
+        {
+            // Do desinstalador: sem o T9Boost, ninguém ajustaria nem devolveria o limite de FPS do CS2.
+            try
+            {
+                GpuBoostService.RestoreForUninstall(AppPaths.Default);
+                return 0;
+            }
+            catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+            {
+                return 1;
+            }
+        }
+
         if (args is ["--autoteste-leitor", var folder, var part]) return SensorSelfTest.Run(folder, part);
         if (args is ["--remover-driver"])
         {

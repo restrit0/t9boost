@@ -69,6 +69,7 @@ public sealed record AppSettings
     public Cursors.CursorSettings Cursor { get; init; } = new();
     public StartMenu.StartMenuSettings StartMenu { get; init; } = new();
     public Cs2.Cs2Settings Cs2 { get; init; } = new();
+    public GpuBoost.GpuBoostSettings Gpu { get; init; } = new();
 
     /// <summary>Executáveis que o usuário marcou como jogo ou como "não é um jogo".</summary>
     public IReadOnlyList<string> AddedGames { get; init; } = [];

@@ -18,7 +18,7 @@
     { "arquivos": ["src/T9Boost.App/SelfTest.Magnet.cs"], "nivel": "intermediario", "areas": ["painel", "personalizacao"] },
     { "arquivos": ["src/T9Boost.App/SelfTest.Widgets.cs", "src/T9Boost.App/SelfTest.Cursors.cs", "src/T9Boost.App/SelfTest.Icons.cs"], "nivel": "intermediario", "areas": ["personalizacao"] },
     { "arquivos": ["src/T9Boost.App/SelfTest.CpuBoost.cs", "src/T9Boost.App/SelfTest.FanBoost.cs"], "nivel": "intermediario", "areas": ["cpu"] },
-    { "arquivos": ["src/T9Boost.App/SelfTest.Cs2Boost.cs"], "nivel": "intermediario", "areas": ["cs2"] },
+    { "arquivos": ["src/T9Boost.App/SelfTest.Cs2Boost.cs", "src/T9Boost.App/SelfTest.GpuBoost.cs"], "nivel": "intermediario", "areas": ["cs2"] },
     { "arquivos": ["src/T9Boost.App/SelfTest.Analysis.cs"], "nivel": "intermediario", "areas": ["paginas"] },
     { "arquivos": ["src/T9Boost.App/GlassSelfTest.Icons.cs"], "nivel": "intermediario", "areas": ["pastas"] },
     { "arquivos": ["src/T9Boost.App/GlassSelfTest.Zoom.cs"], "nivel": "intermediario", "areas": ["zoom"] },
@@ -30,7 +30,7 @@
     { "arquivos": ["src/T9Boost.App/Assets/Icones/*"], "nivel": "intermediario", "areas": ["personalizacao", "pastas"] },
 
     { "arquivos": ["src/T9Boost.App/Views/CpuBoost.xaml", "src/T9Boost.App/Views/FanBoost.xaml"], "nivel": "visual", "senao": "critico", "areas": ["cpu"] },
-    { "arquivos": ["src/T9Boost.App/Views/Cs2Boost.xaml"], "nivel": "visual", "senao": "critico", "areas": ["cs2"] },
+    { "arquivos": ["src/T9Boost.App/Views/Cs2Boost.xaml", "src/T9Boost.App/Views/GpuBoost.xaml"], "nivel": "visual", "senao": "critico", "areas": ["cs2"] },
     { "arquivos": ["src/T9Boost.App/Views/Personalization.xaml"], "nivel": "visual", "areas": ["personalizacao"] },
     { "arquivos": ["src/T9Boost.App/Views/Analysis.xaml", "src/T9Boost.App/Views/Files.xaml", "src/T9Boost.App/Views/Recovery.xaml", "src/T9Boost.App/Views/System.xaml"], "nivel": "visual", "senao": "critico", "areas": ["paginas"] },
     { "arquivos": ["src/T9Boost.App/Views/*.xaml"], "nivel": "visual", "areas": ["paginas"] },
@@ -51,7 +51,7 @@
     { "arquivos": ["src/T9Boost.App/ViewModels/PersonalizationViewModel.cs", "src/T9Boost.App/Controls/GlassPreview.cs"], "nivel": "visual", "areas": ["personalizacao"] },
 
     { "arquivos": ["src/T9Boost.App/ViewModels/CpuBoostViewModel.cs", "src/T9Boost.App/ViewModels/FanBoostViewModel.cs", "src/T9Boost.App/Controls/CurveEditor.cs"], "nivel": "visual", "senao": "critico", "areas": ["cpu"] },
-    { "arquivos": ["src/T9Boost.App/ViewModels/Cs2BoostViewModel.cs"], "nivel": "visual", "senao": "critico", "areas": ["cs2"] },
+    { "arquivos": ["src/T9Boost.App/ViewModels/Cs2BoostViewModel.cs", "src/T9Boost.App/ViewModels/GpuBoostViewModel.cs"], "nivel": "visual", "senao": "critico", "areas": ["cs2"] },
     { "arquivos": ["src/T9Boost.App/ViewModels/HomeViewModel.cs", "src/T9Boost.App/ViewModels/HardwareViewModel.cs", "src/T9Boost.App/ViewModels/PerformanceViewModel.cs", "src/T9Boost.App/ViewModels/HistoryChart.cs", "src/T9Boost.App/ViewModels/DiagnosticsViewModel.cs", "src/T9Boost.App/Controls/*"], "nivel": "visual", "areas": ["paginas", "cpu"] },
     { "arquivos": ["src/T9Boost.App/ViewModels/*"], "nivel": "visual", "senao": "critico", "areas": ["paginas"] },
     { "arquivos": ["src/T9Boost.App/ComparisonWindow.cs"], "nivel": "intermediario", "areas": ["painel", "vidro"] }

@@ -52,7 +52,7 @@ public sealed class PerformanceHub : IDisposable
     private readonly Dictionary<object, TimeSpan> _paces = [];
     private TimeSpan? _widgets;
     private bool _attached;
-    private volatile bool _benchmarking;
+    private volatile bool _benchmarking, _following;
 
     public PerformanceHub(LiveFeed feed, SettingsStore settings, ActivityGuard guard, FrameCapture capture, ElevatedFrameSession frames, GameSessionStore sessions, CpuSensorSession cpuSensor)
     {
@@ -145,6 +145,14 @@ public sealed class PerformanceHub : IDisposable
         _games.Benchmark(frame);
     }
 
+    /// <summary>O GPU Boost acompanha a partida mesmo com o painel desligado, pela mesma medição leve de sempre.</summary>
+    public void Follow(bool following)
+    {
+        if (_following == following) return;
+        _following = following;
+        if (!_settings.Current.Overlay.Enabled) OnActivity(_guard.Activity);
+    }
+
     internal PerformanceState Process(LiveSample sample)
     {
         var options = _settings.Current.Overlay;
@@ -195,7 +203,7 @@ public sealed class PerformanceHub : IDisposable
         Attach();
     }
 
-    private bool IsRecording => _benchmarking || _settings.Current.Overlay.Enabled;
+    private bool IsRecording => _benchmarking || _following || _settings.Current.Overlay.Enabled;
 
     private void OnSettings(AppSettings settings)
     {

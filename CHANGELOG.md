@@ -2,6 +2,15 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.43
+
+- **GPU Boost:** página nova em **Otimizações**. Segura o FPS do CS2 no maior valor que não enche a placa de vídeo, com meta de 85% ajustável de 70% a 95%. Entra com o jogo e sai com ele. Vem desligado e exige uma placa NVIDIA.
+- **Só o driver:** usa o limitador oficial da NVIDIA, apenas no perfil do CS2. Não altera BIOS, voltagem, clocks nem energia, e não toca no processo do jogo.
+- **Calibrar:** mede sem o limite, encontra o melhor e mede de novo. Se os quadros piorarem, o limite é retirado.
+- **Rede ou imagem?** Durante a partida, mostra se a instabilidade vem do roteador, do provedor ou da placa de vídeo.
+- **Volta ao original:** ao fechar o jogo, ao desligar, depois de uma queda, pelo T9Recovery ou pelo botão da página.
+- **Testar neste PC:** grava, confere e devolve um limite no seu driver, com o CS2 fechado.
+
 ## 0.1.0-beta.42
 
 - **Painel flutuante:** agora é uma faixa única e baixa, com logotipo, FPS, CPU, GPU e RAM. Os números não empurram mais nada ao mudar, e os botões só aparecem com o mouse por cima.

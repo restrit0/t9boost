@@ -71,7 +71,7 @@ Medidor: [PresentMon](https://github.com/GameTechDev/PresentMon), já usado pelo
 
 ## O que não é possível
 
-- Ler se o G-Sync ou o FreeSync está ativo, alterar o perfil do driver ou medir a latência do mouse.
+- Ler se o G-Sync ou o FreeSync está ativo, ou medir a latência do mouse. O limite de FPS do driver é do [GPU Boost](GPU-BOOST.md).
 - Medir o caminho até o servidor da partida: só o jogo mostra isso, na telemetria. O T9Boost mede até o roteador.
 - Dizer em quais canais estão os módulos de memória.
 

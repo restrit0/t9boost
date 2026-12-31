@@ -33,6 +33,9 @@ public enum ChangeKind
 
     /// <summary>Ícones do Windows trocados pela página Ícones.</summary>
     Icons,
+
+    /// <summary>Limite de FPS do CS2 no perfil do driver da NVIDIA, controlado pelo GPU Boost.</summary>
+    Gpu,
 }
 
 /// <summary>Ajuste de configuração, com o valor anterior para que possa ser desfeito.</summary>
@@ -60,6 +63,9 @@ public sealed class ChangeStore(Database database)
 
     /// <summary>Um ajuste mais antigo sobre a mesma configuração foi desfeito: este passa a voltar direto ao valor de antes dos dois.</summary>
     public void SetOriginal(string id, string original) => database.Execute("UPDATE changes SET original=$o WHERE id=$i", ("$o", original), ("$i", id));
+
+    /// <summary>O mesmo ajuste passou a ter outro valor; o original continua o de antes do primeiro.</summary>
+    public void SetApplied(string id, string applied) => database.Execute("UPDATE changes SET applied=$a WHERE id=$i", ("$a", applied), ("$i", id));
 
     public void Rename(string id, string name) => database.Execute("UPDATE changes SET name=$n WHERE id=$i", ("$n", name), ("$i", id));
 

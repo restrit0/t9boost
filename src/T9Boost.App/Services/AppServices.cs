@@ -51,6 +51,7 @@ public sealed class AppServices : IDisposable
         FanBoost = new FanBoostService(new Windows.Fans.FanSession(Elevated, CpuSensor), Performance, Guard, Settings, Changes, CpuBoost);
         Glass = new GlassService(paths, Settings, Changes, Journal, Guard, Elevated);
         Cs2Boost = new Cs2BoostService(paths, Performance, Guard, Settings, Database, Changes, Journal, CpuBoost, Processes);
+        GpuBoost = new GpuBoostService(new NvidiaLimiter(), Performance, Guard, Settings, Changes, Journal, Cs2Boost);
         Cursors = CreateCursors(paths, Changes);
         Icons = CreateIcons(paths, Changes);
         IconSwitch = new(Icons, Glass, Settings, Guard);
@@ -96,6 +97,7 @@ public sealed class AppServices : IDisposable
     public FanBoostService FanBoost { get; }
     public GlassService Glass { get; }
     public Cs2BoostService Cs2Boost { get; }
+    public GpuBoostService GpuBoost { get; }
     public Core.Cursors.CursorManager Cursors { get; }
 
     public Core.Icons.IconManager Icons { get; }
@@ -151,6 +153,7 @@ public sealed class AppServices : IDisposable
 
     public void Dispose()
     {
+        GpuBoost.Dispose();
         Cs2Boost.Dispose();
         Glass.Dispose();
         FanBoost.Dispose();

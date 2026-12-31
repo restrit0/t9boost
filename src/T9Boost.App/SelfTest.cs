@@ -45,7 +45,7 @@ internal sealed partial class SelfTest(App app, AppServices services, string out
     private (string Group, string Name, Func<Task> Run)[] Steps =>
     [
         ("paginas", "páginas", () => PagesAsync("escuro")), ("paginas", "análise", AnalysisAsync), ("paginas", "ciclo de arquivos", CycleAsync),
-        ("cpu", "CPU Boost", CpuBoostAsync), ("cs2", "CS2 Boost", Cs2BoostAsync), ("cpu", "Fan Boost", FanBoostAsync),
+        ("cpu", "CPU Boost", CpuBoostAsync), ("cs2", "CS2 Boost", Cs2BoostAsync), ("cs2", "GPU Boost", GpuBoostAsync), ("cpu", "Fan Boost", FanBoostAsync),
         ("painel", "painel", OverlayAsync),
         ("personalizacao", "widgets", WidgetsAsync), ("personalizacao", "cursor", CursorsAsync), ("personalizacao", "ícones", IconsAsync),
         ("cpu", "leituras da CPU", CpuReadingsAsync), ("cpu", "leituras das ventoinhas", FanReadingsAsync), ("paginas", "tema claro", LightAsync),
