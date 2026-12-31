@@ -51,7 +51,7 @@ python3 tools/pipeline/acompanhar.py HEAD --esperar
 
 Mostra versão, modo, etapa, partes aprovadas e tempo, só com o que o GitHub informa. O resumo de cada execução no GitHub traz o mesmo.
 
-Se uma parte falhar por um problema da máquina, e não do T9Boost, repita só ela, em **Re-run failed jobs**: o aplicativo compilado é reaproveitado. A mesma prova reprovada duas vezes é um defeito.
+Se uma parte falhar por um problema da máquina, e não do T9Boost, repita só ela, em **Re-run failed jobs**: o aplicativo compilado é reaproveitado. Uma versão recolhida fica como rascunho e não é repetida: a próxima sai com um número novo. A mesma prova reprovada duas vezes é um defeito.
 
 ## Proteções
 

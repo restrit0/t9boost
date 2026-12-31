@@ -2,7 +2,7 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
-## 0.1.0-beta.43
+## 0.1.0-beta.44
 
 - **GPU Boost:** página nova em **Otimizações**. Segura o FPS do CS2 no maior valor que não enche a placa de vídeo, com meta de 85% ajustável de 70% a 95%. Entra com o jogo e sai com ele. Vem desligado e exige uma placa NVIDIA.
 - **Só o driver:** usa o limitador oficial da NVIDIA, apenas no perfil do CS2. Não altera BIOS, voltagem, clocks nem energia, e não toca no processo do jogo.
