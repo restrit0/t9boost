@@ -16,6 +16,7 @@ public sealed partial class GpuBoostViewModel(AppServices services, IUserInterfa
     private const string Missing = "—";
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private bool _visible, _loading;
+    private int _shownTarget;
 
     private GpuBoostService Boost => Services.GpuBoost;
 
@@ -41,8 +42,8 @@ public sealed partial class GpuBoostViewModel(AppServices services, IUserInterfa
     [ObservableProperty] private IReadOnlyList<DialogLine> _network = [];
     [ObservableProperty] private IReadOnlyList<DialogLine> _checks = [];
 
-    public static int LowestTarget => ControlOptions.LowestTarget;
-    public static int HighestTarget => ControlOptions.HighestTarget;
+    public static double LowestTarget => ControlOptions.LowestTarget;
+    public static double HighestTarget => ControlOptions.HighestTarget;
     public bool CanUse => IsChecked && Problem is null;
 
     public override void OnShown()
@@ -101,7 +102,9 @@ public sealed partial class GpuBoostViewModel(AppServices services, IUserInterfa
         if (!_visible) return;
         var (state, settings) = (Boost.State, Boost.Settings);
         _loading = true;
-        (IsEnabled, Target) = (settings.Enabled, settings.Target);
+        IsEnabled = settings.Enabled;
+        // A partida atualiza a página o tempo todo: o seletor não pode saltar da mão de quem o arrasta.
+        if (_shownTarget != settings.Target) Target = _shownTarget = settings.Target;
         _loading = false;
         (Status, StatusTint, Detail) = (state.Status, state.Tint, state.Detail);
         Limit = state.Limit > 0 ? $"{state.Limit} FPS" : "Nenhum";
