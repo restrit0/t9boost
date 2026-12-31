@@ -225,7 +225,8 @@ public sealed class CaptureTests
             Assert.Empty(Process.GetProcessesByName("PresentMon"));
             source = capture;
             desktop.Restart();
-            await Until(() => desktop.Fps is not null, 40);
+            // Os quadros chegam em blocos, e o primeiro pode ser de quando a tela ainda estava parada.
+            await Until(() => desktop.Fps >= 10, 40);
             await Task.Delay(3000);
             var moving = desktop.Fps;
             await stop.CancelAsync();
