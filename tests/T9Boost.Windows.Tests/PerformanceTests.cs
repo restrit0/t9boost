@@ -8,7 +8,7 @@ using T9Boost.Core.Performance;
 namespace T9Boost.Windows.Tests;
 
 /// <summary>Medição de quadros contra um programa cujo ritmo é conhecido: este próprio teste, desenhando com Direct3D 11.</summary>
-public sealed class CaptureTests
+public sealed class CaptureTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     [WindowsFact(NeedsElevatedHelper = "Exige T9BOOST_PUBLISH com o T9Boost publicado.")]
     public async Task Fps_medido_confere_com_o_ritmo_real_e_a_partida_e_registrada()
@@ -226,7 +226,7 @@ public sealed class CaptureTests
             var covered = game.Visible();
             game.BringToFront();
             await Task.Delay(200);
-            Console.WriteLine($"FPS do desktop: no centro da janela de teste estava {covered}; trazida à frente, está {game.Visible()}.");
+            output.WriteLine($"FPS do desktop: no centro da janela de teste estava {covered}; trazida à frente, está {game.Visible()}.");
             Assert.Null(desktop.Fps); // Sem permissão não há número.
             Assert.Empty(Process.GetProcessesByName("PresentMon"));
             source = capture;
@@ -238,7 +238,7 @@ public sealed class CaptureTests
             var moving = desktop.Fps;
             await stop.CancelAsync();
             await Task.Delay(5000);
-            Console.WriteLine($"FPS do desktop: {moving:0.0} com uma janela a 60, {desktop.Fps:0.0} depois de fechá-la.");
+            output.WriteLine($"FPS do desktop: {moving:0.0} com uma janela a 60, {desktop.Fps:0.0} depois de fechá-la.");
             Assert.InRange(moving!.Value, 10, 500);
             Assert.True(desktop.Fps < moving * 0.6);
             desktop.Set(false);

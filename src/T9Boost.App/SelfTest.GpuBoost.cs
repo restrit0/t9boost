@@ -70,7 +70,8 @@ internal sealed partial class SelfTest
         var file = Path.Combine(output, "limite.txt");
         File.WriteAllText(file, "0");
         var driver = new FileLimiter(file);
-        var load = 1.0; // Uso da placa a 100 FPS.
+        // Uso da placa a 100 FPS. Com 97%, o primeiro passo cai no meio da faixa em que nada muda, e não em cima da borda dela.
+        var load = 0.97;
         var (usage, options, locate, foreground, scale) = (boost.Usage, boost.Options, cs2.Locate, cs2.IsForeground, cs2.Scale);
         cs2.Locate = () => Cs2Locator.Find(steam, 111);
         cs2.IsForeground = _ => true;
@@ -117,7 +118,12 @@ internal sealed partial class SelfTest
 
             // Placa cheia: o limite entra, o jogo obedece e a placa sai da saturação.
             await OpenAsync();
-            await UntilAsync(() => boost.State.Status == "Estável" && boost.Settings.Follows == true, 90);
+            var (settled, changes) = (Stopwatch.StartNew(), -1);
+            await UntilAsync(() =>
+            {
+                if (changes != driver.Writes) (changes, settled) = (driver.Writes, Stopwatch.StartNew());
+                return boost.State.Status == "Estável" && boost.Settings.Follows == true && settled.Elapsed > TimeSpan.FromSeconds(12);
+            }, 90);
             var held = boost.State.Limit;
             _measures["gpu_controle"] = $"{held} FPS de limite, {page.Fps} FPS medidos, placa em {page.Gpu}, {driver.Writes} gravações";
             Expect(boost.State.Status == "Estável" && boost.Settings.Follows == true && held is >= 78 and <= 90 && driver.Own == held, $"A saturação não foi controlada: {boost.State}, {driver.Own}");
