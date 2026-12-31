@@ -20,6 +20,27 @@ public sealed unsafe partial class SyntheticGame
 
     public nint Window => Volatile.Read(ref _window);
 
+    /// <summary>Quem aparece de verdade no centro da janela. Coberta por outra, ela apresenta quadros que o Windows não leva à tela.</summary>
+    public string Visible()
+    {
+        if (GetWindowRect(Window, out var r) == 0) return "sem janela";
+        var top = GetAncestor(WindowFromPoint(new() { X = (r.Left + r.Right) / 2, Y = (r.Top + r.Bottom) / 2 }), 2 /* GA_ROOT */);
+        if (top == Window) return "a própria janela de teste";
+        _ = GetWindowThreadProcessId(top, out var id);
+        try
+        {
+            using var process = Process.GetProcessById((int)id);
+            return $"uma janela de {process.ProcessName}";
+        }
+        catch (ArgumentException)
+        {
+            return $"uma janela do processo {id}, já encerrado";
+        }
+    }
+
+    /// <summary>À frente de todas, sem tirar o foco de ninguém.</summary>
+    public void BringToFront() => _ = SetWindowPos(Window, -1 /* HWND_TOPMOST */, 0, 0, 0, 0, 0x13 /* sem mover, redimensionar ou ativar */);
+
     public long Frames => Interlocked.Read(ref _frames);
 
     /// <summary>Quadros por segundo realmente apresentados, contados pelo próprio programa.</summary>
@@ -75,8 +96,35 @@ public sealed unsafe partial class SyntheticGame
     [LibraryImport("user32.dll", EntryPoint = "CreateWindowExW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint CreateWindowEx(uint extended, string type, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Point
+    {
+        public int X, Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rectangle
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
     [LibraryImport("user32.dll")]
     private static partial int GetSystemMetrics(int index);
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetWindowRect(nint window, out Rectangle bounds);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint WindowFromPoint(Point point);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetAncestor(nint window, uint kind);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint window, out uint process);
+
+    [LibraryImport("user32.dll")]
+    private static partial int SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 
     [LibraryImport("user32.dll")]
     private static partial int DestroyWindow(nint window);

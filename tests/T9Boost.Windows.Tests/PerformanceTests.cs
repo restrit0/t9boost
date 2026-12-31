@@ -218,15 +218,22 @@ public sealed class CaptureTests
         using (var desktop = new DesktopMonitor(() => source))
         {
             using var stop = new CancellationTokenSource();
-            _ = new SyntheticGame(16, stop.Token);
+            var game = new SyntheticGame(16, stop.Token);
             desktop.Set(true);
+            await Until(() => game.Window != 0, 10);
             await Task.Delay(1500);
+            // O compositor só redesenha o que se vê: atrás da janela de outro teste, esta não mexeria a tela.
+            var covered = game.Visible();
+            game.BringToFront();
+            await Task.Delay(200);
+            Console.WriteLine($"FPS do desktop: no centro da janela de teste estava {covered}; trazida à frente, está {game.Visible()}.");
             Assert.Null(desktop.Fps); // Sem permissão não há número.
             Assert.Empty(Process.GetProcessesByName("PresentMon"));
             source = capture;
             desktop.Restart();
             // Os quadros chegam em blocos, e o primeiro pode ser de quando a tela ainda estava parada.
-            await Until(() => desktop.Fps >= 10, 40);
+            for (var i = 0; i < 300 && !(desktop.Fps >= 10); i++) await Task.Delay(100);
+            Assert.True(desktop.Fps >= 10, $"FPS do desktop em {desktop.Fps?.ToString("0.0") ?? "nada"}, com o jogo de teste a {game.Rate:0.0}. No centro da janela estava {covered}; agora está {game.Visible()}.");
             await Task.Delay(3000);
             var moving = desktop.Fps;
             await stop.CancelAsync();
