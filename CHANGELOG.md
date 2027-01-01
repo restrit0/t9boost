@@ -2,6 +2,13 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). A seção de cada versão é publicada como notas do release.
 
+## 0.1.0-beta.45
+
+- **GPU Boost com o jogo aberto:** alguns drivers aceitam o limite, mas só o usam na próxima abertura do CS2. A página agora avisa e mostra o comando pronto para o limite valer na hora, pelo próprio jogo: é copiar e colar no console.
+- **Limite conferido na abertura:** quando o CS2 abre com o limite gravado, o T9Boost mede se ele está valendo. Se não estiver, diz isso, devolve o ajuste do driver e indica o limite do próprio jogo.
+- **Números certos na página:** ao sair do jogo para olhar o T9Boost, ela mostra o uso da placa e o FPS de quando você estava jogando, e não os do jogo em segundo plano.
+- **Rede:** o roteador é o da conexão que você usa de verdade, mesmo com programas de rede virtual instalados, e mais modelos respondem à medição.
+
 ## 0.1.0-beta.44
 
 - **GPU Boost:** página nova em **Otimizações**. Segura o FPS do CS2 no maior valor que não enche a placa de vídeo, com meta de 85% ajustável de 70% a 95%. Entra com o jogo e sai com ele. Vem desligado e exige uma placa NVIDIA.

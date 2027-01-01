@@ -198,6 +198,9 @@ internal static unsafe partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool IsWindowVisible(nint window);
 
+    [LibraryImport("iphlpapi.dll")]
+    public static partial uint GetBestInterface(uint address, out uint index);
+
     [LibraryImport("user32.dll")]
     public static partial nint GetWindow(nint window, uint command);
 

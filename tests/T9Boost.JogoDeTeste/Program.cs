@@ -19,7 +19,8 @@ internal static partial class Program
 
         if (arguments is ["limitado", var limit, ..])
         {
-            Limited(limit, onlyAtStart: arguments.Contains("abertura"));
+            if (arguments.Contains("nunca")) Limited(limit + ".console", onlyAtStart: false);
+            else Limited(limit, onlyAtStart: arguments.Contains("abertura"));
             return;
         }
 
@@ -50,6 +51,7 @@ internal static partial class Program
     /// Como um jogo com a placa cheia: 100 FPS com uma engasgada a cada 20 quadros. Um limite menor, lido de um arquivo, deixa os quadros
     /// regulares. O ritmo certo é sempre conhecido.
     /// </summary>
+    /// <param name="file">O do driver, ou, no jogo que nunca o obedece, o que faz o papel do console do próprio jogo.</param>
     /// <param name="onlyAtStart">O limite só é lido ao abrir, como em um driver que não o troca durante o jogo.</param>
     private static void Limited(string file, bool onlyAtStart)
     {

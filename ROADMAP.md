@@ -66,7 +66,7 @@ Pedido de 24/12/2026, entregue por etapas. Cada etapa sai em uma versão testada
 
 - [ ] Otimização do Windows com um clique: energia, aplicativos em segundo plano, inicialização e notificações, com estado original registrado no T9Recovery
 - [x] CS2 Boost: diagnóstico, benchmark, teste A/B, perfis e restauração após falha (beta.20, [detalhes](docs/CS2-BOOST.md)). Falta medir com o jogo de verdade
-- [x] GPU Boost: limite de FPS automático, calibração, rede e volta ao original (beta.44, [detalhes](docs/GPU-BOOST.md)). Falta validar com uma placa NVIDIA e o jogo de verdade
+- [x] GPU Boost: limite de FPS automático, calibração, rede e volta ao original (beta.44 e beta.45, [detalhes](docs/GPU-BOOST.md)). Falta validar no CS2 o limite gravado antes da abertura
 - [ ] Perfis Gaming, Developer, Productivity e Balanced
 - [ ] Regras de limpeza para ChatGPT, Steam, Epic Games, Battle.net, Photoshop e Illustrator, após confirmar as pastas de cada versão
 - [ ] Análise de resíduos do registro, somente leitura, com backup por chave

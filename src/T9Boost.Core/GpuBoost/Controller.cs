@@ -37,7 +37,15 @@ public enum LimitReason
     Margin,
 }
 
-public sealed record LimitDecision(int Limit, LimitReason Reason, double Gpu, double Fps);
+public sealed record LimitDecision(int Limit, LimitReason Reason, double Gpu, double Fps)
+{
+    /// <summary>O FPS que poria a placa na meta nesta cena, de uma vez, para quem vai digitá-lo no jogo.</summary>
+    public int Sustainable(ControlOptions options, int ceiling = 0)
+    {
+        var fps = Math.Clamp((int)Math.Floor(Fps * options.Target / Math.Max(Gpu, 1)), options.MinimumFps, GpuLimitManager.Maximum);
+        return ceiling > 0 ? Math.Min(fps, ceiling) : fps;
+    }
+}
 
 /// <summary>
 /// Decide o limite de FPS pelas médias móveis do uso da placa. Desce em passos curtos quando a saturação persiste, sobe devagar quando há
@@ -153,6 +161,27 @@ public sealed class LimitVerifier(int previous, int limit, double seconds, doubl
         else
             Follows = rate > previous * 1.015 ? true : limit >= previous * 1.03 && rate >= previous * 0.99 ? false : null;
         IsDone = Follows is not null || _rates.Count >= Patience;
+    }
+}
+
+/// <summary>
+/// Confere, pelo FPS medido, se o jogo respeita o limite com que foi aberto. Um limite gravado no driver não é dado como aplicado sem isto.
+/// Nos menus o jogo usa um limite próprio, menor, e nada se conclui.
+/// </summary>
+public sealed class OpeningVerifier(int limit)
+{
+    private const int Needed = 6;
+    private int _over, _held;
+
+    public bool? Obeys { get; private set; }
+
+    public void Add(double? fps)
+    {
+        if (Obeys is not null || fps is not > 0) return;
+        _over = fps > limit * 1.06 ? _over + 1 : 0;
+        _held = fps >= limit * 0.97 && fps <= limit * 1.03 ? _held + 1 : 0;
+        if (_over >= Needed) Obeys = false;
+        else if (_held >= Needed) Obeys = true;
     }
 }
 

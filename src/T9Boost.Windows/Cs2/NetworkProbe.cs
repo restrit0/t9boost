@@ -16,9 +16,7 @@ public static class NetworkProbe
     {
         try
         {
-            var active = NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel))
-                .Select(n => (Adapter: n, Gateway: n.GetIPProperties().GatewayAddresses.Select(g => g.Address).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !a.Equals(IPAddress.Any)))).FirstOrDefault(n => n.Gateway is not null);
-            if (active.Gateway is null) return new();
+            if (RouterProbe.Route() is not { } active) return new();
 
             var clock = Stopwatch.StartNew();
             var before = active.Adapter.GetIPStatistics();

@@ -36,6 +36,11 @@ public sealed partial class GpuBoostViewModel(AppServices services, IUserInterfa
     [ObservableProperty] private string _statusTint = "Muted";
     [ObservableProperty] private string _detail = "";
     [ObservableProperty] private string _result = "";
+
+    /// <summary>O comando do próprio jogo que faz o limite valer agora; vazio quando não há o que fazer.</summary>
+    [ObservableProperty] private string _command = "";
+    [ObservableProperty] private string _adviceText = "";
+    [ObservableProperty] private string _adviceNote = "";
     [ObservableProperty] private IReadOnlyList<GpuMetricRow> _comparison = [];
     [ObservableProperty] private string _comparisonNote = "";
     [ObservableProperty] private string _stability = "";
@@ -92,8 +97,10 @@ public sealed partial class GpuBoostViewModel(AppServices services, IUserInterfa
     internal void Show(PerformanceState state)
     {
         if (!_visible) return;
-        Gpu = Boost.Usage(state) is { } gpu ? $"{gpu:0}%" : Missing;
-        Fps = state.Activity is not null && state.Frames.Current is { } fps ? $"{fps:0}" : Missing;
+        // Em segundo plano o CS2 reduz o próprio ritmo: o que interessa é o que ele fazia à frente.
+        var away = Boost.State.Away;
+        Gpu = (away?.Gpu ?? Boost.Usage(state)) is { } gpu ? $"{gpu:0}%" : Missing;
+        Fps = (away?.Fps ?? (state.Activity is null ? null : state.Frames.Current)) is { } fps ? $"{fps:0}" : Missing;
         FramesNotice = state.Access switch { FpsAccess.Ready => null, FpsAccess.Missing => "O medidor de quadros não está nesta instalação. Reinstale o T9Boost.", FpsAccess.Starting => "Responda ao aviso do Windows para medir o FPS.", _ => "O controle precisa medir o FPS do jogo. Permita uma vez." };
     }
 
@@ -109,6 +116,7 @@ public sealed partial class GpuBoostViewModel(AppServices services, IUserInterfa
         (Status, StatusTint, Detail) = (state.Status, state.Tint, state.Detail);
         Limit = state.Limit > 0 ? $"{state.Limit} FPS" : "Nenhum";
         LimitNote = state.Prepared > 0 ? $"{state.Prepared} FPS na próxima abertura" : "";
+        ShowAdvice(state);
         var s = state.Stability;
         Stability = s?.Summary ?? "Com o GPU Boost ligado e o CS2 aberto, aparece aqui se uma travada vem da rede ou da imagem.";
         Network = s is null ? [] :
@@ -118,6 +126,26 @@ public sealed partial class GpuBoostViewModel(AppServices services, IUserInterfa
             new("Drivers do Windows (DPC e interrupções)", s.DriverPercent is { } drivers ? $"{drivers:0.0}% do núcleo mais ocupado" : "Indisponível"),
         ];
         ShowComparison(settings.Comparison);
+    }
+
+    private void ShowAdvice(GpuBoostState state)
+    {
+        if (state.Advice == 0)
+        {
+            Command = "";
+            return;
+        }
+
+        if (Command.Length == 0)
+        {
+            var original = double.TryParse(Services.Cs2Boost.FpsLimit(), System.Globalization.CultureInfo.InvariantCulture, out var fps) && (int)fps != state.Advice ? (int)fps : 0;
+            AdviceNote = $"Se o console não abrir, ative-o nas configurações do CS2. Para desfazer, digite fps_max {original}{(original == 0 ? ", que deixa sem limite" : "")}.";
+        }
+
+        AdviceText = state.ReopeningHelps
+            ? $"O CS2 já estava aberto quando o limite foi calculado, e o seu driver não o muda no jogo aberto. Ao terminar a partida, feche e abra o CS2: ele volta com o limite. Para valer agora, digite este comando no console do jogo."
+            : "O driver da NVIDIA aceitou o limite, mas o CS2 não obedeceu nem ao abrir com ele. Use o limite do próprio jogo: digite este comando no console dele.";
+        Command = $"fps_max {state.Advice}";
     }
 
     private void ShowComparison(GpuComparison? c)
@@ -188,12 +216,17 @@ public sealed partial class GpuBoostViewModel(AppServices services, IUserInterfa
         Checks = [.. (await Boost.ValidateAsync(cancellation)).Select(c => new DialogLine($"{(c.Passed switch { true => "OK", false => "Falhou", _ => "Pendente" })}  ·  {c.Name}", c.Detail))]);
 
     [RelayCommand]
-    private void CopyChecks()
+    private void CopyChecks() => Copy(string.Join("\r\n", Checks.Select(c => $"{c.Label}: {c.Value}").Prepend($"T9Boost {AppServices.Version}, GPU Boost")), "Resultado copiado.");
+
+    [RelayCommand]
+    private void CopyLimit() => Copy(Command, "Comando copiado. Cole no console do CS2 e aperte Enter.");
+
+    private void Copy(string text, string done)
     {
         try
         {
-            System.Windows.Clipboard.SetText(string.Join("\r\n", Checks.Select(c => $"{c.Label}: {c.Value}").Prepend($"T9Boost {AppServices.Version}, GPU Boost")));
-            Ui.Notify("Resultado copiado.", NoticeKind.Success);
+            System.Windows.Clipboard.SetText(text);
+            Ui.Notify(done, NoticeKind.Success);
         }
         catch (System.Runtime.InteropServices.COMException)
         {

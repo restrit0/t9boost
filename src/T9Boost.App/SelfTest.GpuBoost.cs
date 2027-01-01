@@ -182,14 +182,40 @@ internal sealed partial class SelfTest
             await OpenAsync("abertura");
             await UntilAsync(() => boost.Settings.Follows == false, 120);
             Expect(boost.Settings.Follows == false, $"O jogo ignorou o limite e isso não foi percebido: {boost.State}");
-            await UntilAsync(() => false, 5);
+            await UntilAsync(() => page.Command.Length > 0, 15);
+            Expect(page.Command == $"fps_max {boost.State.Advice}" && boost.State is { Limit: 0, ReopeningHelps: true }, $"O limite não valeu e a página não disse o que fazer: {boost.State}, {page.Command}");
+
+            // Com a página à frente o jogo reduz o ritmo: ela mostra o que foi medido com o jogo à frente.
+            cs2.IsForeground = _ => false;
+            await UntilAsync(() => boost.State.Away is not null, 10);
+            Expect(boost.State.Away is { Gpu: > 90 } && page.Gpu != "—" && page.Command.Length > 0, $"Em segundo plano, os números da partida se perderam: {boost.State}, {page.Gpu}");
+            Capture("gpu-comando");
+            cs2.IsForeground = _ => true;
             await CloseAsync();
             var prepared = boost.State.Prepared;
             Expect(boost.State.Status == "Pronto" && prepared is >= 60 and < 100 && driver.Own == prepared, $"O limite da próxima partida não ficou pronto: {boost.State}, {driver.Own}");
             await OpenAsync("abertura");
             await UntilAsync(() => services.Performance.Latest?.Frames.Current <= prepared * 1.05, 30);
             Expect(services.Performance.Latest?.Frames.Current <= prepared * 1.05 && boost.State.Limit == prepared, $"O jogo não abriu com o limite preparado de {prepared}: {services.Performance.Latest?.Frames.Current:0.0} FPS, {boost.State}");
+            await UntilAsync(() => boost.Settings.Opens == true, 40);
+            Expect(boost.Settings.Opens == true && boost.State.Status == "Estável", $"O limite valeu na abertura e isso não foi comprovado: {boost.State}");
             await CloseAsync();
+
+            // Um jogo que ignora o driver até ao abrir: o limite não é dado como aplicado, e o do próprio jogo resolve.
+            File.WriteAllText(file + ".console", "0");
+            await OpenAsync("nunca");
+            await UntilAsync(() => boost.Settings.Opens == false && page.Command.Length > 0, 60);
+            Expect(boost.Settings.Opens == false && boost.State is { Limit: 0, Prepared: 0, ReopeningHelps: false } && driver.Own == FileLimiter.Original, $"O limite ignorado na abertura passou por aplicado: {boost.State}, {driver.Own}");
+            await UntilAsync(() => false, 14); // Uma decisão completa, para o valor desta cena.
+            var typed = boost.State.Advice;
+            Expect(typed is >= 78 and <= 92 && page.Command == $"fps_max {typed}", $"O comando sugerido não corresponde à cena: {page.Command}, {boost.State}");
+            File.WriteAllText(file + ".console", typed.ToString(CultureInfo.InvariantCulture));
+            await UntilAsync(() => page.Command.Length == 0 && boost.State.Status == "Estável", 40);
+            _measures["gpu_pelo_jogo"] = $"{typed} FPS sugeridos, {page.Fps} FPS medidos, placa em {page.Gpu}";
+            Expect(page.Command.Length == 0 && boost.State.Status == "Estável", $"Com o limite do jogo em vigor, a página continuou pedindo: {boost.State}, {page.Command}");
+            await CloseAsync();
+            Expect(boost.State.Status == "Esperando o CS2" && driver.Own == FileLimiter.Original, $"Um limite que não funciona foi gravado de novo: {boost.State}, {driver.Own}");
+            boost.Manager.Set(cs2.Installation!.Executable, 90); // Para desfazer pelo T9Recovery.
 
             // Pelo T9Recovery, como o usuário faria.
             app.Model.Navigate("Recovery");

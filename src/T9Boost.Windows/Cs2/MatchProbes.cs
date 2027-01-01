@@ -20,11 +20,12 @@ public sealed class RouterProbe : IDisposable
 
     private readonly Ping _router = new(), _provider = new();
     private IPAddress? _gateway;
-    private int _reads, _hop, _attempts;
+    private int _reads, _hop, _attempts, _silent;
+    private bool _expires;
 
     public async Task<RouterReply> ReadAsync(CancellationToken cancellation = default)
     {
-        if (_reads++ % Refresh == 0 && Gateway() is var now && !Equals(now, _gateway)) (_gateway, _hop, _attempts) = (now, 0, 0);
+        if (_reads++ % Refresh == 0 && Gateway() is var now && !Equals(now, _gateway)) (_gateway, _hop, _attempts, _silent, _expires) = (now, 0, 0, 0, false);
         if (_gateway is not { } gateway) return default;
         if (_hop == 0 && _attempts < Attempts && _reads % Refresh == 1)
         {
@@ -33,23 +34,44 @@ public sealed class RouterProbe : IDisposable
                 if (await SendAsync(_provider, Nowhere, hop, cancellation).ConfigureAwait(false) is { Address: { } address } && !address.Equals(gateway) && !IsPrivate(address)) _hop = hop;
         }
 
-        var router = SendAsync(_router, gateway, 64, cancellation);
+        // Muitos roteadores ignoram o ping, mas avisam quando um pacote expira neles: a resposta mede o mesmo caminho.
+        if (!_expires && _silent == Attempts && await SendAsync(_router, Nowhere, 1, cancellation).ConfigureAwait(false) is not null) _expires = true;
+        var router = _expires ? SendAsync(_router, Nowhere, 1, cancellation) : SendAsync(_router, gateway, 64, cancellation);
         var provider = _hop > 0 ? SendAsync(_provider, Nowhere, _hop, cancellation) : null;
         var reply = await router.ConfigureAwait(false);
-        return new(reply?.Milliseconds, reply is null, provider is null ? null : (await provider.ConfigureAwait(false))?.Milliseconds);
+        // Um roteador que ainda não respondeu nenhuma vez ignora este tipo de pedido; só depois da primeira resposta a falta dela é perda.
+        if (_silent >= 0) _silent = reply is null ? _silent + 1 : -1;
+        return new(reply?.Milliseconds, reply is null && _silent < 0, provider is null ? null : (await provider.ConfigureAwait(false))?.Milliseconds);
     }
 
     internal static IPAddress? Gateway()
     {
         try
         {
-            return NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel))
-                .SelectMany(n => n.GetIPProperties().GatewayAddresses).Select(g => g.Address).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !a.Equals(IPAddress.Any));
+            return Route()?.Gateway;
         }
         catch (NetworkInformationException)
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// O adaptador que o Windows usa para sair para a internet. Programas de rede virtual também criam adaptadores com um roteador, que pode
+    /// nem existir, e o primeiro da lista não é necessariamente o certo.
+    /// </summary>
+    /// <exception cref="NetworkInformationException">O Windows não listou os adaptadores.</exception>
+    internal static (NetworkInterface Adapter, IPAddress Gateway)? Route()
+    {
+        var found = NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel))
+            .Select(n => (Adapter: n, Gateway: n.GetIPProperties().GatewayAddresses.Select(g => g.Address).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !a.Equals(IPAddress.Any))))
+            .Where(n => n.Gateway is not null).Select(n => (n.Adapter, Gateway: n.Gateway!)).ToList();
+        if (found.Count == 0) return null;
+        // Só consulta a tabela de rotas; nada é enviado.
+        if (Native.GetBestInterface(BitConverter.ToUInt32(Nowhere.GetAddressBytes()), out var index) == 0)
+            foreach (var route in found)
+                if (route.Adapter.Supports(NetworkInterfaceComponent.IPv4) && route.Adapter.GetIPProperties().GetIPv4Properties()?.Index == index) return route;
+        return found[0];
     }
 
     /// <summary>Endereços de rede de casa: um segundo roteador ainda não é o provedor.</summary>

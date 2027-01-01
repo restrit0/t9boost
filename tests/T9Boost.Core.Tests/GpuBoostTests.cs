@@ -179,6 +179,36 @@ public sealed class GpuBoostTests : IDisposable
     }
 
     [Theory]
+    [InlineData(146, 169, false)] // O jogo ignora o limite gravado, como no computador do usuário.
+    [InlineData(146, 146, true)]
+    [InlineData(146, 120, null)] // Menu, ou cena pesada: não prova nada.
+    [InlineData(146, 152, null)]
+    public void Aberto_com_o_limite_so_o_fps_medido_diz_se_ele_vale(int limit, double fps, bool? expected)
+    {
+        var opening = new OpeningVerifier(limit);
+        for (var i = 0; i < 5; i++) opening.Add(fps);
+        Assert.Null(opening.Obeys);
+        opening.Add(null); // Fora do jogo.
+        for (var i = 0; i < 5; i++) opening.Add(fps);
+        Assert.Equal(expected, opening.Obeys);
+    }
+
+    [Fact]
+    public void Um_pico_isolado_nao_condena_o_limite_da_abertura()
+    {
+        var opening = new OpeningVerifier(146);
+        for (var i = 0; i < 40; i++) opening.Add(i % 5 == 0 ? 130 : 169);
+        Assert.Null(opening.Obeys);
+    }
+
+    [Theory]
+    [InlineData(98, 169, 0, 146)]
+    [InlineData(98, 169, 140, 140)] // O limite que o usuário já usava é o teto.
+    [InlineData(100, 62, 0, 60)]
+    public void Limite_sugerido_leva_a_placa_a_meta_de_uma_vez(double gpu, double fps, int ceiling, int expected) =>
+        Assert.Equal(expected, new LimitDecision(0, LimitReason.Saturated, gpu, fps).Sustainable(new(), ceiling));
+
+    [Theory]
     [InlineData(0, 180, 180, true)]
     [InlineData(0, 180, 200, false)]
     [InlineData(200, 180, 200, false)]
@@ -414,12 +444,12 @@ public sealed class GpuBoostTests : IDisposable
         var store = new SettingsStore(_box.Database);
         Assert.False(store.Current.Gpu.Enabled);
         Assert.Equal(85, store.Current.Gpu.Target);
-        store.Update(s => s with { Gpu = s.Gpu.For("RTX 3060, 1") with { Enabled = true, Limit = 170, Follows = true } });
+        store.Update(s => s with { Gpu = s.Gpu.For("RTX 3060, 1") with { Enabled = true, Limit = 170, Follows = true, Opens = true } });
         var saved = new SettingsStore(_box.Database).Current.Gpu;
         Assert.Equal(170, saved.For("RTX 3060, 1").Limit);
         Assert.True(saved.For("RTX 3060, 1").Follows);
         var updated = saved.For("RTX 3060, 2");
-        Assert.True(updated is { Enabled: true, Limit: 0, Follows: null });
+        Assert.True(updated is { Enabled: true, Limit: 0, Follows: null, Opens: null });
         var target = (saved with { Target = 75 }).For("RTX 3060, 1");
         Assert.True(target is { Limit: 0, Follows: true });
         Assert.Equal(95, new GpuBoostSettings { Target = 400 }.Clamped().Target);

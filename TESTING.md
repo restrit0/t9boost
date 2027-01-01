@@ -65,7 +65,9 @@ Não são considerados aprovados até serem conferidos.
 - [ ] GPU Boost com a placa NVIDIA e o Counter-Strike 2 ([detalhes](docs/GPU-BOOST.md)):
   - [ ] **Testar neste PC** com o jogo fechado: o driver aceita, confirma e devolve o limite sem administrador
   - [ ] O limite aparece no Painel da NVIDIA, no perfil do CS2, e some ao fechar o jogo
-  - [ ] O driver muda o limite com o jogo aberto, ou só na abertura
+  - [x] O driver muda o limite com o jogo aberto, ou só na abertura: com a RTX 3060 do dono, o CS2 aberto ignorou a mudança (beta.44)
+  - [ ] O CS2 aberto já com o limite gravado o respeita
+  - [ ] O comando `fps_max` sugerido tira a placa da saturação na partida em andamento
   - [ ] Cena leve e cena pesada: o limite entra, segura e sobe, com o contador do jogo confirmando
   - [ ] Calibração: FPS, 1% low, P99, resposta e perda antes e depois
   - [ ] Reiniciar o PC e encerrar o T9Boost pelo Gerenciador de Tarefas com o limite aplicado

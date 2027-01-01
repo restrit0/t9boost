@@ -38,13 +38,29 @@ public class GpuBoostTests
     public async Task Roteador_que_nao_responde_conta_como_perda_sem_erro()
     {
         using var probe = new RouterProbe();
-        for (var i = 0; i < 3; i++)
+        var answered = false;
+        for (var i = 0; i < 5; i++)
         {
             var reply = await probe.ReadAsync();
             Assert.True(reply.RouterMs is null or (>= 0 and < 2000));
             Assert.True(reply.ProviderMs is null or >= 0);
             if (reply.RouterLost) Assert.Null(reply.RouterMs);
+            answered |= reply.RouterMs is not null;
+            if (!answered) Assert.False(reply.RouterLost); // Quem nunca respondeu não perdeu pacotes.
         }
+    }
+
+    [Fact]
+    public void Roteador_e_o_do_adaptador_que_leva_a_internet()
+    {
+        if (!System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()) return;
+        using var socket = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork, System.Net.Sockets.SocketType.Dgram, System.Net.Sockets.ProtocolType.Udp);
+        socket.Connect("192.0.2.1", 9); // Em UDP, só escolhe a rota: nada é enviado.
+        var local = ((IPEndPoint)socket.LocalEndPoint!).Address;
+        var route = RouterProbe.Route();
+        Assert.NotNull(route);
+        Assert.Contains(route.Value.Adapter.GetIPProperties().UnicastAddresses, a => a.Address.Equals(local));
+        Assert.Equal(route.Value.Gateway, RouterProbe.Gateway());
     }
 
     [Fact]

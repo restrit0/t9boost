@@ -197,6 +197,9 @@ public sealed record GpuBoostSettings
     /// <summary>O jogo aberto obedece a uma mudança de limite neste driver? Nulo enquanto não foi provado.</summary>
     public bool? Follows { get; init; }
 
+    /// <summary>Aberto já com o limite gravado, o jogo o respeita? Nulo enquanto não foi medido.</summary>
+    public bool? Opens { get; init; }
+
     /// <summary>Medida sem limite à espera da medida com ele, quando o jogo precisa ser reaberto.</summary>
     public GpuMeasure? Before { get; init; }
     public GpuComparison? Comparison { get; init; }
@@ -207,7 +210,7 @@ public sealed record GpuBoostSettings
     public GpuBoostSettings For(string machine)
     {
         var known = Conditions.Split('|');
-        return known[0] != machine ? this with { Conditions = $"{machine}|{Target}", Limit = 0, Follows = null, Before = null, Comparison = null }
+        return known[0] != machine ? this with { Conditions = $"{machine}|{Target}", Limit = 0, Follows = null, Opens = null, Before = null, Comparison = null }
             : Conditions == $"{machine}|{Target}" ? this : this with { Conditions = $"{machine}|{Target}", Limit = 0, Before = null };
     }
 }

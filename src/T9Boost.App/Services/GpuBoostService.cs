@@ -18,6 +18,15 @@ namespace T9Boost.App.Services;
 public sealed record GpuBoostState(string Status, string Tint, string Detail, int Limit = 0, int Prepared = 0)
 {
     public bool IsPlaying { get; init; }
+
+    /// <summary>Médias de quando o jogo estava à frente, para mostrar enquanto ele está em segundo plano, onde o jogo reduz o próprio ritmo.</summary>
+    public (double Gpu, double Fps)? Away { get; init; }
+
+    /// <summary>Limite que o jogo aberto não está usando e que o usuário pode fazer valer; zero quando não há o que fazer.</summary>
+    public int Advice { get; init; }
+
+    /// <summary>Reabrir o jogo resolve? Falso quando já se mediu que nem assim o driver segura o FPS.</summary>
+    public bool ReopeningHelps { get; init; } = true;
     public StabilityReport? Stability { get; init; }
 }
 
@@ -42,6 +51,10 @@ public sealed class GpuBoostService : IDisposable
     private readonly List<string> _held = [];
     private IFrameLimiter _limiter;
     private string? _machine;
+
+    /// <summary>Jogo aberto agora, e o limite que já estava gravado quando ele abriu. Só vale se a abertura foi vista daqui.</summary>
+    private (int Process, int Limit, bool Seen)? _opening;
+    private bool _closed;
     private volatile Match? _match;
     private volatile bool _calibrating, _started, _yielding, _disposed;
 
@@ -65,7 +78,14 @@ public sealed class GpuBoostService : IDisposable
         public int Ceiling { get; } = ceiling;
 
         /// <summary>Limite com que o jogo foi aberto.</summary>
-        public int Opened { get; } = opened;
+        public int Opened { get; set; } = opened;
+        public OpeningVerifier? Opening { get; } = opened > 0 ? new(opened) : null;
+        public (double Gpu, double Fps)? Known { get; set; }
+        public double? FocusedAt { get; set; }
+
+        /// <summary>Limite sugerido ao usuário, e se ele ainda precisa fazer algo.</summary>
+        public int Suggested { get; set; }
+        public bool NeedsAction { get; set; }
 
         public LimitVerifier? Verifier { get; set; }
 
@@ -176,7 +196,16 @@ public sealed class GpuBoostService : IDisposable
         _yielding = IsTesting;
         var wanted = settings.Enabled && !_yielding && Problem is null;
         if (_match is { } match && (!playing || !wanted)) End(match);
-        if (!playing) Release();
+        if (!playing)
+        {
+            Release();
+            (_opening, _closed) = (null, true);
+        }
+        else if (GameProbe.ProcessId is { } process && _opening?.Process != process)
+        {
+            _opening = (process, Manager.Active() is null ? 0 : Manager.Current() ?? 0, _closed);
+        }
+
         if (!wanted) TurnOff(settings);
         else if (playing)
         {
@@ -196,7 +225,7 @@ public sealed class GpuBoostService : IDisposable
     private void Prepare()
     {
         var settings = Settings;
-        if (settings is { Follows: false, Limit: > 0 })
+        if (settings is { Follows: false, Opens: not false, Limit: > 0 })
         {
             var game = _cs2.Installation!.Executable;
             var ceiling = Manager.Ceiling(game);
@@ -207,7 +236,7 @@ public sealed class GpuBoostService : IDisposable
         }
 
         RestoreOriginal();
-        State = new("Esperando o CS2", "Muted", "O controle começa sozinho quando o jogo abrir.");
+        State = new("Esperando o CS2", "Muted", settings.Opens == false ? "O driver não segura o FPS do CS2 neste PC. Com o jogo aberto, a página mostra o limite para você usar nele." : "O controle começa sozinho quando o jogo abrir.");
     }
 
     private void RestoreOriginal()
@@ -223,8 +252,9 @@ public sealed class GpuBoostService : IDisposable
     {
         var (settings, game) = (Settings, _cs2.Installation!.Executable);
         var current = Manager.Current() ?? 0;
-        var match = new Match(Tuned(settings.Target), Manager.Ceiling(game), current);
-        match.Controller.Applied(current, Now);
+        // Com o driver que só lê na abertura, o que está gravado agora pode ser mais novo que o jogo.
+        var match = new Match(Tuned(settings.Target), Manager.Ceiling(game), settings.Follows == false ? _opening?.Limit ?? 0 : current) { Written = current };
+        match.Controller.Applied(match.Opened, Now);
         _match = match;
         _hub.SetPace(this, Pace);
         _hub.Follow(true);
@@ -282,6 +312,9 @@ public sealed class GpuBoostService : IDisposable
         match.LastTick = now;
         // Fora do jogo, ou com o CS2 Boost medindo, as leituras não descrevem a partida.
         var playing = !_cs2.IsMeasuring && state.Activity?.ProcessId is { } process && _cs2.IsForeground(process);
+        // Ao voltar para o jogo, as primeiras leituras ainda são do ritmo reduzido de segundo plano.
+        match.FocusedAt = playing ? match.FocusedAt ?? now : null;
+        if (now - match.FocusedAt < Options.SettleSeconds) playing = false;
         var (gpu, fps) = playing ? (Usage(state), state.Frames.Current) : (null, null);
         if (playing) match.Stability.Add((Interlocked.Exchange(ref match.Reply, null) ?? new(now)) with { Seconds = now, Gpu = gpu, Fps = fps });
 
@@ -294,7 +327,44 @@ public sealed class GpuBoostService : IDisposable
         match.Estimator.Add(gpu, fps);
         var decision = match.Controller.Add(now, gpu, fps);
         if (decision is not null && match.Paused is null && Settings.Follows != false && match.Verifier is null or { IsDone: true } && now >= match.RetryAt) Apply(match, decision!.Limit);
+        if (match.Controller is { Gpu: { } usage, Fps: { } rate }) match.Known = (usage, rate);
+        CheckOpening(match, fps);
+        Advise(match, decision);
         Describe(match, gpu, fps, state);
+    }
+
+    /// <summary>O jogo abriu com o limite gravado: o FPS medido diz se ele vale mesmo.</summary>
+    private void CheckOpening(Match match, double? fps)
+    {
+        if (match.Opening is not { Obeys: null } opening || Settings.Follows != false) return;
+        opening.Add(fps);
+        if (opening.Obeys is not { } obeys) return;
+        LocalLog.Info($"GPU Boost: aberto com o limite de {match.Opened} FPS, o jogo {(obeys ? "obedece" : "não obedece")}.");
+        if (obeys)
+        {
+            if (Settings.Opens != true) Save(g => g with { Opens = true });
+            return;
+        }
+
+        (match.Suggested, match.NeedsAction, match.Opened) = (match.Opened, true, 0);
+        match.Controller.Applied(0, Now);
+        if (_opening is not { Seen: true }) return; // O T9Boost abriu depois do jogo: o limite pode ter sido gravado com ele já aberto.
+        Save(g => g with { Opens = false });
+        RestoreOriginal();
+        match.Written = 0;
+    }
+
+    /// <summary>Quando o driver não muda o jogo aberto, o T9Boost diz o que falta, com o limite calculado para esta cena.</summary>
+    private void Advise(Match match, LimitDecision? decision)
+    {
+        if (Settings.Follows != false || match.Paused is not null) return;
+        if (decision is { Reason: LimitReason.Saturated })
+        {
+            var sustainable = decision.Sustainable(Tuned(Settings.Target), match.Ceiling);
+            if (match.Suggested == 0 || sustainable < match.Suggested * 0.97) match.Suggested = sustainable;
+            match.NeedsAction = true;
+        }
+        else if (match.Suggested > 0 && match.Controller.Fps <= match.Suggested * 1.03 && match.Controller.Gpu <= Settings.Target + Options.Tolerance) match.NeedsAction = false;
     }
 
     /// <summary>Um sim basta. Um não precisa se repetir, porque uma cena que muda na hora errada parece um não.</summary>
@@ -306,6 +376,7 @@ public sealed class GpuBoostService : IDisposable
         Save(g => g with { Follows = follows, Limit = follows ? g.Limit : match.Written });
         LocalLog.Info($"GPU Boost: o jogo aberto {(follows ? "obedece" : "não obedece")} a uma mudança de limite neste driver.");
         if (follows) return;
+        (match.Suggested, match.NeedsAction) = (match.Written, true);
         match.Controller.Applied(match.Opened, Now);
         Announce("GPU Boost: este driver só lê o limite quando o jogo abre. A partir da próxima abertura, o CS2 já começa com ele.");
     }
@@ -353,18 +424,29 @@ public sealed class GpuBoostService : IDisposable
         var (follows, average) = (settings.Follows, control.Gpu ?? gpu);
         var limit = follows == false ? match.Opened : control.Limit;
         var full = average > settings.Target + Options.Tolerance;
-        var held = limit > 0 && (control.Fps ?? fps) >= limit * 0.97;
+        var held = limit > 0 && (control.Fps ?? fps) is { } rate && rate >= limit * 0.97 && rate <= limit * 1.06;
+        var byHand = follows == false && !match.NeedsAction && match.Suggested > 0 && (control.Fps ?? fps) >= match.Suggested * 0.97;
+        var advice = follows == false && match.NeedsAction ? match.Suggested : 0;
+        var prepared = follows == false && settings.Opens != false && match.Written != limit ? match.Written : 0;
+        var report = match.Stability.Report(settings.Target);
+        if (match.Paused is null && state.Access == FpsAccess.Ready && !_cs2.IsMeasuring && gpu is null && match.Known is { } known)
+        {
+            State = State with { Limit = limit, Prepared = prepared, IsPlaying = true, Away = known, Advice = advice, ReopeningHelps = settings.Opens != false, Stability = report, Detail = "O jogo está em segundo plano. Os números são de quando ele estava à frente." };
+            return;
+        }
+
         var (status, tint, detail) =
             match.Paused is { } paused ? ("Parado", "Warn", paused)
             : state.Access != FpsAccess.Ready ? ("Sem FPS", "Warn", "Permita a medição de FPS para o controle funcionar.")
             : _cs2.IsMeasuring ? ("Em pausa", "Muted", "O CS2 Boost está medindo.")
             : gpu is null || fps is null ? ("Medindo", "Muted", state.Activity?.ProcessId is not { } process || !_cs2.IsForeground(process) ? "O controle espera você voltar para o jogo." : gpu is null ? "A placa de vídeo ainda não informou o uso." : "Esperando os quadros do jogo.")
             : control.IsAtMinimum ? ("Saturada", "Bad", "A placa fica cheia mesmo com pouco FPS. Reduza os gráficos em CS2 Boost.")
-            : full && follows == false ? ("Saturada", "Warn", "O limite novo entra na próxima abertura do jogo.")
-            : full || match.Verifier is { IsDone: false } ? ("Ajustando", "Accent", full ? $"Placa em {average:0}%, acima da meta de {settings.Target}%." : "Conferindo se o jogo obedeceu ao limite.")
+            : full && follows == false ? ("Saturada", "Warn", $"Placa em {average:0}%, acima da meta de {settings.Target}%.")
+            : full || match.Verifier is { IsDone: false } || limit > 0 && (control.Fps ?? fps) > limit * 1.06 ? ("Ajustando", "Accent", full ? $"Placa em {average:0}%, acima da meta de {settings.Target}%." : "Conferindo se o jogo obedeceu ao limite.")
+            : byHand ? ("Estável", "Good", $"O jogo está no limite sugerido, com a placa em {average:0}%.")
             : held ? ("Estável", "Good", $"O limite mantém a placa em {average:0}%.")
             : ("Com folga", "Good", $"Placa em {average:0}%. {(limit > 0 ? "O FPS está abaixo do limite por outro motivo." : "Nenhum limite é preciso agora.")}");
-        State = new(status, tint, detail, limit, follows == false && match.Written != limit ? match.Written : 0) { IsPlaying = true, Stability = match.Stability.Report(settings.Target) };
+        State = new(status, tint, detail, limit, prepared) { IsPlaying = true, Advice = advice, ReopeningHelps = settings.Opens != false, Stability = report };
     }
 
     private static async Task WatchNetworkAsync(Match match)
@@ -425,7 +507,7 @@ public sealed class GpuBoostService : IDisposable
         try
         {
             if (_match is { } match) End(match);
-            Save(g => g with { Enabled = false, Limit = 0, Follows = null, Before = null, Comparison = null });
+            Save(g => g with { Enabled = false, Limit = 0, Follows = null, Opens = null, Before = null, Comparison = null });
             outcome = await Task.Run(Manager.Restore).ConfigureAwait(false);
             _journal.RecordAdjustment("GPU Boost: configurações originais", outcome == LimitOutcome.Done ? "O limite de FPS do CS2 voltou ao que era." : "O limite havia sido mudado fora do T9Boost e ficou como está.");
         }
@@ -531,6 +613,13 @@ public sealed class GpuBoostService : IDisposable
         var measure = await MeasureAsync(match, match.Opened, match.Opened == 0 ? "Sem o limite" : $"Com o limite de {match.Opened} FPS", progress, cancellation).ConfigureAwait(false);
         if (measure.Gpu is not { } usage) throw new InvalidOperationException("A placa de vídeo não informou o uso durante a medida.");
         var next = new CalibrationSearch(options, match.Ceiling).Next(match.Opened, usage, measure.Fps);
+        if (match.Opened == 0 && settings.Opens == false)
+        {
+            if (next is not { } typed) return $"Nesta cena a placa fica em {usage:0}%, dentro da meta: nenhum limite é preciso.";
+            Save(g => g with { Limit = typed });
+            return $"Nesta cena a placa fica em {usage:0}% com {measure.Fps:0} FPS. O limite indicado é de {typed} FPS, pelo próprio jogo: no console dele, digite fps_max {typed}.";
+        }
+
         if (match.Opened == 0)
         {
             Save(g => g with { Limit = next ?? 0, Before = next is null ? null : measure, Comparison = null });
@@ -652,6 +741,7 @@ public sealed class GpuBoostService : IDisposable
         else if (_cs2.Installation is null) checks.Add(new("Jogo", false, "Não encontrado. Aponte o cs2.exe em CS2 Boost."));
 
         checks.Add(new("Mudança com o jogo aberto", Settings.Follows, Settings.Follows switch { true => "Comprovada pelo FPS medido", false => "Este driver só lê o limite na abertura do jogo", _ => "Ainda não comprovada: calibre com o jogo aberto" }));
+        if (Settings.Opens is { } opens) checks.Add(new("Limite com que o jogo abre", opens, opens ? "Comprovado pelo FPS medido" : "O jogo não obedeceu ao driver: use o limite do próprio jogo"));
         _hub.AddViewer();
         try
         {
